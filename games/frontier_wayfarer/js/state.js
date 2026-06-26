@@ -8,12 +8,13 @@
 
     function createState(seed) {
         return {
-            schemaVersion: 12,
+            schemaVersion: 13,
             worldSeed: Number.isFinite(seed) ? seed : Math.floor(Math.random() * 0x7fffffff),
             galaxyId: 'galaxy_a',
             visitedGalaxies: ['galaxy_a'],
             galaxyCharts: {},
-            stationControl: { schema: 1, galaxies: {}, travelTicks: 0, activeBattle: null },
+            stationControl: { schema: 1, galaxies: {}, pressure: {}, recentEvents: [], travelTicks: 0, activeBattle: null },
+            stationServices: { schema: 1, galaxies: {} },
             lastStargateTravelAt: 0,
             playTime: 0,
             pilot: { level: 1, xp: 0, traitPoints: 0, traits: {}, achievements: {}, wallet: { banked: { aetherium: 250, sunshards: 0, helionite: 0 }, unbanked: { aetherium: 0, sunshards: 0, helionite: 0 } }, allegiance: null },

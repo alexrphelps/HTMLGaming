@@ -26,6 +26,10 @@
             if (!ns.Wallet.debit(state, cost)) return result(false, 'payment-failed', { cost });
             state.ship.insured = true; return result(true, null, { insured: true, cost });
         },
+        buyStationIntel(state, station, intelId) {
+            const outcome = ns.Expansion.buyStationIntel(state, station, intelId);
+            return result(outcome.ok, outcome.reason, outcome.changes);
+        },
         joinFaction(state, factionId) { return result(ns.Contracts.joinFaction(state, factionId), 'requirements-not-met', { factionId }); },
         leaveFaction(state) { return result(ns.Contracts.leaveFaction(state), 'not-aligned'); },
         stationFor

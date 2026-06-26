@@ -62,11 +62,11 @@ window.GAMEHUB_GAMES = [
         author: 'GameHub',
         estimatedPlayTime: 45,
         aiEffortRating: 5,
-        defaultRating: 1,
+        defaultRating: 5,
         input: 'Keyboard + Mouse',
         rendering: 'Canvas',
         saveSupport: 'Campaign',
-        libraryList: 'ai-slope'
+        libraryList: 'polished'
     },
     {
         folder: 'Cellvive',

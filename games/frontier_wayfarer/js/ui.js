@@ -31,7 +31,8 @@
     class UI {
         constructor() {
             this.start = document.getElementById('startScreen'); this.panel = document.getElementById('cockpitPanel'); this.panelBody = document.getElementById('panelBody');
-            this.panelTitle = document.getElementById('panelTitle'); this.headerUndock = document.getElementById('headerUndock'); this.message = document.getElementById('message'); this.recentLogs = []; this.activeTab = 'station'; this.focusedContractId = null; this.selectedShipArea = 'engine'; this.shipMissionTab = 'weapons'; this.navigationView = 'local'; this.selectedGalaxyId = null; this.game = null; this.stargateCooldownTicker = 0;
+            this.stationTerminal = document.getElementById('stationTerminalPanel'); this.stationTerminalBody = document.getElementById('stationTerminalBody'); this.stationTerminalTabs = document.getElementById('stationTerminalTabs'); this.stationTerminalTitle = document.getElementById('stationTerminalTitle'); this.stationTerminalKicker = document.getElementById('stationTerminalKicker');
+            this.panelTitle = document.getElementById('panelTitle'); this.headerUndock = document.getElementById('headerUndock'); this.message = document.getElementById('message'); this.recentLogs = []; this.activeTab = 'station'; this.focusedContractId = null; this.selectedShipArea = 'engine'; this.shipMissionTab = 'weapons'; this.navigationView = 'local'; this.selectedGalaxyId = null; this.game = null; this.stargateCooldownTicker = 0; this.stationTerminalService = null; this.stationTerminalTab = null;
             this.recentlyBoughtModules = new Set();
             this.root = document.getElementById('gameShell'); this.onClick = event => this.handleClick(event); this.onInput = event => { if (event.target.id === 'volumeSetting' && this.game?.state) { this.game.state.settings.volume = Number(event.target.value); this.game.save(); } }; this.onContextMenu = event => { if (event.target.id === 'gameCanvas') event.preventDefault(); };
             this.root.addEventListener('click', this.onClick); this.root.addEventListener('input', this.onInput); this.root.addEventListener('contextmenu', this.onContextMenu);
@@ -39,6 +40,7 @@
                 startWallet: new ns.Components.Wallet().mount(document.getElementById('startWallet')),
                 worldWallet: new ns.Components.Wallet().mount(document.getElementById('worldWallet')),
                 menuWallet: new ns.Components.Wallet().mount(document.getElementById('menuWallet')),
+                stationWallet: new ns.Components.Wallet().mount(document.getElementById('stationTerminalWallet')),
                 abilities: new ns.Components.AbilityHud().mount(document.getElementById('abilityHud')),
                 drive: new ns.Components.DriveHud().mount(document.getElementById('lightDriveHud')),
                 objective: new ns.Components.Objective().mount(document.getElementById('objective'))
@@ -49,8 +51,9 @@
         }
         registerActions() {
             this.actions.register('new', ({ game }) => game.newCareer()).register('continue', ({ game }) => game.continueCareer());
-            this.actions.register('close', () => this.closePanel()).register('undock', ({ game }) => game.undock());
+            this.actions.register('close', () => this.closeActivePanel()).register('undock', ({ game }) => game.undock());
             this.actions.register('tab', ({ game, id }) => { if (id !== 'trade') this.recentlyBoughtModules.clear(); this.activeTab = id; this.renderPanel(game); });
+            this.actions.register('station-terminal-tab', ({ game, id }) => { this.stationTerminalTab = id; if (id === 'stargate') this.navigationView = 'stargate'; else if (id === 'local') this.navigationView = 'local'; this.renderStationTerminal(game); });
             this.actions.register('navigation-view', ({ game, id }) => { if (id === 'stargate' && !(game.state.dockedAt && ns.Galaxies.gateStatus(game.state).ready)) return; this.navigationView = id === 'stargate' ? 'stargate' : 'local'; if (this.navigationView === 'stargate') this.selectedGalaxyId = game.state.galaxyId; this.renderPanel(game); });
             this.actions.register('select-galaxy', ({ game, id }) => { if (ns.Data.GALAXIES.some(galaxy => galaxy.id === id)) { this.selectedGalaxyId = id; this.renderPanel(game); } });
             this.actions.register('stargate-travel', ({ game }) => game.stargateTravel(this.selectedGalaxyId));
@@ -81,23 +84,34 @@
             this.actions.register('join-faction', ({ game, state, id }) => { const outcome = ns.Commands.joinFaction(state, id); if (outcome.ok) persistPanel(game); });
             this.actions.register('leave-faction', ({ game, state }) => { const outcome = ns.Commands.leaveFaction(state); if (outcome.ok) persistPanel(game); });
             this.actions.register('repair', ({ game, state }) => { const cost = this.repairCost(state); if (!ns.Wallet.canAfford(state, cost)) this.notifyShortfall(game, cost); else if (ns.Combat.repairAll(state, cost)) { if (state.progression.serviceDiscount?.stationId === state.dockedAt) state.progression.serviceDiscount.uses = Math.max(0, state.progression.serviceDiscount.uses - 1); persistPanel(game); } });
+            this.actions.register('buy-station-intel', ({ game, state, station, id }) => {
+                const outcome = ns.Commands.buyStationIntel(state, station, id);
+                if (outcome.ok) { game.save(); this.renderStationTerminal(game); game.notify(`STATION INTEL PURCHASED // ${String(id).replace(/([A-Z])/g, ' $1').toUpperCase()}`); }
+                else if (outcome.changes.cost) this.notifyShortfall(game, outcome.changes.cost);
+                else game.notify(`STATION INTEL BLOCKED // ${String(outcome.reason || 'UNAVAILABLE').replace('-', ' ').toUpperCase()}`);
+            });
         }
         syncStargateCooldownTicker(game) {
-            const shouldTick = Boolean(game?.state && this.panel.classList.contains('active') && this.activeTab === 'navigation' && this.navigationView === 'stargate' && Math.max(0, ns.Galaxies.STARGATE_COOLDOWN_MS - (Date.now() - game.state.lastStargateTravelAt)) > 0);
+            const stargatePanel = this.panel.classList.contains('active') && this.activeTab === 'navigation' && this.navigationView === 'stargate';
+            const stargateTerminal = this.stationTerminal?.classList.contains('active') && this.stationTerminalTab === 'stargate';
+            const shouldTick = Boolean(game?.state && (stargatePanel || stargateTerminal) && Math.max(0, ns.Galaxies.STARGATE_COOLDOWN_MS - (Date.now() - game.state.lastStargateTravelAt)) > 0);
             if (shouldTick && !this.stargateCooldownTicker) {
                 this.stargateCooldownTicker = setInterval(() => {
                     if (!this.game?.state) return this.clearStargateCooldownTicker();
-                    if (!this.panel.classList.contains('active') || this.activeTab !== 'navigation' || this.navigationView !== 'stargate') return this.clearStargateCooldownTicker();
+                    const panelActive = this.panel.classList.contains('active') && this.activeTab === 'navigation' && this.navigationView === 'stargate';
+                    const terminalActive = this.stationTerminal?.classList.contains('active') && this.stationTerminalTab === 'stargate';
+                    if (!panelActive && !terminalActive) return this.clearStargateCooldownTicker();
                     this.updateStargateCooldown(this.game);
                 }, 250);
             } else if (!shouldTick && this.stargateCooldownTicker) this.clearStargateCooldownTicker();
         }
         updateStargateCooldown(game) {
-            const button = this.panelBody.querySelector('.stargate-confirm'); if (!button) return this.clearStargateCooldownTicker();
+            const body = this.stationTerminal?.classList.contains('active') ? this.stationTerminalBody : this.panelBody;
+            const button = body.querySelector('.stargate-confirm'); if (!button) return this.clearStargateCooldownTicker();
             const current = ns.Galaxies.current(game.state), selected = ns.Data.GALAXIES.find(galaxy => galaxy.id === this.selectedGalaxyId) || current;
             const unavailable = selected.id === current.id || !ns.Galaxies.connected(current.id, selected.id) || Boolean(game.state.contracts.active);
             const remaining = Math.max(0, ns.Galaxies.STARGATE_COOLDOWN_MS - (Date.now() - game.state.lastStargateTravelAt)), seconds = Math.ceil(remaining / 1000);
-            const warning = this.panelBody.querySelector('.stargate-warning.cooldown'), route = this.panelBody.querySelector('.route-status');
+            const warning = body.querySelector('.stargate-warning.cooldown'), route = body.querySelector('.route-status');
             if (remaining > 0) {
                 if (warning) warning.textContent = `GATE ARRAY COOLDOWN // ${seconds} SEC`;
                 button.textContent = `COOLDOWN ${seconds}S`; button.classList.add('cooldown'); button.disabled = unavailable; button.setAttribute('aria-disabled', 'true'); route?.classList.remove('ready');
@@ -165,17 +179,20 @@
         togglePanel(game, tab) {
             if (!this.panel.classList.contains('active')) return this.openPanel(game, tab);
             if (game.state.dockedAt) {
-                if ((tab || 'pause') === 'pause' || (tab || 'pause') === this.activeTab) return this.openPanel(game, 'station');
+                if ((tab || 'pause') === 'pause' || (tab || 'pause') === this.activeTab) return this.closePanel();
                 return this.openPanel(game, tab);
             }
             if ((tab || 'pause') === this.activeTab) return this.closePanel();
             return this.openPanel(game, tab);
         }
-        openPanel(game, tab) { this.game = game; game.cancelInteraction?.(true); const nextTab = tab || this.activeTab; if (nextTab !== 'trade') this.recentlyBoughtModules.clear(); this.activeTab = nextTab; if (nextTab === 'navigation' && this.navigationView === 'stargate') this.selectedGalaxyId = game.state.galaxyId; game.paused = true; this.panel.classList.add('active'); this.renderPanel(game); }
-        closePanel() { this.recentlyBoughtModules.clear(); if (this.game?.state?.dockedAt) return this.openPanel(this.game, 'station'); this.clearStargateCooldownTicker(); this.panel.classList.remove('active'); if (this.game) this.game.paused = false; }
-        renderAll(game) { this.game = game; if (this.panel.classList.contains('active')) this.renderPanel(game); this.updateHud(game); }
+        openPanel(game, tab) { this.game = game; this.closeStationTerminal(false); game.cancelInteraction?.(true); const nextTab = tab || this.activeTab; if (nextTab !== 'trade') this.recentlyBoughtModules.clear(); this.activeTab = nextTab; if (nextTab === 'navigation' && this.navigationView === 'stargate') this.selectedGalaxyId = game.state.galaxyId; game.paused = true; this.panel.classList.add('active'); this.renderPanel(game); }
+        closeActivePanel() { return this.stationTerminal?.classList.contains('active') ? this.closeStationTerminal() : this.closePanel(); }
+        closePanel() { this.recentlyBoughtModules.clear(); this.clearStargateCooldownTicker(); this.panel.classList.remove('active'); if (this.game) this.game.paused = Boolean(this.game.state?.dockedAt); }
+        closeStationTerminal(updatePause = true) { this.recentlyBoughtModules.clear(); this.clearStargateCooldownTicker(); this.stationTerminal?.classList.remove('active', 'no-terminal-tabs'); this.stationTerminalService = null; this.stationTerminalTab = null; if (updatePause && this.game) this.game.paused = Boolean(this.game.state?.dockedAt); }
+        renderAll(game) { this.game = game; if (this.panel.classList.contains('active')) this.renderPanel(game); if (this.stationTerminal?.classList.contains('active')) this.renderStationTerminal(game); this.updateHud(game); }
         updateHud(game) {
             if (!game.state) return; const state = game.state, s = state.ship, stats = ns.Progression.calculateShipStats(state), active = state.contracts.active;
+            document.getElementById('gameShell')?.classList.toggle('station-live', Boolean(state.dockedAt));
             this.meter('hull', s.hull, stats.hull); this.meter('shield', s.shield + (s.overshield || 0), stats.shield || 1, stats.shield ? null : 'OFFLINE'); this.meter('energy', s.energy, stats.reactor); this.meter('heat', s.heat, 100);
             document.getElementById('regionName').textContent = `GALAXY ${ns.Galaxies.current(state).code} // ${game.region.name}`.toUpperCase(); document.getElementById('pilotLevel').textContent = `LV ${state.pilot.level}`;
             document.getElementById('speedValue').textContent = ns.MathUtil.formatSpeed(Math.hypot(s.vx, s.vy));
@@ -190,7 +207,7 @@
             this.updateRefreshButton(state);
         }
         updateRefreshButton(state) {
-            const button = this.panelBody.querySelector('[data-action="refresh-contracts"]'); if (!button) return;
+            const button = (this.stationTerminal?.classList.contains('active') ? this.stationTerminalBody : this.panelBody).querySelector('[data-action="refresh-contracts"]'); if (!button) return;
             const tutorial = (state.progression?.tutorialStep || 0) < 2, remaining = ns.Contracts.refreshRemaining(state, Date.now());
             if (tutorial) { button.disabled = true; button.textContent = 'TUTORIAL BOARD LOCKED'; return; }
             if (remaining > 0) { const seconds = Math.ceil(remaining / 1000); button.disabled = true; button.textContent = `REFRESH AVAILABLE IN ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; }
@@ -206,13 +223,79 @@
             }).join('');
         }
         renderPanel(game) {
+            if (this.stationTerminal?.classList.contains('active') && game.state?.dockedAt) return this.renderStationTerminal(game);
             document.getElementById('panelTabs').innerHTML = this.nav(game); this.components.menuWallet.render(game.state, true); this.panelTitle.textContent = this.activeTab.toUpperCase();
             this.headerUndock.hidden = !game.state.dockedAt;
             this.panelHost.render(this.activeTab, game); this.panelBody.classList.toggle('ship-view', this.activeTab === 'ship'); this.panelBody.classList.toggle('contracts-view', this.activeTab === 'contracts'); this.panelBody.classList.toggle('navigation-view', this.activeTab === 'navigation'); this.panelBody.classList.toggle('navigation-local-view', this.activeTab === 'navigation' && this.navigationView === 'local'); if (this.activeTab === 'ship') this.renderShipPreview(game); if (this.activeTab === 'navigation' && this.navigationView === 'stargate') this.renderStargateCanvas(game);
             this.syncStargateCooldownTicker(game);
         }
+        stationTerminalConfig(serviceId, game) {
+            const service = serviceId || 'hangar';
+            const configs = {
+                hangar: { title: 'Hangar Services', kicker: 'HANGAR TERMINAL', tabs: [['station', 'Services']], defaultTab: 'station' },
+                shipConsole: { title: 'Ship Console', kicker: 'MODULE BAY TERMINAL', tabs: [['ship', 'Loadout']], defaultTab: 'ship' },
+                contracts: { title: 'Contract Board', kicker: 'DISPATCH TERMINAL', tabs: [['contracts', 'Board']], defaultTab: 'contracts' },
+                commodities: { title: 'Trade Market', kicker: 'MARKET TERMINAL', tabs: [['commodities', 'Commodities']], defaultTab: 'commodities' },
+                modules: { title: 'Module Market', kicker: 'MARKET TERMINAL', tabs: [['modules', 'Module Market']], defaultTab: 'modules' },
+                ownedFittings: { title: 'Owned Fittings', kicker: 'RESALE TERMINAL', tabs: [['ownedFittings', 'Owned Fittings']], defaultTab: 'ownedFittings' },
+                traits: { title: 'Training Lounge', kicker: 'PILOT DEVELOPMENT TERMINAL', tabs: [['traits', 'Traits']], defaultTab: 'traits' },
+                factions: { title: 'Faction Office', kicker: 'DIPLOMATIC TERMINAL', tabs: [['factions', 'Standings']], defaultTab: 'factions' },
+                chartroom: { title: 'Sector Chartroom', kicker: 'NAVIGATION TERMINAL', tabs: [['local', 'Local Map']], defaultTab: 'local' },
+                stargate: { title: 'Stargate Chamber', kicker: 'GATE ARRAY TERMINAL', tabs: [['stargate', 'Stargate']], defaultTab: 'stargate' }
+            };
+            return Object.assign({}, configs[service] || configs.hangar);
+        }
+        openStationTerminalPanel(game, serviceId) {
+            this.game = game; this.closePanel(); game.cancelInteraction?.(true); this.stationTerminalService = serviceId || 'hangar';
+            const config = this.stationTerminalConfig(this.stationTerminalService, game);
+            this.stationTerminalTab = config.defaultTab; if (this.stationTerminalTab === 'local') this.navigationView = 'local'; if (this.stationTerminalTab === 'stargate') this.navigationView = 'stargate';
+            game.paused = true; this.stationTerminal.classList.add('active'); this.renderStationTerminal(game);
+        }
+        renderStationTerminal(game) {
+            if (!this.stationTerminal?.classList.contains('active')) return;
+            const config = this.stationTerminalConfig(this.stationTerminalService, game), tabs = config.tabs, valid = tabs.some(([id]) => id === this.stationTerminalTab);
+            if (!valid) this.stationTerminalTab = config.defaultTab;
+            const hideTabs = tabs.length <= 1;
+            this.stationTerminalTitle.textContent = config.title.toUpperCase(); this.stationTerminalKicker.textContent = config.kicker; this.components.stationWallet.render(game.state, true);
+            this.stationTerminal.classList.toggle('no-terminal-tabs', hideTabs);
+            this.stationTerminalTabs.innerHTML = hideTabs ? '' : tabs.map(([id, label]) => `<button class="${this.stationTerminalTab === id ? 'active' : ''}" data-action="station-terminal-tab" data-id="${id}">${label.toUpperCase()}</button>`).join('');
+            const previousBody = this.panelBody; this.panelBody = this.stationTerminalBody;
+            this.stationTerminalBody.className = `station-terminal-body terminal-${this.stationTerminalTab}${this.stationTerminalTab === 'local' ? ' navigation-local-view' : ''}`;
+            this.stationTerminalBody.innerHTML = this.renderStationTerminalBody(game, this.stationTerminalTab);
+            if (this.stationTerminalTab === 'ship') this.renderShipPreview(game);
+            if (this.stationTerminalTab === 'local' || this.stationTerminalTab === 'stargate') {
+                this.navigationView = this.stationTerminalTab === 'stargate' ? 'stargate' : 'local';
+                if (this.navigationView === 'stargate') this.renderStargateCanvas(game);
+            }
+            this.panelBody = previousBody; this.syncStargateCooldownTicker(game);
+        }
+        renderStationTerminalBody(game, tab) {
+            if (tab === 'station') return this.render_station(game);
+            if (tab === 'ship') return this.render_ship(game);
+            if (tab === 'contracts') return this.render_contracts(game);
+            if (['commodities', 'modules', 'ownedFittings'].includes(tab)) return this.render_trade(game, tab);
+            if (tab === 'traits') return this.render_traits(game);
+            if (tab === 'factions') return this.render_factions(game);
+            if (tab === 'local') { this.navigationView = 'local'; return this.render_local_navigation(game, { hideGateStatus: true, extraAside: this.stationIntelHtml(game) }); }
+            if (tab === 'stargate') { this.navigationView = 'stargate'; return this.stargateHtml(game); }
+            return this.render_station(game);
+        }
         stationById(state, id) { return ns.Galaxies.availableLandmarks(state).find(item => item.type === 'station' && item.id === id) || null; }
         currentStation(state) { return state?.dockedAt ? this.stationById(state, state.dockedAt) : null; }
+        campaignStatusHtml(state, station) {
+            const status = ns.StationWar.campaignStatus(state, station), faction = FACTIONS[status.factionId] || FACTIONS.independents;
+            return `<span class="campaign-status" style="--faction:${faction.color}">${status.label.toUpperCase()} // ${faction.short} ${status.pressure}</span>`;
+        }
+        stationIntelHtml(game) {
+            const state = game.state, station = this.currentStation(state);
+            if (!station) return '';
+            const profile = ns.Expansion.stationProfile(state, station), intel = profile.intel || [];
+            const cards = intel.map(item => {
+                const affordable = ns.Wallet.canAfford(state, item.cost), blocked = item.purchased || !item.available;
+                return `<article class="intel-card ${item.purchased ? 'complete' : ''} ${!item.available ? 'locked' : ''}"><span class="card-kicker">STATION INTEL // ${item.purchased ? 'PURCHASED' : item.available ? 'AVAILABLE' : 'NO SIGNAL'}</span><h3>${item.label}</h3><p>${item.detail}</p><button data-action="buy-station-intel" data-id="${item.id}" class="${affordable ? '' : 'unaffordable'}" ${blocked ? 'disabled' : ''} aria-disabled="${blocked || !affordable}">${item.purchased ? 'INTEL FILED' : item.available ? `BUY // ${this.costHtml(item.cost)}` : 'UNAVAILABLE'}</button></article>`;
+            }).join('');
+            return `<section class="station-intel-web"><header><span class="eyebrow">STATION INTEL WEB</span><h2>${station.name} leads</h2>${this.campaignStatusHtml(state, station)}</header><div class="card-grid three">${cards}</div></section>`;
+        }
         factionBadge(factionId, label) {
             const faction = FACTIONS[factionId] || FACTIONS.independents;
             return `<span class="faction-badge" style="--faction:${faction.color}"><i></i>${label || faction.short}</span>`;
@@ -244,12 +327,12 @@
         repairCost(state) { const stats = ns.Progression.calculateShipStats(state), discount = state.progression.serviceDiscount?.stationId === state.dockedAt && state.progression.serviceDiscount.uses > 0 ? 1 - state.progression.serviceDiscount.value : 1; return { aetherium: Math.ceil(((stats.hull - state.ship.hull) * 1.4 + Object.values(state.ship.moduleDamage).reduce((a, b) => a + b, 0) * 420) * discount) }; }
         chassisCost(state) { return { aetherium: state.ship.chassis.level * 700, helionite: state.ship.chassis.level * 5 }; }
         render_station(game) {
-            const state = game.state, station = this.currentStation(state); if (!station) return this.render_pause(game); const repair = this.repairCost(state), chassis = this.chassisCost(state), details = ns.Expansion.stationDetails(station);
+            const state = game.state, station = this.currentStation(state); if (!station) return this.render_pause(game); const repair = this.repairCost(state), chassis = this.chassisCost(state), profile = ns.Expansion.stationProfile(state, station), details = profile.details;
             const flair = ns.Data.STATION_FLAIR[station.faction] || ns.Data.STATION_FLAIR.independents, atShipyard = hull => hull.vendors ? hull.vendors.includes(station.id) : station.major && hull.faction === station.faction, hulls = Object.values(HULLS).filter(hull => state.ship.ownedHullIds.includes(hull.id) || atShipyard(hull)), activeHull = ns.Progression.activeHull(state), delta = (value, base) => { const amount = value - base; return amount === 0 ? '—' : `${amount > 0 ? '+' : ''}${Math.round(amount)}`; };
             const control = station.control, controlHtml = control ? `<p class="station-control-status">${this.factionBadge(control.previousFaction, 'FORMER')} TRANSFERRED TO ${this.factionBadge(station.faction, 'CURRENT')} // ${String(control.status || 'controlled').toUpperCase()}</p>` : '';
             const issuers = ns.Contracts.stationIssuers(state, station), issuerHtml = issuers.map(id => this.factionBadge(id)).join('');
             const shipyard = hulls.map(hull => { const owned = state.ship.ownedHullIds.includes(hull.id), active = state.ship.activeHullId === hull.id, available = ns.Expansion.hullAvailable(state, hull, station), check = owned ? ns.Progression.checkSwitchHull(state, hull.id) : null, points = hull.shape.map(([x, y]) => `${x + 50},${y + 50}`).join(' '); return `<article class="hull-card ${available || owned ? '' : 'locked'}" style="--faction:${FACTIONS[hull.faction].color}"><svg class="hull-silhouette" viewBox="0 0 100 100" aria-label="${hull.name} silhouette"><polygon points="${points}"></polygon></svg><span class="card-kicker">SHIP TIER ${hull.tier} // ${hull.maker.toUpperCase()}</span><h3>${hull.name}</h3><p>${hull.description}</p><div class="module-stats"><span>HULL<b>${hull.hull}<small>${delta(hull.hull, activeHull.hull)}</small></b></span><span>MASS<b>${hull.massLimit}<small>${delta(hull.massLimit, activeHull.massLimit)}</small></b></span><span>SPEED<b>${hull.maxSpeed}<small>${delta(hull.maxSpeed, activeHull.maxSpeed)}</small></b></span><span>CARGO<b>${hull.cargo >= 0 ? '+' : ''}${hull.cargo}<small>${delta(hull.cargo, activeHull.cargo)}</small></b></span></div>${active ? '<button disabled>ACTIVE HULL</button>' : owned ? `<button data-action="switch-hull" data-id="${hull.id}" ${check.ok ? '' : `disabled title="${check.reason.toUpperCase()} LIMIT"`}>${check.ok ? 'SWITCH HULL' : `${check.reason.toUpperCase()} BLOCKED`}</button>` : available ? this.paidButton(state, 'buy-hull', 'PURCHASE HULL', hull.cost, `data-id="${hull.id}"`) : `<button disabled>${ns.Expansion.hullUnlockText(state, hull)}</button>`}</article>`; }).join('');
-            return `<div class="station-hero advanced" style="--faction:${FACTIONS[station.faction].color}"><div class="station-hero-grid"><div><p class="eyebrow">${this.factionBadge(station.faction)} ${station.major ? 'CENTRAL HUB' : 'FACILITY'} // ${ns.Expansion.patrolStatus(state, station.faction)} ACCESS</p><h2>${station.name}</h2>${controlHtml}<p class="station-flair">${flair[Math.abs(station.x + station.y) % flair.length]}</p><small>${FACTIONS[station.faction].description}</small></div><aside><span class="eyebrow">CONTRACT ISSUERS</span><div class="station-issuer-roster">${issuerHtml}</div><strong>${station.major ? `${issuers.length} FACTION BOARD` : 'LOCAL BOARD'}</strong></aside></div><div class="station-facts"><span>TRAFFIC<b>${details.traffic}</b></span><span>RUMOR<b>${details.rumor}</b></span><span>POLICY<b>${details.policy}</b></span><span>MARKET<b>${details.market}</b></span></div><p>${ns.Unlocks.nextMilestone(state)}</p></div><div class="card-grid three">
+            return `<div class="station-hero advanced" style="--faction:${FACTIONS[station.faction].color}"><div class="station-hero-grid"><div><p class="eyebrow">${this.factionBadge(station.faction)} ${station.major ? 'CENTRAL HUB' : 'FACILITY'} // ${ns.Expansion.patrolStatus(state, station.faction)} ACCESS</p><h2>${station.name}</h2>${this.campaignStatusHtml(state, station)}${controlHtml}<p class="station-flair">${flair[Math.abs(station.x + station.y) % flair.length]}</p><small>${FACTIONS[station.faction].description}</small></div><aside><span class="eyebrow">CONTRACT ISSUERS</span><div class="station-issuer-roster">${issuerHtml}</div><strong>${station.major ? `${issuers.length} FACTION BOARD` : 'LOCAL BOARD'}</strong></aside></div><div class="station-facts"><span>TRAFFIC<b>${details.traffic}</b></span><span>RUMOR<b>${details.rumor}</b></span><span>POLICY<b>${details.policy}</b></span><span>MARKET<b>${details.market}</b></span></div><p>${ns.Unlocks.nextMilestone(state)}</p></div><div class="card-grid three">
                 <article><span class="card-kicker">SHIP SERVICE</span><h3>Restore ${ns.Progression.activeHull(state).name}</h3><p>Repair hull and damaged modules.</p>${repair.aetherium <= 0 ? '<button disabled>REPAIRS NOT REQUIRED</button>' : this.paidButton(state, 'repair', 'REPAIR', repair)}</article>
                 <article><span class="card-kicker">CHASSIS</span><h3>Frame Tier ${state.ship.chassis.level}</h3><p>Increase integrity, mass, reactor and cargo reserves.</p>${state.ship.chassis.level >= 7 ? '<button disabled>MAXIMUM FRAME</button>' : this.paidButton(state, 'chassis', 'UPGRADE', chassis)}</article>
                 <article><span class="card-kicker">RECOVERY</span><h3>${state.ship.insured ? 'Cargo insured' : 'Cargo exposed'}</h3><p>Insurance preserves cargo after destruction.</p>${state.ship.insured ? '<button data-action="insurance">CANCEL POLICY</button>' : this.paidButton(state, 'insurance', 'INSURE', { aetherium: 300 })}</article></div>
@@ -274,7 +357,7 @@
             const report = state.progression.pendingDebrief ? state.contracts.history.find(item => item.id === state.progression.pendingDebrief) : null, reportHtml = report?.debrief ? `<section class="mission-report" style="--faction:${(FACTIONS[report.issuer] || FACTIONS.independents).color}"><span class="eyebrow">${this.factionBadge(report.issuer)} MISSION DEBRIEF</span><h2>${report.name}</h2><p>${report.debrief.outcome}</p><p>${report.debrief.response}</p><blockquote>${report.debrief.consequence || 'Local channels file the result without additional comment.'}</blockquote><div class="reward-line"><span>STANDING +${report.debrief.standing}</span><strong>${this.costHtml(report.debrief.payment)}</strong></div><button data-action="dismiss-debrief">DISMISS REPORT</button></section>` : '';
             return `${reportHtml}<div class="contract-list">${state.contracts.board.map(c => { const expanded = this.focusedContractId === c.id, stages = ns.Contracts.ensureStages(c), brief = c.briefing || ns.Expansion.briefing(c, station), stageRows = stages.map(stage => this.contractStageHtml(state, c, stage, false)).join(''), access = ns.Contracts.dockingAccess(state, c), accessSummary = this.contractAccessSummary(state, access), faction = FACTIONS[c.issuer] || FACTIONS.independents; return `<section class="contract-entry ${expanded ? 'expanded' : ''}" style="--faction:${faction.color}"><article class="contract-card"><div><div class="contract-card-meta">${this.contractTypeChip(c)}<span class="risk">${this.factionBadge(c.issuer)} ${c.priority ? 'PRIORITY // ' : ''}RISK ${c.risk}${c.timer ? ` // ${c.timer.hard ? 'HARD DEADLINE' : 'TIMED'}` : ''}</span></div><h3>${c.name}</h3><p>${c.description}</p></div><div class="contract-pay"><strong>${this.costHtml(c.reward)}</strong><span>${c.xp} XP</span><button data-action="view-contract" data-id="${c.id}">${expanded ? 'CLOSE' : 'VIEW'}</button></div></article>${expanded ? `<div class="contract-dropdown"><p class="eyebrow">CONTRACT BRIEF // ${brief.contact}</p>${this.contractTypeChip(c)}<h3>${c.name}</h3><p>${brief.situation}</p><blockquote>${brief.line}</blockquote><div class="brief-facts"><span>ROUTE<b>${brief.route}</b></span><span>COMPLICATION<b>${brief.complication}</b></span><span>PATRON<b>${brief.tone}</b></span><span>FINE PRINT<b>${brief.finePrint}</b></span></div><p>${c.description}</p>${this.contractTimerHtml(c)}<div class="contract-stages">${stageRows}</div>${access.ok ? '' : `<p class="contract-access-warning">${accessSummary.warning}</p>`}<p>${ns.Contracts.objectiveInstruction(c)}</p><div class="reward-line"><span>${c.xp} XP // RISK ${c.risk}</span><strong>${this.costHtml(c.reward)}</strong></div><button class="primary" data-action="accept-contract" data-id="${c.id}" ${access.ok ? '' : 'disabled'}>${accessSummary.button}</button></div>` : ''}</section>`; }).join('')}</div><button data-action="refresh-contracts">REFRESH BOARD</button>`;
         }
-        render_trade(game) {
+        tradeView(game) {
             const state = game.state, station = this.currentStation(state); if (!station) return '<p>Dock to trade.</p>'; ns.Economy.ensureMarket(state, station); const inventory = ns.Economy.inventoryFor(state, station), details = ns.Expansion.stationDetails(station);
             const goods = Object.values(COMMODITIES).filter(item => ns.Unlocks.commodityVisible(state, item) && (inventory.commodities.includes(item.id) || inventory.requests.includes(item.id) || (state.ship.cargo[item.id] || 0) > 0));
             const modules = Object.values(MODULES).filter(m => m.cost && ns.Unlocks.moduleVisible(state, m) && inventory.modules.includes(m.id) && (!state.ship.ownedModules.includes(m.id) || this.recentlyBoughtModules.has(m.id)));
@@ -283,7 +366,18 @@
             const goodsHtml = goods.map(item => { const owned = state.ship.cargo[item.id] || 0, stocked = inventory.commodities.includes(item.id), requested = inventory.requests.includes(item.id), cost = { aetherium: ns.Economy.price(state, station, item.id, 'buy') }, sell = ns.Economy.price(state, station, item.id, 'sell'); return `<article class="${requested ? 'requested' : ''}" style="--item:${item.color}"><div class="market-card-body"><span class="card-kicker">${requested ? 'REQUESTED IMPORT' : stocked ? item.legal ? 'REGULATED EXPORT' : 'RESTRICTED EXPORT' : 'NO LOCAL REQUEST'}</span><h3>${item.name}</h3><p>HOLD ${owned}<br>${stocked ? `BUY ${cost.aetherium} AE // ` : ''}${requested ? `SELL ${sell} AE // +REP` : 'NO BUYER HERE'}</p></div><footer class="market-actions">${stocked ? this.paidButton(state, 'buy-cargo', 'BUY 1', cost, `data-id="${item.id}"`) : ''}<button data-action="sell-cargo" data-id="${item.id}" ${owned && requested ? '' : 'disabled'}>SELL 1</button></footer></article>`; }).join('');
             const offerHtml = modules.map(m => `<article class="module-offer"><div class="module-offer-body"><span class="card-kicker">TIER ${m.tier} // ${m.slot.toUpperCase()}</span><h3>${m.name}</h3><p>${m.description}</p><div class="module-stats">${this.moduleStats(m)}</div></div><footer class="module-offer-action">${state.ship.ownedModules.includes(m.id) ? '<button disabled>OWNED</button>' : this.paidButton(state, 'buy-module', 'PURCHASE', m.cost, `data-id="${m.id}"`)}</footer></article>`).join('') || '<p>NO MODULE STOCK THIS CYCLE</p>';
             const ownedHtml = ownedModules.map(module => { const check = ns.Economy.checkSellModule(state, module.id), value = ns.Economy.moduleResaleValue(state, station, module.id), disabled = check.ok ? '' : `disabled title="${check.reason.toUpperCase()}"`; return `<article class="owned-module-card"><span class="card-kicker">OWNED // TIER ${module.tier} // ${module.slot.toUpperCase()}</span><h3>${module.name}</h3><p>${module.description}</p><div class="module-stats">${this.moduleStats(module)}</div><button data-action="sell-module" data-id="${module.id}" ${disabled}>${check.ok ? `SELL // ${this.costHtml(value)}` : check.reason === 'equipped' ? 'EQUIPPED MODULE' : 'SALE LOCKED'}</button></article>`; }).join('') || '<p>NO RESALE-ELIGIBLE MODULES OWNED</p>';
-            return `<div class="trade-console" style="--faction:${FACTIONS[station.faction].color}"><header class="trade-header"><div><span class="eyebrow">${this.factionBadge(station.faction)} REGIONAL SUPPLY EXCHANGE // TIER ${ns.Unlocks.evaluate(state).tradeTier}</span><h2>${station.name}</h2><p class="station-flair">${details.market}</p><p class="station-flair">${details.shipyard}</p></div><div class="trade-status"><span>STOCK CYCLE<b>${inventory.cycle + 1}</b></span><span>CARGO<b>${cargoUsed}/${stats.cargo}</b></span><span>MODULE OFFERS<b>${modules.length}</b></span></div></header><section class="trade-section"><div class="trade-section-title"><span class="eyebrow">COMMODITY EXCHANGE</span><h2>Trade Goods</h2></div><div class="market-grid">${goodsHtml}</div></section><section class="trade-section module-section"><div class="trade-section-title"><span class="eyebrow">FITTING INVENTORY</span><h2>Module Market</h2></div><div class="module-market">${offerHtml}</div></section><section class="trade-section module-section"><div class="trade-section-title"><span class="eyebrow">RESALE COUNTER</span><h2>Owned Fittings</h2></div><div class="owned-module-grid">${ownedHtml}</div></section></div>`;
+            const header = `<header class="trade-header"><div><span class="eyebrow">${this.factionBadge(station.faction)} REGIONAL SUPPLY EXCHANGE // TIER ${ns.Unlocks.evaluate(state).tradeTier}</span><h2>${station.name}</h2><p class="station-flair">${details.market}</p><p class="station-flair">${details.shipyard}</p></div><div class="trade-status"><span>STOCK CYCLE<b>${inventory.cycle + 1}</b></span><span>CARGO<b>${cargoUsed}/${stats.cargo}</b></span><span>MODULE OFFERS<b>${modules.length}</b></span></div></header>`;
+            const sections = {
+                commodities: `<section class="trade-section"><div class="trade-section-title"><span class="eyebrow">COMMODITY EXCHANGE</span><h2>Trade Goods</h2></div><div class="market-grid">${goodsHtml}</div></section>`,
+                modules: `<section class="trade-section module-section"><div class="trade-section-title"><span class="eyebrow">FITTING INVENTORY</span><h2>Module Market</h2></div><div class="module-market">${offerHtml}</div></section>`,
+                ownedFittings: `<section class="trade-section module-section"><div class="trade-section-title"><span class="eyebrow">RESALE COUNTER</span><h2>Owned Fittings</h2></div><div class="owned-module-grid">${ownedHtml}</div></section>`
+            };
+            return { station, header, sections };
+        }
+        render_trade(game, focus) {
+            const view = this.tradeView(game); if (typeof view === 'string') return view;
+            const sections = focus ? view.sections[focus] : `${view.sections.commodities}${view.sections.modules}${view.sections.ownedFittings}`;
+            return `<div class="trade-console" style="--faction:${FACTIONS[view.station.faction].color}">${view.header}${sections}</div>`;
         }
         moduleStats(module) {
             if (!module) return '<span>NO SYSTEM FITTED</span>';
@@ -328,7 +422,7 @@
             const state = game.state, respec = ns.Progression.respecCost(state); return `<div class="trait-header"><div><span class="eyebrow">PILOT DEVELOPMENT</span><h2>${state.pilot.traitPoints} points available</h2></div>${this.paidButton(state, 'respec', 'RETRAIN', respec)}</div><div class="discipline-grid">${['ace', 'engineer', 'pathfinder', 'operator'].map(d => `<section class="discipline ${d}"><header><span>${d.toUpperCase()}</span><b>${ns.Progression.getDisciplineSpend(state, d)} INVESTED</b></header>${TRAITS.filter(t => t.discipline === d).map(t => { const rank = ns.Progression.getTraitRank(state, t.id), achievement = t.capstone ? ({ ace: 'combat_veteran', engineer: 'master_mechanic', pathfinder: 'rim_cartographer', operator: 'career_pilot' }[d]) : '', total = ns.Progression.traitTotalLabel(t, rank); return `<article class="trait ${t.capstone ? 'capstone' : ''} ${rank ? 'owned' : ''}"><div><h3>${t.name}</h3><p>${t.description}</p>${total ? `<small class="trait-total">TOTAL // ${total}</small>` : ''}${t.capstone && !state.pilot.achievements[achievement] ? `<small>ACHIEVEMENT REQUIRED: ${achievement.replace('_', ' ').toUpperCase()}</small>` : ''}</div><button data-action="buy-trait" data-id="${t.id}" ${ns.Progression.canBuyTrait(state, t.id) ? '' : 'disabled'}>${rank}/${t.maxRank}</button></article>`; }).join('')}</section>`).join('')}</div>`;
         }
         factionCard(state, f) { const rep = Math.round(state.reputations[f.id]), joined = state.pilot.allegiance === f.id, status = ns.Expansion.patrolStatus(state, f.id), arcs = QUESTS[f.id] || ['Open Channel'], quest = arcs[Math.min(state.quests[f.id] || 0, arcs.length - 1)], rivals = (f.hostileTo || []).filter(id => ns.Galaxies.factionAvailable(state, id)).map(id => FACTIONS[id].short).join(' // ') || 'NONE'; return `<article style="--faction:${f.color}"><span class="eyebrow">${f.short} // PATROLS ${status}</span><h2>${f.name}</h2><p>${f.description}</p><div class="reputation"><span style="width:${Math.max(2, (rep + 100) / 2)}%"></span></div><strong>STANDING ${rep >= 0 ? '+' : ''}${rep}</strong><p>${status === 'FRIENDLY' ? 'Patrol support and priority contracts active.' : status === 'NEUTRAL' ? 'Patrols hold fire unless provoked.' : 'Patrols engage on detection.'} ${rep <= -50 ? 'Docking denied.' : 'Docking permitted.'}</p><p>RIVALS // ${rivals}</p><p class="quest-line">CURRENT ARC // ${quest}</p>${f.joinable ? `<button data-action="${joined ? 'leave-faction' : 'join-faction'}" data-id="${f.id}" ${!joined && rep < 15 ? 'disabled' : ''}>${joined ? 'LEAVE FACTION' : 'JOIN AT +15'}</button>` : '<span class="neutral-badge">INDEPENDENT CAREER NETWORK</span>'}</article>`; }
-        render_factions(game) { const state = game.state, ordered = ns.Galaxies.availableFactions(state).sort((a,b) => state.reputations[b.id] - state.reputations[a.id]), section = (label, list) => `<section class="faction-standing-row ${label.toLowerCase()}"><header><span class="eyebrow">DIPLOMATIC REGISTRY</span><h2>${label}</h2></header><div class="faction-grid">${list.map(f => this.factionCard(state, f)).join('') || '<p>NO FACTIONS IN THIS CLASSIFICATION</p>'}</div></section>`; return `<div class="faction-rows">${section('FRIENDLY', ordered.filter(f => state.reputations[f.id] >= 0))}${section('HOSTILE', ordered.filter(f => state.reputations[f.id] < 0))}</div>`; }
+        render_factions(game) { const state = game.state, ordered = ns.Galaxies.availableFactions(state).sort((a,b) => state.reputations[b.id] - state.reputations[a.id]), campaign = ns.StationWar.campaignStatus(state, state.galaxyId), campaignFaction = FACTIONS[campaign.factionId] || FACTIONS.independents, campaignHtml = `<section class="faction-standing-row campaign"><header><span class="eyebrow">CAMPAIGN PRESSURE</span><h2>${campaign.label}</h2></header><p>${campaignFaction.name} pressure ${campaign.pressure} in Galaxy ${ns.Galaxies.current(state).code}.</p></section>`, section = (label, list) => `<section class="faction-standing-row ${label.toLowerCase()}"><header><span class="eyebrow">DIPLOMATIC REGISTRY</span><h2>${label}</h2></header><div class="faction-grid">${list.map(f => this.factionCard(state, f)).join('') || '<p>NO FACTIONS IN THIS CLASSIFICATION</p>'}</div></section>`; return `<div class="faction-rows">${campaignHtml}${section('FRIENDLY', ordered.filter(f => state.reputations[f.id] >= 0))}${section('HOSTILE', ordered.filter(f => state.reputations[f.id] < 0))}</div>`; }
         mapHtml(game, compact) {
             const state = game.state, config = game.world?.config || ns.World.createConfig(), bounds = config.bounds, exposure = ns.World.boundaryExposure(state.ship.x, state.ship.y, config), worldW = bounds.maxX - bounds.minX, worldH = bounds.maxY - bounds.minY, pctX = x => (x - bounds.minX) / worldW * 100, pctY = y => (y - bounds.minY) / worldH * 100;
             const regions = config.regions.map(region => { const known = state.visitedRegions.includes(region.id), color = known ? region.color : '#667179'; return `<div class="map-region ${known ? 'known' : 'unknown'}" style="left:${pctX(region.x)}%;top:${pctY(region.y)}%;width:${region.w / worldW * 100}%;height:${region.h / worldH * 100}%;border-color:${color}">${!compact && known ? `<span>${region.name}</span>` : ''}</div>`; }).join('');
@@ -343,17 +437,22 @@
             const custom = state.customWaypoint ? `<i class="map-custom-target" ${compact ? '' : 'data-action="remove-waypoint" role="button" tabindex="0" aria-label="Remove custom waypoint"'} data-tooltip="CUSTOM WAYPOINT // ${ns.MathUtil.formatDistance(distance(state.ship, state.customWaypoint))}" style="left:${pctX(state.customWaypoint.x)}%;top:${pctY(state.customWaypoint.y)}%"></i>` : '';
             return `<div class="${compact ? 'mini-map-canvas' : `galaxy-map ${exposure.proximity > 0 ? 'nebula-near' : ''}`}">${regions}${landmarks}${targets}${custom}<i class="map-player" data-tooltip="YOU" aria-label="YOU" style="left:${Math.max(0, Math.min(100, pctX(state.ship.x)))}%;top:${Math.max(0, Math.min(100, pctY(state.ship.y)))}%"></i></div>`;
         }
+        render_local_navigation(game, options = {}) {
+            const state = game.state, config = game.world?.config || ns.World.createConfig(), exposure = ns.World.boundaryExposure(state.ship.x, state.ship.y, config), hazard = exposure.active ? `NEBULA BREACH // ${ns.MathUtil.formatDistance(exposure.depth)} OUTSIDE SAFE SPACE` : exposure.proximity > 0 ? 'PERIMETER NEBULA IN SENSOR RANGE' : 'SECTOR ENVELOPE NOMINAL';
+            const gate = ns.Galaxies.gateStatus(state), gateAvailable = Boolean(state.dockedAt && gate.ready);
+            const objectiveResult = ns.Objectives.evaluate(state, state.galaxyId), objectiveRows = objectiveResult.entries.map(({ definition, value, done }) => `<li class="${done ? 'complete' : ''}"><span>${done ? 'DONE' : 'OPEN'} ${definition.label}</span><strong>${Math.min(value, definition.required)}/${definition.required}</strong><small>${this.costHtml(definition.reward)}</small></li>`).join('');
+            const gateModules = [ns.Data.MODULES[ns.Galaxies.GATE_REACTOR], ns.Data.MODULES[ns.Galaxies.GATE_ENGINE]].filter(Boolean), gateKnown = gateAvailable || gateModules.some(module => state.ship.ownedModules.includes(module.id) || ns.Unlocks.moduleVisible(state, module));
+            const gateRequirements = gateAvailable ? 'ONLINE // STATION STARGATE ROUTES AVAILABLE' : state.dockedAt ? `${gate.highestTierHull ? 'TIER IV+ HULL READY' : 'TIER IV+ HULL REQUIRED'}<br>${gate.reactor ? 'GATEHEART CORE READY' : 'GATEHEART CORE REQUIRED'}<br>${gate.engine ? 'ATLAS ENGINE READY' : 'ATLAS ENGINE REQUIRED'}` : 'DOCK TO ACCESS STARGATE SYSTEMS';
+            const gateBlock = options.hideGateStatus ? '' : gateKnown ? `<h3>STATION STARGATE</h3><p class="stargate-requirements ${gateAvailable ? 'ready' : ''}">${gateRequirements}</p>` : '';
+            const campaign = ns.StationWar.campaignStatus(state, state.galaxyId);
+            return `<div class="map-layout navigation-view-frame"><div class="map-stage">${this.mapHtml(game, false)}</div><aside><span class="eyebrow">LOCAL MAP // GALAXY ${ns.Galaxies.current(state).code}</span><h2>${game.region.name}</h2><p>${ns.Galaxies.current(state).name}<br>GRID ${game.region.grid || game.region.id.toUpperCase()} // ${Math.round(state.ship.x)}, ${Math.round(state.ship.y)} KM<br>${state.discoveries.length} signals logged<br>${state.visitedRegions.length}/${config.regions.length} regions visited</p><h3>MAP OBJECTIVES</h3><ol class="map-objectives">${objectiveRows}</ol><h3>CAMPAIGN STATUS</h3><p>${campaign.label.toUpperCase()} // ${campaign.pressure} PRESSURE</p><h3>PERIMETER STATUS</h3><p class="map-hazard ${exposure.active ? 'active' : ''}">${hazard}</p>${gateBlock}<h3>NEXT LICENSE</h3><p>${ns.Unlocks.nextMilestone(state)}</p>${options.extraAside || ''}</aside></div>`;
+        }
         render_navigation(game) {
             const state = game.state, gate = ns.Galaxies.gateStatus(state), gateAvailable = Boolean(state.dockedAt && gate.ready);
             if (!gateAvailable && this.navigationView === 'stargate') this.navigationView = 'local';
             const tabs = `<nav class="navigation-inner-tabs" aria-label="Navigation views"><button class="${this.navigationView === 'local' ? 'active' : ''}" data-action="navigation-view" data-id="local">LOCAL MAP</button>${gateAvailable ? `<button class="${this.navigationView === 'stargate' ? 'active' : ''}" data-action="navigation-view" data-id="stargate">STATION STARGATE</button>` : ''}</nav>`;
             if (this.navigationView === 'stargate') return `${tabs}${this.stargateHtml(game)}`;
-            const config = game.world?.config || ns.World.createConfig(), exposure = ns.World.boundaryExposure(state.ship.x, state.ship.y, config), hazard = exposure.active ? `NEBULA BREACH // ${ns.MathUtil.formatDistance(exposure.depth)} OUTSIDE SAFE SPACE` : exposure.proximity > 0 ? 'PERIMETER NEBULA IN SENSOR RANGE' : 'SECTOR ENVELOPE NOMINAL';
-            const objectiveResult = ns.Objectives.evaluate(state, state.galaxyId), objectiveRows = objectiveResult.entries.map(({ definition, value, done }) => `<li class="${done ? 'complete' : ''}"><span>${done ? '✓' : '◇'} ${definition.label}</span><strong>${Math.min(value, definition.required)}/${definition.required}</strong><small>${this.costHtml(definition.reward)}</small></li>`).join('');
-            const gateModules = [ns.Data.MODULES[ns.Galaxies.GATE_REACTOR], ns.Data.MODULES[ns.Galaxies.GATE_ENGINE]].filter(Boolean), gateKnown = gateAvailable || gateModules.some(module => state.ship.ownedModules.includes(module.id) || ns.Unlocks.moduleVisible(state, module));
-            const gateRequirements = gateAvailable ? 'ONLINE // STATION STARGATE ROUTES AVAILABLE' : state.dockedAt ? `${gate.highestTierHull ? 'TIER IV+ HULL READY' : 'TIER IV+ HULL REQUIRED'}<br>${gate.reactor ? 'GATEHEART CORE READY' : 'GATEHEART CORE REQUIRED'}<br>${gate.engine ? 'ATLAS ENGINE READY' : 'ATLAS ENGINE REQUIRED'}` : 'DOCK TO ACCESS STARGATE SYSTEMS';
-            const gateBlock = gateKnown ? `<h3>STATION STARGATE</h3><p class="stargate-requirements ${gateAvailable ? 'ready' : ''}">${gateRequirements}</p>` : '';
-            return `${tabs}<div class="map-layout navigation-view-frame"><div class="map-stage">${this.mapHtml(game, false)}</div><aside><span class="eyebrow">LOCAL MAP // GALAXY ${ns.Galaxies.current(state).code}</span><h2>${game.region.name}</h2><p>${ns.Galaxies.current(state).name}<br>GRID ${game.region.grid || game.region.id.toUpperCase()} // ${Math.round(state.ship.x)}, ${Math.round(state.ship.y)} KM<br>${state.discoveries.length} signals logged<br>${state.visitedRegions.length}/${config.regions.length} regions visited</p><h3>MAP OBJECTIVES</h3><ol class="map-objectives">${objectiveRows}</ol><h3>PERIMETER STATUS</h3><p class="map-hazard ${exposure.active ? 'active' : ''}">${hazard}</p>${gateBlock}<h3>NEXT LICENSE</h3><p>${ns.Unlocks.nextMilestone(state)}</p></aside></div>`;
+            return `${tabs}${this.render_local_navigation(game)}`;
         }
         stargateHtml(game) {
             const state = game.state, current = ns.Galaxies.current(state), neighbors = ns.Galaxies.neighbors(current.id);
@@ -364,7 +463,7 @@
                 const classes = [galaxy.id === current.id ? 'current' : '', galaxy.id === selected.id ? 'selected' : '', neighbors.includes(galaxy.id) ? 'reachable' : '', state.visitedGalaxies.includes(galaxy.id) ? 'visited' : ''].filter(Boolean).join(' ');
                 return `<button class="stargate-node ${classes}" style="left:${galaxy.x}%;top:${galaxy.y}%;--galaxy:${galaxy.color}" data-action="select-galaxy" data-id="${galaxy.id}" aria-label="Galaxy ${galaxy.code}, ${galaxy.name}">${galaxy.id === current.id ? '<i class="stargate-player-marker" data-tooltip="YOU">YOU</i>' : ''}<span>${galaxy.code}</span><small>${galaxy.name}</small></button>`;
             }).join('');
-            const route = currentNode ? 'CURRENT GALAXY' : direct ? `DIRECT ROUTE // ${current.code} → ${selected.code}` : 'NO DIRECT ROUTE';
+            const route = currentNode ? 'CURRENT GALAXY' : direct ? `DIRECT ROUTE // ${current.code} -> ${selected.code}` : 'NO DIRECT ROUTE';
             const cooldown = Math.max(0, ns.Galaxies.STARGATE_COOLDOWN_MS - (Date.now() - state.lastStargateTravelAt)), unavailable = currentNode || !direct || blockedByContract;
             return `<section class="stargate-console navigation-view-frame"><div class="stargate-map" aria-label="Seven-galaxy station stargate chart"><canvas id="stargateOverlay" aria-hidden="true"></canvas>${nodes}<div class="stargate-map-caption"><span>STATION GATE ARRAY</span><strong>${state.visitedGalaxies.length}/7 GALAXIES LOGGED</strong></div></div><aside class="stargate-route"><span class="eyebrow">SELECTED DESTINATION</span><h2>GALAXY ${selected.code}</h2><h3>${selected.name}</h3><p>${selected.cluster} CLUSTER</p><div class="route-status ${direct && !currentNode && !cooldown ? 'ready' : ''}"><span>ORIGIN</span><strong>GALAXY ${current.code} // ${current.name}</strong><span>ROUTE</span><strong>${route}</strong><span>DRIVE PAIR</span><strong>GATEHEART + ATLAS // SYNCHRONIZED</strong></div>${blockedByContract ? '<p class="stargate-warning">ACTIVE CONTRACT LOCK // COMPLETE OR ABANDON BEFORE INTERGALACTIC TRAVEL</p>' : ''}${cooldown ? `<p class="stargate-warning cooldown">GATE ARRAY COOLDOWN // ${Math.ceil(cooldown / 1000)} SEC</p>` : ''}<button class="primary stargate-confirm ${cooldown ? 'cooldown' : ''}" data-action="stargate-travel" ${unavailable ? 'disabled' : ''} aria-disabled="${unavailable || cooldown > 0}">${cooldown ? `COOLDOWN ${Math.ceil(cooldown / 1000)}S` : 'STATION STARGATE TRAVEL'}</button></aside></section>`;
         }

@@ -1,7 +1,14 @@
 (function (ns) {
     const { clamp, distance, hash } = ns.MathUtil;
     class Renderer {
-        constructor(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.w = 0; this.h = 0; this.dpr = 1; this.resize(); }
+        constructor(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.w = 0; this.h = 0; this.dpr = 1; this.stationLayoutImage = this.loadStationLayoutImage(); this.resize(); }
+        loadStationLayoutImage() {
+            const ImageCtor = typeof window !== 'undefined' ? window.Image : null;
+            if (!ImageCtor) return null;
+            const image = new ImageCtor();
+            image.src = 'assets/station-layout-grand-v2.png';
+            return image;
+        }
         resize() {
             const box = this.canvas.getBoundingClientRect(); this.dpr = Math.min(2, window.devicePixelRatio || 1); this.w = Math.max(320, box.width); this.h = Math.max(240, box.height);
             this.canvas.width = Math.round(this.w * this.dpr); this.canvas.height = Math.round(this.h * this.dpr); this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -521,9 +528,209 @@
             c.fillStyle = '#cfe9ff'; c.font = '11px "Courier New"'; c.textAlign = 'center'; c.fillText(`VECTOR ${Math.round(game.state.ship.x)}, ${Math.round(game.state.ship.y)} KM // ${game.region.name.toUpperCase()}`, cx, this.h - 42);
             c.restore();
         }
+        drawStationBackdrop(layout) {
+            const c = this.ctx, image = this.stationLayoutImage;
+            if (!image || !image.complete || !image.naturalWidth || !c.drawImage) return false;
+            c.drawImage(image, 0, 0, image.naturalWidth, image.naturalHeight, 0, 0, layout.width, layout.height);
+            return true;
+        }
+        stationDebugEnabled(game) {
+            if (game?.state?.settings?.stationDebug) return true;
+            try { return typeof window !== 'undefined' && window.location?.search?.includes('stationDebug=1'); }
+            catch (err) { return false; }
+        }
+        drawStationZone(zone) {
+            const c = this.ctx;
+            if (zone.kind === 'circle' || zone.shape === 'circle') {
+                c.beginPath(); c.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2); c.fill(); c.stroke(); return;
+            }
+            if (zone.kind === 'ring') {
+                c.beginPath(); c.arc(zone.x, zone.y, zone.outerRadius, 0, Math.PI * 2); c.stroke();
+                c.beginPath(); c.arc(zone.x, zone.y, zone.innerRadius, 0, Math.PI * 2); c.stroke(); return;
+            }
+            if (zone.shape === 'polygon') {
+                c.beginPath();
+                (zone.points || []).forEach((point, index) => { if (index) c.lineTo(point.x, point.y); else c.moveTo(point.x, point.y); });
+                c.closePath(); c.fill(); c.stroke(); return;
+            }
+            c.fillRect(zone.x, zone.y, zone.w, zone.h); c.strokeRect(zone.x, zone.y, zone.w, zone.h);
+        }
+        drawStationDebugOverlay(game, layout) {
+            const c = this.ctx;
+            c.save();
+            c.lineWidth = 3; c.strokeStyle = '#55f0adcc'; c.fillStyle = '#55f0ad18';
+            (layout.walkZones || []).forEach(zone => this.drawStationZone(zone));
+            c.strokeStyle = '#ff597fcc'; c.fillStyle = '#ff597f20';
+            (layout.blockedZones || []).forEach(zone => this.drawStationZone(zone));
+            c.strokeStyle = '#ffbd59cc'; c.fillStyle = '#ffbd5914'; c.lineWidth = 2;
+            (layout.rooms || []).forEach(room => { c.fillRect(room.x, room.y, room.w, room.h); c.strokeRect(room.x, room.y, room.w, room.h); });
+            c.strokeStyle = '#55d7ffcc'; c.fillStyle = '#55d7ff16';
+            (layout.corridors || []).forEach(corridor => { c.fillRect(corridor.x, corridor.y, corridor.w, corridor.h); c.strokeRect(corridor.x, corridor.y, corridor.w, corridor.h); });
+            c.strokeStyle = '#ffffffcc'; c.fillStyle = '#ffffff';
+            [layout.spawn, layout.ship].forEach(point => { c.beginPath(); c.arc(point.x, point.y, 12, 0, Math.PI * 2); c.fill(); c.stroke(); });
+            (layout.services || []).forEach(service => {
+                c.strokeStyle = service.id === 'stargate' ? '#b58cffdd' : '#ffea8add';
+                c.beginPath(); c.arc(service.x, service.y, service.radius || 42, 0, Math.PI * 2); c.stroke();
+            });
+            c.fillStyle = '#d9f7ff'; c.font = 'bold 22px "Courier New"'; c.textAlign = 'left';
+            c.fillText('STATION DEBUG // WALK ZONES + SERVICES', 42, 72);
+            c.restore();
+        }
+        doorwayGaps(room, corridors) {
+            const gaps = { top: [], right: [], bottom: [], left: [] }, pad = 3, minGap = 34;
+            (corridors || []).forEach(corridor => {
+                const overlapX = [Math.max(room.x, corridor.x), Math.min(room.x + room.w, corridor.x + corridor.w)];
+                const overlapY = [Math.max(room.y, corridor.y), Math.min(room.y + room.h, corridor.y + corridor.h)];
+                if (overlapX[1] - overlapX[0] >= minGap) {
+                    const gap = [Math.max(room.x + 14, overlapX[0] + pad), Math.min(room.x + room.w - 14, overlapX[1] - pad)];
+                    if (Math.abs(corridor.y + corridor.h - room.y) <= 6 || (corridor.y < room.y && corridor.y + corridor.h > room.y)) gaps.top.push(gap);
+                    if (Math.abs(corridor.y - (room.y + room.h)) <= 6 || (corridor.y < room.y + room.h && corridor.y + corridor.h > room.y + room.h)) gaps.bottom.push(gap);
+                }
+                if (overlapY[1] - overlapY[0] >= minGap) {
+                    const gap = [Math.max(room.y + 14, overlapY[0] + pad), Math.min(room.y + room.h - 14, overlapY[1] - pad)];
+                    if (Math.abs(corridor.x + corridor.w - room.x) <= 6 || (corridor.x < room.x && corridor.x + corridor.w > room.x)) gaps.left.push(gap);
+                    if (Math.abs(corridor.x - (room.x + room.w)) <= 6 || (corridor.x < room.x + room.w && corridor.x + corridor.w > room.x + room.w)) gaps.right.push(gap);
+                }
+            });
+            return gaps;
+        }
+        drawWallSegment(x1, y1, x2, y2) {
+            const c = this.ctx;
+            c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+        }
+        drawWallWithGaps(room, layout, restricted, hangar) {
+            const c = this.ctx, gaps = this.doorwayGaps(room, layout?.corridors || []), drawHorizontal = (y, start, end, roomStart, roomEnd) => {
+                let cursor = roomStart;
+                start.sort((a, b) => a[0] - b[0]).forEach(([a, b]) => { if (a > cursor) this.drawWallSegment(cursor, y, a, y); c.strokeStyle = '#ffbd59aa'; this.drawWallSegment(a, y, b, y); c.strokeStyle = wallColor; cursor = Math.max(cursor, b); });
+                if (cursor < roomEnd) this.drawWallSegment(cursor, y, roomEnd, y);
+            }, drawVertical = (x, start, end, roomStart, roomEnd) => {
+                let cursor = roomStart;
+                start.sort((a, b) => a[0] - b[0]).forEach(([a, b]) => { if (a > cursor) this.drawWallSegment(x, cursor, x, a); c.strokeStyle = '#ffbd59aa'; this.drawWallSegment(x, a, x, b); c.strokeStyle = wallColor; cursor = Math.max(cursor, b); });
+                if (cursor < roomEnd) this.drawWallSegment(x, cursor, x, roomEnd);
+            };
+            const wallColor = restricted ? '#805fd0cc' : hangar ? '#55d7ffbb' : '#6c8790cc';
+            c.lineWidth = restricted ? 5 : hangar ? 4.5 : 4;
+            c.strokeStyle = '#02080c';
+            c.strokeRect(room.x - 2, room.y - 2, room.w + 4, room.h + 4);
+            c.strokeStyle = wallColor;
+            drawHorizontal(room.y, gaps.top, null, room.x, room.x + room.w);
+            drawHorizontal(room.y + room.h, gaps.bottom, null, room.x, room.x + room.w);
+            drawVertical(room.x, gaps.left, null, room.y, room.y + room.h);
+            drawVertical(room.x + room.w, gaps.right, null, room.y, room.y + room.h);
+        }
+        drawStationRoom(room, factionColor, layout, backdrop) {
+            const c = this.ctx, restricted = room.type === 'restricted', hangar = room.type === 'hangar', corridor = room.type === 'corridor';
+            if (backdrop) return;
+            if (!backdrop) {
+                c.fillStyle = corridor ? '#08171b' : hangar ? '#0b1720' : restricted ? '#100b1c' : '#07141a';
+                c.fillRect(room.x, room.y, room.w, room.h);
+            }
+            if (corridor) {
+                c.globalAlpha = backdrop ? .22 : 1;
+                c.strokeStyle = '#55d7ff66'; c.lineWidth = backdrop ? 1.5 : 2; c.beginPath();
+                if (room.h > room.w * 1.2) { c.moveTo(room.x + room.w / 2, room.y + 14); c.lineTo(room.x + room.w / 2, room.y + room.h - 14); }
+                else { c.moveTo(room.x + 14, room.y + room.h / 2); c.lineTo(room.x + room.w - 14, room.y + room.h / 2); }
+                c.stroke();
+                c.globalAlpha = 1;
+            } else {
+                c.globalAlpha = backdrop ? .62 : 1;
+                this.drawWallWithGaps(room, layout, restricted, hangar);
+                c.globalAlpha = 1;
+            }
+        }
+        drawStationService(game, service, active) {
+            const c = this.ctx, def = service.def, locked = def.lock ? def.lock(game.state, service, game.stationInterior?.layout) : '', color = locked ? '#ff597f' : active ? '#ffbd59' : '#55f0ad';
+            c.save(); c.translate(service.x, service.y);
+            c.strokeStyle = color; c.fillStyle = locked ? '#210913' : '#062018'; c.lineWidth = active ? 4 : 2;
+            c.beginPath(); c.arc(0, 0, active ? 19 : 15, 0, Math.PI * 2); c.fill(); c.stroke();
+            c.globalAlpha = active ? .85 : .42; c.strokeRect(-27, -27, 54, 54); c.globalAlpha = 1;
+            c.fillStyle = color; c.font = '8px "Courier New"'; c.textAlign = 'center'; c.fillText(def.room.toUpperCase(), 0, 39);
+            c.restore();
+        }
+        drawStationParkedShip(game, layout) {
+            const c = this.ctx, ship = layout.ship;
+            c.save();
+            c.strokeStyle = '#55d7ff66'; c.fillStyle = '#08141bcc'; c.lineWidth = 3;
+            c.fillRect(ship.x - 140, ship.y - 118, 280, 236); c.strokeRect(ship.x - 140, ship.y - 118, 280, 236);
+            c.strokeStyle = '#8faab344'; c.lineWidth = 2;
+            [-92, 92].forEach(x => { c.beginPath(); c.moveTo(ship.x + x, ship.y - 118); c.lineTo(ship.x + x * .55, ship.y - 36); c.stroke(); });
+            c.fillStyle = '#55f0ad18'; c.fillRect(ship.x - 122, ship.y + 76, 244, 24);
+            c.fillStyle = '#ffbd5944'; c.font = '9px "Courier New"'; c.textAlign = 'center'; c.fillText('PLAYER BERTH // WAYFARER DOCKING CLAMPS', ship.x, ship.y + 108);
+            c.restore();
+            this.drawShipModel(game, { x: ship.x, y: ship.y, rotation: -Math.PI / 2, scale: 3.45, static: true });
+        }
+        drawStationPilot(interior) {
+            const c = this.ctx, p = interior.pilot;
+            c.save(); c.translate(p.x, p.y); c.rotate(p.angle || 0);
+            c.fillStyle = '#000';
+            c.beginPath(); c.ellipse(0, 0, 19, 16, 0, 0, Math.PI * 2); c.fill();
+            c.lineWidth = 2;
+            c.shadowColor = '#55f0ad'; c.shadowBlur = 7;
+            c.fillStyle = '#07161c'; c.strokeStyle = '#55f0ad';
+            c.beginPath(); c.ellipse(-5, 0, 13, 11, 0, Math.PI * .18, Math.PI * 1.82); c.fill(); c.stroke();
+            c.shadowBlur = 0;
+            c.fillStyle = '#102a33'; c.strokeStyle = '#8faab3';
+            this.shipPath([[5, -12], [-8, -14], [-15, -7], [-15, 7], [-8, 14], [5, 12], [1, 6], [-5, 7], [-9, 3], [-9, -3], [-5, -7], [1, -6]]);
+            c.fill(); c.stroke();
+            c.fillStyle = '#d9f7ff'; c.strokeStyle = '#55d7ff';
+            c.beginPath(); c.ellipse(4, 0, 8, 9, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+            c.fillStyle = '#55d7ff'; c.globalAlpha = .75;
+            c.beginPath(); c.moveTo(9, -5); c.lineTo(15, 0); c.lineTo(9, 5); c.closePath(); c.fill();
+            c.globalAlpha = 1;
+            c.restore();
+        }
+        drawStationInteriorPrompt(game, prompt) {
+            if (!prompt || game.ui?.panel?.classList.contains('active')) return;
+            const c = this.ctx, def = prompt.def, locked = prompt.locked, text = locked ? `F // ${def.room.toUpperCase()} LOCKED // ${locked}` : `F // ${def.label.toUpperCase()}`;
+            const width = Math.min(this.w - 36, Math.max(260, c.measureText ? c.measureText(text).width + 34 : text.length * 7));
+            const x = this.w / 2, y = this.h - 104;
+            c.save(); c.fillStyle = locked ? '#260a16ee' : '#041016ee'; c.strokeStyle = locked ? '#ff597f99' : '#55f0ad99'; c.lineWidth = 1.5;
+            c.fillRect(x - width / 2, y - 18, width, 36); c.strokeRect(x - width / 2, y - 18, width, 36);
+            c.fillStyle = locked ? '#ff9ab0' : '#55f0ad'; c.font = 'bold 11px "Courier New"'; c.textAlign = 'center'; c.fillText(text, x, y + 4);
+            c.restore();
+        }
+        drawStationInterior(game) {
+            const interior = ns.StationInterior.ensure(game); if (!interior) return;
+            const c = this.ctx, layout = interior.layout, faction = ns.Data.FACTIONS[layout.faction] || ns.Data.FACTIONS.independents, base = ns.Data.FACTIONS[layout.baseFaction] || faction;
+            c.save(); c.fillStyle = '#010508'; c.fillRect(0, 0, this.w, this.h);
+            const glow = c.createRadialGradient(this.w / 2, this.h / 2, 30, this.w / 2, this.h / 2, Math.max(this.w, this.h) * .72);
+            glow.addColorStop(0, `${faction.color}22`); glow.addColorStop(.52, '#071219'); glow.addColorStop(1, '#000205');
+            c.fillStyle = glow; c.fillRect(0, 0, this.w, this.h);
+            const scale = Math.min(1.05, Math.max(.62, Math.min((this.w - 72) / 1280, (this.h - 126) / 760)));
+            const viewHeight = Math.max(180, this.h - 166);
+            let ox = this.w / 2 - interior.pilot.x * scale, oy = 72 + viewHeight / 2 - interior.pilot.y * scale;
+            const minOx = this.w - 36 - layout.width * scale, maxOx = 36, minOy = this.h - 118 - layout.height * scale, maxOy = 62;
+            ox = minOx > maxOx ? (this.w - layout.width * scale) / 2 : clamp(ox, minOx, maxOx);
+            oy = minOy > maxOy ? Math.max(62, (this.h - layout.height * scale) / 2) : clamp(oy, minOy, maxOy);
+            c.translate(ox, oy); c.scale(scale, scale);
+            const backdrop = this.drawStationBackdrop(layout);
+            if (!backdrop) {
+                c.fillStyle = '#03090e';
+                c.fillRect(0, 0, layout.width, layout.height);
+            }
+            layout.corridors.forEach(room => this.drawStationRoom(room, '#335963', layout, backdrop));
+            layout.rooms.forEach(room => this.drawStationRoom(room, faction.color, layout, backdrop));
+            if (this.stationDebugEnabled(game)) this.drawStationDebugOverlay(game, layout);
+            c.globalAlpha = .9;
+            c.fillStyle = `${base.color}22`; c.fillRect(16, 16, layout.width - 32, 18);
+            c.fillStyle = `${faction.color}33`; c.fillRect(16, 38, layout.width - 32, 8);
+            c.globalAlpha = 1;
+            this.drawStationParkedShip(game, layout);
+            const active = ns.StationInterior.availableInteraction(game)?.target?.id;
+            layout.services.forEach(service => this.drawStationService(game, service, service.id === active));
+            this.drawStationPilot(interior);
+            c.restore();
+            c.save();
+            c.fillStyle = '#cfe9ff'; c.font = '12px "Courier New"'; c.textAlign = 'left';
+            c.fillText(`${layout.stationName.toUpperCase()} // ${layout.archetype.replace('_', ' ').toUpperCase()} // ${faction.short} CONTROL`, 24, 34);
+            if (layout.control) { c.fillStyle = '#ffbd59'; c.fillText(`CONTROL TRANSFERRED FROM ${base.short} // STATION MOOD UPDATED`, 24, 53); }
+            c.restore();
+            this.drawStationInteriorPrompt(game, ns.StationInterior.availableInteraction(game)?.target);
+        }
         render(game) {
             const shake = game.state?.settings?.screenShake ? game.impactShake || 0 : 0; this.shakeX = shake ? (Math.random() * 2 - 1) * shake : 0; this.shakeY = shake ? (Math.random() * 2 - 1) * shake : 0;
             if (ns.LightSpeed.isShifted(game)) { this.drawLightSpeed(game); this.drawContractWaypoint(game); this.drawCustomWaypoint(game); return; }
+            if (game.state?.dockedAt) { this.drawStationInterior(game); return; }
             this.clear(game.region, game.camera, ns.Galaxies.current(game.state)); const c = this.ctx, zoom = game.camera.zoom || 1;
             c.save(); c.translate(this.w / 2, this.h / 2); c.scale(zoom, zoom); c.translate(-this.w / 2, -this.h / 2); this.drawWorld(game); this.drawNebula(game); this.drawContractContact(game); if (game.deathCinematic) this.drawPlayerDeathCinematic(game); else this.drawShip(game); c.restore();
             if (game.deathCinematic && !game.deathCinematic.promptOpen) return;

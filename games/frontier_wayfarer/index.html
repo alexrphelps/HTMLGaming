@@ -40,6 +40,16 @@
             <div class="panel-workspace"><aside class="panel-sidebar"><span class="sidebar-label">COMMAND DECK</span><nav id="panelTabs"></nav><small>SELECT A SYSTEM<br>TO OPEN ITS CONSOLE</small></aside><div id="panelBody" class="panel-body"></div></div>
         </section>
 
+        <section id="stationTerminalPanel" class="station-terminal-panel" aria-label="Station terminal">
+            <header class="station-terminal-header">
+                <div><span id="stationTerminalKicker">STATION TERMINAL</span><h1 id="stationTerminalTitle">SERVICE</h1></div>
+                <div id="stationTerminalWallet" class="wallet-strip"></div>
+                <button data-action="close" aria-label="Close station terminal">ESC</button>
+            </header>
+            <nav id="stationTerminalTabs" class="station-terminal-tabs" aria-label="Station terminal views"></nav>
+            <div id="stationTerminalBody" class="station-terminal-body"></div>
+        </section>
+
         <section id="startScreen" class="start-screen active">
             <div class="start-grid"></div>
             <div class="start-layout">
@@ -77,6 +87,7 @@
     <script src="js/runtime.js"></script>
     <script src="js/commands.js"></script>
     <script src="js/input.js"></script>
+    <script src="js/stationInterior.js"></script>
     <script src="js/renderer.js"></script>
     <script src="js/game.js"></script>
     <script src="js/components.js"></script>

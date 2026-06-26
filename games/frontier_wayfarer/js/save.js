@@ -47,6 +47,23 @@
         progression.roamingThreat = progression.roamingThreats[data.galaxyId] || null;
         progression.nextRoamingThreatAt = Math.max(0, Number(progression.roamingThreatCooldowns[data.galaxyId]) || 0);
     }
+    function normalizeStationServices(data) {
+        data.stationServices = data.stationServices && typeof data.stationServices === 'object' ? data.stationServices : {};
+        data.stationServices.schema = 1;
+        data.stationServices.galaxies = data.stationServices.galaxies && typeof data.stationServices.galaxies === 'object' ? data.stationServices.galaxies : {};
+        Object.entries(data.stationServices.galaxies).forEach(([galaxyId, records]) => {
+            const bucket = data.stationServices.galaxies[galaxyId] = records && typeof records === 'object' ? records : {};
+            Object.entries(bucket).forEach(([stationId, record]) => {
+                bucket[stationId] = {
+                    visits: Math.max(0, Number(record?.visits) || 0),
+                    lastVisitedAt: Math.max(0, Number(record?.lastVisitedAt) || 0),
+                    purchasedIntel: Array.isArray(record?.purchasedIntel) ? record.purchasedIntel.filter(id => typeof id === 'string') : [],
+                    notes: record?.notes && typeof record.notes === 'object' ? record.notes : {}
+                };
+            });
+        });
+        return data.stationServices;
+    }
     function serialize(state) {
         const clean = JSON.parse(JSON.stringify(state)); delete clean.ship?.lightSpeed; clean.lastSaveAt = Date.now(); return JSON.stringify(clean);
     }
@@ -197,12 +214,19 @@
             normalizeRoamingThreats(data);
             ensureContracts(data);
             data.contracts.board = data.contracts.board.filter(contract => contract?.status !== 'complete').map(contract => { if (contract.status === 'active' || contract.status === 'failed') contract.status = 'offered'; return contract; });
+            refreshContractTargets(data); normalizeStationServices(data); data.schemaVersion = 13;
+        }
+        if (data.schemaVersion === 13) {
+            ns.Wallet.ensure(data); delete data.ship.lightSpeed; ns.Galaxies.ensureState(data); normalizeFactionState(data); ns.Objectives.ensure(data); ns.StationWar.ensure(data); normalizeStationServices(data);
+            normalizeRoamingThreats(data);
+            ensureContracts(data);
+            data.contracts.board = data.contracts.board.filter(contract => contract?.status !== 'complete').map(contract => { if (contract.status === 'active' || contract.status === 'failed') contract.status = 'offered'; return contract; });
             refreshContractTargets(data); return data;
         }
         return null;
     }
     function validate(data) {
-        return Boolean(data && data.schemaVersion === 12 && data.pilot?.wallet && data.ship && data.reputations && data.mapObjectives && data.stationControl && ns.Data.GALAXIES.some(galaxy => galaxy.id === data.galaxyId) && Number.isFinite(data.ship.x) && Number.isFinite(data.ship.y));
+        return Boolean(data && data.schemaVersion === 13 && data.pilot?.wallet && data.ship && data.reputations && data.mapObjectives && data.stationControl && data.stationServices && ns.Data.GALAXIES.some(galaxy => galaxy.id === data.galaxyId) && Number.isFinite(data.ship.x) && Number.isFinite(data.ship.y));
     }
     function save(state, storage) {
         try { (storage || localStorage).setItem(ns.SAVE_KEY, serialize(state)); state.lastSaveAt = Date.now(); return true; }

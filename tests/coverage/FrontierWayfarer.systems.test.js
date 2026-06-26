@@ -12,7 +12,7 @@ const configPath = path.join(root, 'games.config.js');
 const expectedScripts = [
   'js/namespace.js', 'js/data.js', 'js/math.js', 'js/expansion.js', 'js/geometry.js', 'js/galaxies.js', 'js/stationWar.js', 'js/registry.js', 'js/state.js', 'js/wallet.js', 'js/objectives.js',
   'js/unlocks.js', 'js/progression.js', 'js/interactions.js', 'js/world.js', 'js/economy.js', 'js/contracts.js',
-  'js/save.js', 'js/combat.js', 'js/abilities.js', 'js/weapons.js', 'js/encounters.js', 'js/worldEvents.js', 'js/lightSpeed.js', 'js/runtime.js', 'js/commands.js', 'js/input.js', 'js/renderer.js',
+  'js/save.js', 'js/combat.js', 'js/abilities.js', 'js/weapons.js', 'js/encounters.js', 'js/worldEvents.js', 'js/lightSpeed.js', 'js/runtime.js', 'js/commands.js', 'js/input.js', 'js/stationInterior.js', 'js/renderer.js',
   'js/game.js', 'js/components.js', 'js/ui.js', 'js/main.js'
 ];
 const coreScripts = expectedScripts.slice(0, expectedScripts.indexOf('js/game.js'));
@@ -53,16 +53,25 @@ describe('Frontier Wayfarer integration contract', () => {
     expect(read('css/style.css')).toContain('.systems-hud { position: absolute; left: 50%; transform: translateX(-50%)');
     expect(read('css/style.css')).toContain('.ability-hud { position: absolute; left: 50%');
     expect(html).toContain('class="panel-workspace"');
+    expect(html).toContain('id="stationTerminalPanel"');
     expect(html).toContain('class="start-command"');
     expect(html).toContain('id="headerUndock"');
     expect(read('css/style.css')).toContain('repeat(auto-fit');
     expect(read('css/style.css')).toContain('@media (max-width: 620px)');
     expect(read('css/style.css')).toContain('.panel-header .wallet-credit { gap: 9px; padding: 12px 16px; font-size: 15px;');
     expect(read('css/style.css')).toContain('.map-custom-target { position: absolute; width: 12px;');
+    expect(read('css/style.css')).toContain('.station-terminal-panel { position: absolute;');
+    expect(read('css/style.css')).toContain('.station-terminal-panel.no-terminal-tabs');
+    expect(read('css/style.css')).toContain('.station-terminal-body.terminal-local { overflow: hidden;');
+    expect(read('css/style.css')).toContain('.terminal-local .map-layout { width: 100%; height: 100%;');
+    expect(read('css/style.css')).toContain('.station-terminal-body.terminal-stargate { overflow: hidden;');
+    expect(read('css/style.css')).toContain('.terminal-stargate .stargate-console { height: 100%; min-height: 0;');
     expect(read('css/style.css')).not.toContain('min-width: 960px');
     expect(fs.existsSync(path.join(gameDir, 'assets/aim-reticle.svg'))).toBe(true);
     expect(fs.existsSync(path.join(gameDir, 'assets/station-stargate-galaxies.png'))).toBe(true);
     expect(read('css/style.css')).toContain("url('../assets/station-stargate-galaxies.png')");
+    expect(fs.existsSync(path.join(gameDir, 'assets/station-layout-grand-v2.png'))).toBe(true);
+    expect(fs.existsSync(path.join(gameDir, 'assets/station-layout-grand.png'))).toBe(true);
   });
 
   test('registers V2 separately while retaining the original game', () => {
@@ -171,9 +180,143 @@ describe('Frontier Wayfarer integration contract', () => {
     expect(game.ui.activeTab).toBe('traits');
     game.state.dockedAt = 'waypoint_zero';
     game.ui.openPanel(game, 'contracts'); game.input.pressed.add('c'); game.update(1 / 60);
-    expect(game.ui.activeTab).toBe('station'); expect(game.ui.panel.classList.contains('active')).toBe(true);
+    expect(game.ui.activeTab).toBe('contracts'); expect(game.ui.panel.classList.contains('active')).toBe(false);
     game.ui.openPanel(game, 'traits'); game.input.pressed.add('Escape'); game.update(1 / 60);
-    expect(game.ui.activeTab).toBe('station'); expect(game.state.dockedAt).toBe('waypoint_zero');
+    expect(game.ui.panel.classList.contains('active')).toBe(false); expect(game.state.dockedAt).toBe('waypoint_zero');
+    dom.window.close();
+  });
+
+  test('uses a live docked station interior with physical service terminals', () => {
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame, ns = dom.window.FrontierWayfarer;
+    game.newCareer();
+    expect(game.state.dockedAt).toBe('waypoint_zero');
+    game.ui.updateHud(game);
+    expect(dom.window.document.getElementById('gameShell').classList.contains('station-live')).toBe(true);
+    expect(read('css/style.css')).toContain('#gameShell.station-live .system-message { display: none !important; }');
+    expect(read('js/renderer.js')).toContain("c.fillStyle = '#000';");
+    expect(read('js/renderer.js')).toContain('c.ellipse(4, 0, 8, 9');
+    expect(read('js/renderer.js')).not.toContain('lineTo(17, 0)');
+    expect(read('js/renderer.js')).not.toContain('fillRect(-22');
+    expect(read('js/renderer.js')).not.toContain("c.strokeStyle = '#ffbd59'; c.lineWidth = 1.5;");
+    expect(game.stationInterior.layout.services.map(service => service.id)).toEqual(expect.arrayContaining(['ship', 'hangar', 'shipConsole', 'contracts', 'commodities', 'modules', 'ownedFittings', 'traits', 'factions', 'chartroom', 'stargate']));
+    expect(game.stationInterior.layout.width).toBe(2400);
+    expect(game.stationInterior.layout.height).toBe(1600);
+    expect(game.stationInterior.layout.rooms.find(room => room.id === 'atrium')).toBeTruthy();
+    expect(game.stationInterior.layout.walkZones.map(zone => zone.shape)).toEqual(expect.arrayContaining(['polygon', 'circle', 'rect']));
+    expect(game.stationInterior.layout.blockedZones.map(zone => zone.shape)).toEqual(expect.arrayContaining(['circle']));
+    expect(ns.StationInterior.canWalk(game.stationInterior.layout, game.stationInterior.layout.spawn)).toBe(true);
+    expect(ns.StationInterior.canWalk(game.stationInterior.layout, game.stationInterior.layout.ship)).toBe(true);
+    game.stationInterior.layout.services.forEach(service => expect(ns.StationInterior.serviceReachable(game.stationInterior.layout, service)).toBe(true));
+    [
+      { x: 1185, y: 760 }, { x: 1660, y: 835 }, { x: 740, y: 835 }, { x: 1200, y: 1120 },
+      { x: 1185, y: 1176 }, { x: 1200, y: 1040 }, { x: 1135, y: 1085 }, { x: 2020, y: 1236 }
+    ].forEach(point => expect(ns.StationInterior.canWalk(game.stationInterior.layout, point)).toBe(true));
+    [
+      { x: 120, y: 120 }, { x: 1200, y: 30 }, { x: 1188, y: 655 }, { x: 1983, y: 445 }, { x: 2320, y: 980 }
+    ].forEach(point => expect(ns.StationInterior.canWalk(game.stationInterior.layout, point)).toBe(false));
+    const hangarRoom = game.stationInterior.layout.rooms.find(room => room.id === 'hangar'), gateRoom = game.stationInterior.layout.rooms.find(room => room.id === 'gate');
+    expect(hangarRoom.w).toBeGreaterThanOrEqual(680);
+    expect(hangarRoom.h).toBeGreaterThanOrEqual(500);
+    expect(hangarRoom.w * hangarRoom.h).toBeGreaterThan(340000);
+    const gateCenterDistance = Math.hypot(gateRoom.x + gateRoom.w / 2 - game.stationInterior.layout.width / 2, gateRoom.y + gateRoom.h / 2 - game.stationInterior.layout.height / 2);
+    expect(gateCenterDistance).toBeGreaterThan(Math.min(game.stationInterior.layout.width, game.stationInterior.layout.height) * .25);
+    const touches = (a, b) => a.x <= b.x + b.w && a.x + a.w >= b.x && a.y <= b.y + b.h && a.y + a.h >= b.y;
+    game.stationInterior.layout.rooms.forEach(room => expect(game.stationInterior.layout.corridors.some(corridor => touches(room, corridor))).toBe(true));
+    expect(game.ui.panel.classList.contains('active')).toBe(false);
+    expect(() => game.renderer.render(game)).not.toThrow();
+    game.state.settings.stationDebug = true;
+    expect(() => game.renderer.render(game)).not.toThrow();
+    game.state.settings.stationDebug = false;
+    const hangar = game.stationInterior.layout.services.find(service => service.id === 'hangar');
+    game.stationInterior.pilot.x = hangar.x; game.stationInterior.pilot.y = hangar.y; game.input.pressed.add('f'); game.updateDocked(1 / 60);
+    expect(game.ui.stationTerminalTitle.textContent).toBe('HANGAR SERVICES');
+    expect([...game.ui.stationTerminalTabs.querySelectorAll('button')].map(button => button.textContent.trim())).toEqual([]);
+    expect(game.ui.stationTerminal.classList.contains('no-terminal-tabs')).toBe(true);
+    expect(game.ui.stationTerminalBody.querySelector('.station-hero')).not.toBeNull();
+    expect(game.ui.stationTerminalBody.querySelector('.ship-console')).toBeNull();
+    game.ui.closeStationTerminal();
+    const shipConsole = game.stationInterior.layout.services.find(service => service.id === 'shipConsole');
+    game.stationInterior.pilot.x = shipConsole.x; game.stationInterior.pilot.y = shipConsole.y; game.input.pressed.add('f'); game.updateDocked(1 / 60);
+    expect(game.ui.stationTerminalTitle.textContent).toBe('SHIP CONSOLE');
+    expect([...game.ui.stationTerminalTabs.querySelectorAll('button')].map(button => button.textContent.trim())).toEqual([]);
+    expect(game.ui.stationTerminal.classList.contains('no-terminal-tabs')).toBe(true);
+    expect(game.ui.stationTerminalBody.querySelector('.ship-console')).not.toBeNull();
+    expect(game.ui.stationTerminalBody.querySelector('.station-hero')).toBeNull();
+    game.ui.closeStationTerminal();
+    const contractBoard = game.stationInterior.layout.services.find(service => service.id === 'contracts');
+    game.stationInterior.pilot.x = contractBoard.x; game.stationInterior.pilot.y = contractBoard.y; game.input.pressed.add('f'); game.updateDocked(1 / 60);
+    expect(game.ui.panel.classList.contains('active')).toBe(false);
+    expect(dom.window.document.getElementById('stationTerminalPanel').classList.contains('active')).toBe(true);
+    expect(game.ui.stationTerminalTitle.textContent).toBe('CONTRACT BOARD');
+    expect([...game.ui.stationTerminalTabs.querySelectorAll('button')].map(button => button.textContent.trim())).toEqual([]);
+    expect(game.ui.stationTerminal.classList.contains('no-terminal-tabs')).toBe(true);
+    expect(game.ui.stationTerminalBody.querySelector('.contract-list')).not.toBeNull();
+    game.ui.closeStationTerminal();
+    const commodities = game.stationInterior.layout.services.find(service => service.id === 'commodities');
+    game.stationInterior.pilot.x = commodities.x; game.stationInterior.pilot.y = commodities.y; game.input.pressed.add('f'); game.updateDocked(1 / 60);
+    expect(game.ui.stationTerminalTitle.textContent).toBe('TRADE MARKET');
+    expect([...game.ui.stationTerminalTabs.querySelectorAll('button')].map(button => button.textContent.trim())).toEqual([]);
+    expect(game.ui.stationTerminal.classList.contains('no-terminal-tabs')).toBe(true);
+    expect(game.ui.stationTerminalBody.querySelector('.market-grid')).not.toBeNull();
+    expect(game.ui.stationTerminalBody.querySelector('.module-market')).toBeNull();
+    game.ui.closeStationTerminal();
+    const moduleMarket = game.stationInterior.layout.services.find(service => service.id === 'modules');
+    game.stationInterior.pilot.x = moduleMarket.x; game.stationInterior.pilot.y = moduleMarket.y; game.input.pressed.add('f'); game.updateDocked(1 / 60);
+    expect(game.ui.stationTerminalTitle.textContent).toBe('MODULE MARKET');
+    expect([...game.ui.stationTerminalTabs.querySelectorAll('button')].map(button => button.textContent.trim())).toEqual([]);
+    expect(game.ui.stationTerminal.classList.contains('no-terminal-tabs')).toBe(true);
+    expect(game.ui.stationTerminalBody.querySelector('.module-market')).not.toBeNull();
+    expect(game.ui.stationTerminalBody.querySelector('.market-grid')).toBeNull();
+    game.ui.closeStationTerminal();
+    const ownedFittings = game.stationInterior.layout.services.find(service => service.id === 'ownedFittings');
+    game.stationInterior.pilot.x = ownedFittings.x; game.stationInterior.pilot.y = ownedFittings.y; game.input.pressed.add('f'); game.updateDocked(1 / 60);
+    expect(game.ui.stationTerminalTitle.textContent).toBe('OWNED FITTINGS');
+    expect([...game.ui.stationTerminalTabs.querySelectorAll('button')].map(button => button.textContent.trim())).toEqual([]);
+    expect(game.ui.stationTerminal.classList.contains('no-terminal-tabs')).toBe(true);
+    expect(game.ui.stationTerminalBody.querySelector('.owned-module-grid')).not.toBeNull();
+    expect(game.ui.stationTerminalBody.querySelector('.module-market')).toBeNull();
+    game.ui.closeStationTerminal();
+    const traits = game.stationInterior.layout.services.find(service => service.id === 'traits');
+    game.stationInterior.pilot.x = traits.x; game.stationInterior.pilot.y = traits.y; game.input.pressed.add('f'); game.updateDocked(1 / 60);
+    expect(game.ui.stationTerminalTitle.textContent).toBe('TRAINING LOUNGE');
+    expect([...game.ui.stationTerminalTabs.querySelectorAll('button')].map(button => button.textContent.trim())).toEqual([]);
+    expect(game.ui.stationTerminal.classList.contains('no-terminal-tabs')).toBe(true);
+    expect(game.ui.stationTerminalBody.querySelector('.discipline-grid')).not.toBeNull();
+    game.ui.closeStationTerminal();
+    const factions = game.stationInterior.layout.services.find(service => service.id === 'factions');
+    game.stationInterior.pilot.x = factions.x; game.stationInterior.pilot.y = factions.y; game.input.pressed.add('f'); game.updateDocked(1 / 60);
+    expect(game.ui.stationTerminalTitle.textContent).toBe('FACTION OFFICE');
+    expect([...game.ui.stationTerminalTabs.querySelectorAll('button')].map(button => button.textContent.trim())).toEqual([]);
+    expect(game.ui.stationTerminal.classList.contains('no-terminal-tabs')).toBe(true);
+    expect(game.ui.stationTerminalBody.querySelector('.faction-rows')).not.toBeNull();
+    game.ui.closeStationTerminal();
+    const stargate = game.stationInterior.layout.services.find(service => service.id === 'stargate');
+    game.stationInterior.pilot.x = stargate.x; game.stationInterior.pilot.y = stargate.y; game.input.pressed.add('f'); game.updateDocked(1 / 60);
+    expect(game.ui.message.textContent).toContain('STARGATE CHAMBER LOCKED');
+    expect(game.ui.panel.classList.contains('active')).toBe(false);
+    game.state.ship.activeHullId = 'meridian_ranger'; game.state.ship.ownedHullIds.push('meridian_ranger'); game.state.ship.slots.reactor = ns.Galaxies.GATE_REACTOR; game.state.ship.slots.engine = ns.Galaxies.GATE_ENGINE; game.state.ship.ownedModules.push(ns.Galaxies.GATE_REACTOR, ns.Galaxies.GATE_ENGINE);
+    const chartroom = game.stationInterior.layout.services.find(service => service.id === 'chartroom');
+    game.stationInterior.pilot.x = chartroom.x; game.stationInterior.pilot.y = chartroom.y; game.input.pressed.add('f'); game.updateDocked(1 / 60);
+    expect(game.ui.stationTerminalTitle.textContent).toBe('SECTOR CHARTROOM');
+    expect([...game.ui.stationTerminalTabs.querySelectorAll('button')].map(button => button.textContent.trim())).toEqual([]);
+    expect(game.ui.stationTerminal.classList.contains('no-terminal-tabs')).toBe(true);
+    expect(game.ui.stationTerminalBody.classList.contains('terminal-local')).toBe(true);
+    expect(game.ui.stationTerminalBody.classList.contains('navigation-local-view')).toBe(true);
+    expect(game.ui.stationTerminalBody.querySelector('.galaxy-map')).not.toBeNull();
+    expect(game.ui.stationTerminalBody.querySelector('.stargate-console')).toBeNull();
+    expect(game.ui.stationTerminalBody.textContent).not.toContain('STATION STARGATE');
+    game.ui.closeStationTerminal();
+    game.stationInterior.pilot.x = stargate.x; game.stationInterior.pilot.y = stargate.y; game.input.pressed.add('f'); game.updateDocked(1 / 60);
+    expect(game.ui.stationTerminalTitle.textContent).toBe('STARGATE CHAMBER');
+    expect([...game.ui.stationTerminalTabs.querySelectorAll('button')].map(button => button.textContent.trim())).toEqual([]);
+    expect(game.ui.stationTerminal.classList.contains('no-terminal-tabs')).toBe(true);
+    expect(game.ui.stationTerminalBody.classList.contains('terminal-stargate')).toBe(true);
+    expect(game.ui.stationTerminalBody.querySelector('.stargate-console')).not.toBeNull();
+    expect(game.ui.stationTerminalBody.querySelector('.galaxy-map')).toBeNull();
+    game.ui.closeStationTerminal();
+    const ship = game.stationInterior.layout.services.find(service => service.id === 'ship');
+    game.stationInterior.pilot.x = ship.x; game.stationInterior.pilot.y = ship.y; game.input.pressed.add('f'); game.updateDocked(1 / 60);
+    expect(game.state.dockedAt).toBeNull();
     dom.window.close();
   });
 
@@ -282,6 +425,7 @@ describe('Frontier Wayfarer integration contract', () => {
 
   test('marks every paid station action unaffordable and explains the missing currency on click', () => {
     const dom = bootDom(), game = dom.window.miniInvadersV2Game; game.newCareer(); game.state.progression.tutorialStep = 2; game.state.ship.hull = 50; game.state.pilot.wallet.banked = { aetherium: 0, sunshards: 0, helionite: 0 };
+    game.state.marketInventories.waypoint_zero = { cycle: 0, commodities: ['food'], requests: ['alloys'], modules: ['cargo_pods'], refreshedAt: 0 };
     game.ui.openPanel(game, 'station'); ['repair', 'chassis', 'insurance'].forEach(action => expect(game.ui.panelBody.querySelector(`[data-action="${action}"]`).classList.contains('unaffordable')).toBe(true));
     game.ui.openPanel(game, 'traits'); expect(game.ui.panelBody.querySelector('[data-action="respec"]').classList.contains('unaffordable')).toBe(true);
     game.ui.openPanel(game, 'trade'); expect(game.ui.panelBody.querySelector('[data-action="buy-cargo"]').classList.contains('unaffordable')).toBe(true); expect(game.ui.panelBody.querySelector('[data-action="buy-module"]').classList.contains('unaffordable')).toBe(true);
@@ -987,7 +1131,7 @@ describe('Frontier Wayfarer economy, careers, persistence, and defeat', () => {
     legacy.ship.x = 100; legacy.ship.y = 200;
     legacy.ship.slots.secondary = 'seeker_rack'; legacy.ship.slots.defense = 'shield_mk1'; legacy.ship.ownedModules.push('shield_mk1');
     const migrated = ns.Save.migrate(legacy);
-    expect(migrated.schemaVersion).toBe(12); expect(migrated).toMatchObject({ galaxyId: 'galaxy_a', visitedGalaxies: ['galaxy_a'] }); expect(migrated.ship).toMatchObject({ x: 150, y: 300, activeHullId: 'wayfarer', ownedHullIds: ['wayfarer'] }); expect(migrated.pilot.wallet.banked).toEqual({ aetherium: 777, sunshards: 0, helionite: 0 }); expect(migrated.ship.slots.utility4).toBeNull(); expect(migrated.customWaypoint).toBeNull(); expect(migrated.stationControl).toMatchObject({ schema: 1, galaxies: {}, activeBattle: null });
+    expect(migrated.schemaVersion).toBe(13); expect(migrated).toMatchObject({ galaxyId: 'galaxy_a', visitedGalaxies: ['galaxy_a'] }); expect(migrated.ship).toMatchObject({ x: 150, y: 300, activeHullId: 'wayfarer', ownedHullIds: ['wayfarer'] }); expect(migrated.pilot.wallet.banked).toEqual({ aetherium: 777, sunshards: 0, helionite: 0 }); expect(migrated.ship.slots.utility4).toBeNull(); expect(migrated.customWaypoint).toBeNull(); expect(migrated.stationControl).toMatchObject({ schema: 1, galaxies: {}, activeBattle: null, pressure: {} }); expect(migrated.stationServices).toMatchObject({ schema: 1, galaxies: {} });
     expect(migrated.ship.slots.primary2).toBe('seeker_rack'); expect(migrated.ship.slots.defense).toBe('shield_balanced'); expect(migrated.ship.ownedModules).toContain('afterburner');
   });
 
@@ -1162,7 +1306,7 @@ describe('Frontier Wayfarer economy, careers, persistence, and defeat', () => {
     const ns = runtime(), state = ns.State.createState(82); state.ship.chassis.massLimit = 200; const utilities = ['repair_drones', 'sensor_array', 'heat_sink', 'cargo_pods']; state.ship.ownedModules.push(...utilities);
     utilities.forEach((id, index) => expect(ns.Progression.equipModule(state, `utility${index + 1}`, id)).toBe(true));
     expect(Object.values(state.ship.slots).filter(id => utilities.includes(id))).toEqual(expect.arrayContaining(utilities));
-    const loaded = ns.Save.migrate(JSON.parse(ns.Save.serialize(state))); expect(loaded.schemaVersion).toBe(12); expect(loaded.ship.slots.utility4).toBe('cargo_pods'); expect(ns.Progression.calculateShipStats(loaded).cargo).toBeGreaterThan(14);
+    const loaded = ns.Save.migrate(JSON.parse(ns.Save.serialize(state))); expect(loaded.schemaVersion).toBe(13); expect(loaded.ship.slots.utility4).toBe('cargo_pods'); expect(ns.Progression.calculateShipStats(loaded).cargo).toBeGreaterThan(14);
   });
 
   test('equips the Asterion Light Drive from the real ship panel after purchase', () => {
@@ -1416,7 +1560,7 @@ describe('Frontier Wayfarer economy, careers, persistence, and defeat', () => {
 
   test('migrates schema-seven careers into Galaxy A without losing the active local chart', () => {
     const ns = runtime(), legacy = ns.State.createState(1203); legacy.schemaVersion = 7; legacy.ship.x = 444; delete legacy.galaxyId; delete legacy.visitedGalaxies; delete legacy.galaxyCharts; delete legacy.lastStargateTravelAt;
-    const migrated = ns.Save.migrate(JSON.parse(ns.Save.serialize(legacy))); expect(migrated).toMatchObject({ schemaVersion: 12, galaxyId: 'galaxy_a', visitedGalaxies: ['galaxy_a'], ship: { x: 444 } });
+    const migrated = ns.Save.migrate(JSON.parse(ns.Save.serialize(legacy))); expect(migrated).toMatchObject({ schemaVersion: 13, galaxyId: 'galaxy_a', visitedGalaxies: ['galaxy_a'], ship: { x: 444 } });
   });
 
   test('derives tiered reactor, engine, and defense tradeoffs including the tier-three Light Speed gate', () => {
@@ -1509,7 +1653,7 @@ describe('Frontier Wayfarer economy, careers, persistence, and defeat', () => {
     const dom = bootDom(), game = dom.window.frontierWayfarerGame, ns = dom.window.FrontierWayfarer; game.newCareer(); game.region = ns.Data.REGIONS.find(region => region.danger === 5); const ally = ns.Encounters.create(game, 'bandit', 200, 0); ally.hull = 10; const tender = ns.Encounters.create(game, 'support_tender', 220, 0); game.enemies = [ally, tender]; ns.Encounters.update(game, .1); expect(ally.hull).toBeGreaterThan(10);
     expect(['foundry_ark', 'solar_bastion', 'eclipse_cruiser'].map(id => ns.Data.BOSSES[id].controller)).toEqual(['foundry', 'bastion', 'eclipse']);
     const contract = { bossType: 'foundry_ark', target: { x: 400, y: 0 }, encounterId: 'capital:test', bossState: null }, boss = ns.Encounters.spawnBoss(game, contract); expect(Object.keys(boss.components)).toEqual(expect.arrayContaining(['bay_port', 'bay_starboard'])); const component = ns.Data.BOSSES.foundry_ark.components[0], componentPoint = ns.Geometry.componentPoint(boss, component); ns.Encounters.playerHit(game, boss, { x: componentPoint.x, y: componentPoint.y, componentId: component.id, damage: component.hull }); expect(boss.components.bay_port).toBe(0); boss.hull = boss.maxHull * .3; ns.Encounters.update(game, .1); expect(contract.bossState).toMatchObject({ phase: 3, components: { bay_port: 0 }, queuedPattern: { type: 'mine-ring' } });
-    const restored = ns.Save.migrate(JSON.parse(ns.Save.serialize(game.state))); expect(restored.schemaVersion).toBe(12); dom.window.close();
+    const restored = ns.Save.migrate(JSON.parse(ns.Save.serialize(game.state))); expect(restored.schemaVersion).toBe(13); dom.window.close();
   });
 
   test('separates overlapping non-player ships without dealing collision damage', () => {
@@ -1537,7 +1681,7 @@ describe('Frontier Wayfarer economy, careers, persistence, and defeat', () => {
   });
 
   test('migrates schema-five careers into the capital-threat save contract', () => {
-    const ns = runtime(), legacy = ns.State.createState(908); legacy.schemaVersion = 5; delete legacy.progression.bossesDefeated; delete legacy.progression.roamingThreat; delete legacy.progression.nextRoamingThreatAt; const migrated = ns.Save.migrate(JSON.parse(ns.Save.serialize(legacy))); expect(migrated).toMatchObject({ schemaVersion: 12, galaxyId: 'galaxy_a', progression: { bossesDefeated: {}, roamingThreat: null, nextRoamingThreatAt: 0 } });
+    const ns = runtime(), legacy = ns.State.createState(908); legacy.schemaVersion = 5; delete legacy.progression.bossesDefeated; delete legacy.progression.roamingThreat; delete legacy.progression.nextRoamingThreatAt; const migrated = ns.Save.migrate(JSON.parse(ns.Save.serialize(legacy))); expect(migrated).toMatchObject({ schemaVersion: 13, galaxyId: 'galaxy_a', progression: { bossesDefeated: {}, roamingThreat: null, nextRoamingThreatAt: 0 } });
   });
 
   test('unlocks five persistent enclave factions while keeping rivalries symmetric', () => {
@@ -1570,6 +1714,35 @@ describe('Frontier Wayfarer economy, careers, persistence, and defeat', () => {
     const ns = runtime(), state = ns.State.createState(1404), station = ns.Data.LANDMARKS.find(item => item.id === 'waypoint_zero'); state.progression.tutorialStep = 2; state.contracts.completed = 8; state.ship.ownedModules.push('light_drive'); state.visitedGalaxies.push('galaxy_c','galaxy_d','galaxy_e','galaxy_f','galaxy_g');
     ns.Contracts.CHOICE_TEMPLATES.forEach((template, index) => { const contract = ns.Contracts.generateChoice(state, station, index, ns.MathUtil.seeded(900 + index), template); expect(contract).toMatchObject({ type: 'choice', template, stages: [{ status: 'active' }, { status: 'pending', choices: expect.any(Array) }] }); expect(contract.stages[1].choices).toHaveLength(2); expect(new Set(contract.stages[1].choices.map(choice => choice.faction)).size).toBe(2); });
     const contract = ns.Contracts.generateChoice(state, station, 9, ns.MathUtil.seeded(999), 'lost_cargo_choice'); state.contracts.active = contract; contract.status = 'active'; const contact = ns.Contracts.contactFor(contract); expect(ns.Contracts.recordProgress(state, contact.event, 1, contact)).toBe(false); const chosen = ns.Contracts.activeStages(contract)[0].choices[1], chosenStation = ns.Data.LANDMARKS.find(item => item.id === chosen.destination); expect(ns.Contracts.recordProgress(state, 'dock', 1, chosenStation)).toBe(true); expect(contract.reputationRecipient).toBe(chosen.faction);
+  });
+
+  test('generates and completes bespoke scripted mission templates through existing stages', () => {
+    const ns = runtime(), station = ns.Data.LANDMARKS.find(item => item.id === 'waypoint_zero');
+    ns.Contracts.SCRIPTED_TEMPLATES.forEach((template, index) => {
+      const state = ns.State.createState(1510 + index); state.progression.tutorialStep = 2; state.contracts.completed = 6; state.ship.ownedModules.push('light_drive');
+      const offer = ns.Contracts.generateScripted(state, station, index, ns.MathUtil.seeded(1700 + index), template);
+      expect(offer).toMatchObject({ scripted: true, template, status: 'offered', stages: expect.any(Array), scriptEffect: expect.any(Object) });
+      state.contracts.board = [offer]; expect(ns.Contracts.accept(state, offer.id)).toBe(true);
+      while (state.contracts.active && !ns.Contracts.isComplete(state.contracts.active)) {
+        const stage = ns.Contracts.activeStages(state.contracts.active)[0];
+        if (['scan', 'pickup', 'search'].includes(stage.event)) {
+          const contact = ns.Contracts.contactFor(state.contracts.active);
+          expect(ns.Contracts.recordProgress(state, contact.event, 1, contact)).toBe(false);
+        } else if (stage.event === 'kill') {
+          for (let i = 0; i < stage.required; i++) ns.Contracts.recordProgress(state, 'kill', 1, Object.assign({ faction: state.contracts.active.enemyFaction || 'bandits' }, stage.target));
+        } else if (stage.event === 'dock' && stage.choices?.length) {
+          const choice = stage.choices[0], destination = ns.Data.LANDMARKS.find(item => item.id === choice.destination);
+          expect(ns.Contracts.recordProgress(state, 'dock', 1, destination)).toBe(true);
+        } else if (stage.event === 'dock') {
+          const destination = ns.Data.LANDMARKS.find(item => item.id === stage.destination);
+          ns.Contracts.recordProgress(state, 'dock', 1, destination);
+        }
+      }
+      const beforePressure = JSON.stringify(state.stationControl.pressure || {});
+      const completed = ns.Contracts.complete(state);
+      expect(completed).toMatchObject({ scripted: true, debrief: { consequence: expect.stringContaining(completed.scriptEffect.debrief.split(' ')[0]) } });
+      expect(JSON.stringify(state.stationControl.pressure || {})).not.toBe(beforePressure);
+    });
   });
 
   test('starts timed work on undock and applies soft, hard, and on-time payment rules', () => {
@@ -1712,11 +1885,37 @@ describe('Frontier Wayfarer irregular galaxies, relics, and map objectives', () 
     const ns = runtime(), state = ns.State.createState(1501);
     delete state.stationControl; state.schemaVersion = 11; state.progression.tutorialStep = 2; state.discoveries = ['waypoint_zero', 'helion_bastion'];
     const migrated = ns.Save.migrate(JSON.parse(ns.Save.serialize(state)));
-    expect(migrated).toMatchObject({ schemaVersion: 12, stationControl: { schema: 1, travelTicks: 0, activeBattle: null } });
+    expect(migrated).toMatchObject({ schemaVersion: 13, stationControl: { schema: 1, travelTicks: 0, activeBattle: null, pressure: {}, recentEvents: [] }, stationServices: { schema: 1, galaxies: {} } });
     const takeover = ns.StationWar.runTravelTick(migrated, migrated.galaxyId, jest.fn().mockReturnValueOnce(.99).mockReturnValueOnce(0).mockReturnValueOnce(0));
     expect(takeover.station).toMatchObject({ id: 'helion_bastion', originalFaction: 'concord', faction: 'corsairs' });
     expect(ns.Galaxies.landmarkById(migrated, 'helion_bastion')).toMatchObject({ id: 'helion_bastion', faction: 'corsairs', originalFaction: 'concord' });
     expect(ns.Data.LANDMARKS.find(item => item.id === 'helion_bastion')).toMatchObject({ id: 'helion_bastion', faction: 'concord' });
+  });
+
+  test('station intel purchases reveal existing leads and persist through schema 13 saves', () => {
+    const ns = runtime(), state = ns.State.createState(1601), station = ns.Galaxies.landmarkById(state, 'waypoint_zero');
+    state.progression.tutorialStep = 2; state.dockedAt = station.id; state.discoveries = ['waypoint_zero'];
+    ns.Expansion.recordStationVisit(state, station);
+    const before = state.pilot.wallet.banked.aetherium, outcome = ns.Commands.buyStationIntel(state, station, 'unknownStation');
+    expect(outcome).toMatchObject({ ok: true, changes: { intelId: 'unknownStation', revealed: expect.any(String) } });
+    expect(state.discoveries).toContain(outcome.changes.revealed); expect(state.pilot.wallet.banked.aetherium).toBeLessThan(before);
+    expect(ns.Commands.buyStationIntel(state, station, 'unknownStation')).toMatchObject({ ok: false, reason: 'already-purchased' });
+    state.pilot.wallet.banked = { aetherium: 0, sunshards: 0, helionite: 0 };
+    expect(ns.Commands.buyStationIntel(state, station, 'cache')).toMatchObject({ ok: false, reason: 'insufficient-credits' });
+    const restored = ns.Save.migrate(JSON.parse(ns.Save.serialize(state))), record = ns.Expansion.stationServiceRecord(restored, station);
+    expect(restored.schemaVersion).toBe(13); expect(record.purchasedIntel).toContain('unknownStation'); expect(restored.discoveries).toContain(outcome.changes.revealed);
+  });
+
+  test('campaign pressure changes status labels and biases stargate takeovers', () => {
+    const ns = runtime(), state = ns.State.createState(1602), station = ns.Galaxies.landmarkById(state, 'helion_bastion');
+    state.progression.tutorialStep = 2; state.discoveries = ['waypoint_zero', 'helion_bastion'];
+    expect(ns.StationWar.campaignStatus(state, station).label).toBe('Stable');
+    ns.StationWar.addPressure(state, 'corsairs', 80, 'test-pressure');
+    expect(ns.StationWar.campaignStatus(state, station)).toMatchObject({ label: 'Blockaded', factionId: 'corsairs' });
+    const takeover = ns.StationWar.runTravelTick(state, state.galaxyId, jest.fn().mockReturnValueOnce(.99).mockReturnValueOnce(.1).mockReturnValueOnce(.1));
+    expect(takeover.station).toMatchObject({ id: 'helion_bastion', faction: 'corsairs', originalFaction: 'concord' });
+    expect(state.stationControl.pressure.galaxy_a.pressure.corsairs).toBeLessThan(80);
+    expect(ns.StationWar.campaignStatus(state, station).label).toBe('Captured');
   });
 
   test('effective station ownership affects docking and map/station UI labels', () => {
@@ -1784,7 +1983,7 @@ describe('Frontier Wayfarer irregular galaxies, relics, and map objectives', () 
   test('rejects missing-sector waypoints and groups faction cards by standing', () => {
     const dom = bootDom(), game = dom.window.frontierWayfarerGame; game.newCareer(); const missing = dom.window.FrontierWayfarer.Data.REGIONS.find(region => region.grid === 'A1');
     expect(game.setCustomWaypoint({ x: missing.x + 100, y: missing.y + 100 })).toBeNull(); expect(game.ui.message.textContent).toContain('NO NAVIGABLE SECTOR');
-    game.state.reputations.concord = 20; game.state.reputations.independents = 0; game.state.reputations.corsairs = -10; game.ui.openPanel(game, 'factions'); const rows = game.ui.panelBody.querySelectorAll('.faction-standing-row'); expect(rows).toHaveLength(2); expect(rows[0].querySelector('h2').textContent).toBe('FRIENDLY'); expect(rows[0].textContent.indexOf('Helion Concord')).toBeLessThan(rows[0].textContent.indexOf('Frontier Guilds')); expect(rows[1].textContent).toContain('Null Corsairs'); dom.window.close();
+    game.state.reputations.concord = 20; game.state.reputations.independents = 0; game.state.reputations.corsairs = -10; game.ui.openPanel(game, 'factions'); expect(game.ui.panelBody.textContent).toContain('CAMPAIGN PRESSURE'); const rows = game.ui.panelBody.querySelectorAll('.faction-standing-row:not(.campaign)'); expect(rows).toHaveLength(2); expect(rows[0].querySelector('h2').textContent).toBe('FRIENDLY'); expect(rows[0].textContent.indexOf('Helion Concord')).toBeLessThan(rows[0].textContent.indexOf('Frontier Guilds')); expect(rows[1].textContent).toContain('Null Corsairs'); dom.window.close();
   });
 
   test('contains the Local Map in a no-scroll fitted stage with an enlarged details panel', () => {

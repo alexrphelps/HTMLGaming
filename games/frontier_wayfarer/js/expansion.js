@@ -171,6 +171,82 @@
         const pick = (kind, salt) => STATION_DETAIL_BANK[kind][Math.abs(ns.MathUtil.hash(station.x, station.y, salt) * STATION_DETAIL_BANK[kind].length) | 0];
         return { traffic: pick('traffic', 11), rumor: pick('rumor', 23), market: pick('market', 37), shipyard: pick('shipyard', 41), policy: pick('policy', 53) };
     }
+    function ensureStationServices(state) {
+        state.stationServices = state.stationServices && typeof state.stationServices === 'object' ? state.stationServices : {};
+        state.stationServices.schema = 1;
+        state.stationServices.galaxies = state.stationServices.galaxies && typeof state.stationServices.galaxies === 'object' ? state.stationServices.galaxies : {};
+        return state.stationServices;
+    }
+    function stationServiceRecord(state, station) {
+        const services = ensureStationServices(state), galaxyId = state.galaxyId || 'galaxy_a', stationId = station?.id || state.dockedAt || 'unknown';
+        services.galaxies[galaxyId] = services.galaxies[galaxyId] && typeof services.galaxies[galaxyId] === 'object' ? services.galaxies[galaxyId] : {};
+        const current = services.galaxies[galaxyId][stationId] && typeof services.galaxies[galaxyId][stationId] === 'object' ? services.galaxies[galaxyId][stationId] : {};
+        current.visits = Math.max(0, Number(current.visits) || 0);
+        current.lastVisitedAt = Math.max(0, Number(current.lastVisitedAt) || 0);
+        current.purchasedIntel = Array.isArray(current.purchasedIntel) ? current.purchasedIntel.filter(id => typeof id === 'string') : [];
+        current.notes = current.notes && typeof current.notes === 'object' ? current.notes : {};
+        services.galaxies[galaxyId][stationId] = current;
+        return current;
+    }
+    function recordStationVisit(state, station) {
+        const record = stationServiceRecord(state, station);
+        record.visits++;
+        record.lastVisitedAt = Math.max(record.lastVisitedAt, Math.round(state.playTime || 0));
+        return record;
+    }
+    function nearestUnknown(state, station, type) {
+        return (ns.Galaxies?.availableLandmarks(state) || ns.Data.LANDMARKS)
+            .filter(item => item.type === type && !state.discoveries.includes(item.id))
+            .sort((a, b) => ns.MathUtil.distance(station, a) - ns.MathUtil.distance(station, b))[0] || null;
+    }
+    function cacheRumorRegion(state, station) {
+        const regions = ns.Galaxies?.worldRegions ? ns.Galaxies.worldRegions(state) : ns.Data.REGIONS;
+        return regions.slice().sort((a, b) => {
+            const score = region => (region.remoteness || 0) * 100 + (region.danger || 0) * 25 - ns.MathUtil.distance(station, { x: region.x + region.w / 2, y: region.y + region.h / 2 }) / 1000;
+            return score(b) - score(a);
+        })[0] || null;
+    }
+    function stationIntelCost(state, station, intelId) {
+        const major = station?.major ? .85 : 1, visitDiscount = Math.min(.25, stationServiceRecord(state, station).visits * .04);
+        const base = { unknownStation: { aetherium: 90 }, unknownPoi: { aetherium: 70, sunshards: 2 }, conflict: { aetherium: 55 }, market: { aetherium: 45 }, cache: { aetherium: 95, sunshards: 4 } }[intelId] || { aetherium: 60 };
+        return Object.fromEntries(ns.Wallet.KEYS.map(key => [key, Math.max(0, Math.round((base[key] || 0) * major * (1 - visitDiscount)))]));
+    }
+    function stationIntelOptions(state, station) {
+        const status = ns.StationWar?.campaignStatus(state, station), unknownStation = nearestUnknown(state, station, 'station'), unknownPoi = nearestUnknown(state, station, 'anomaly'), cacheRegion = cacheRumorRegion(state, station);
+        return [
+            { id: 'unknownStation', label: 'Station trace', available: Boolean(unknownStation), detail: unknownStation ? `Reveal ${unknownStation.name}` : 'No unknown station in current galaxy' },
+            { id: 'unknownPoi', label: 'Vista trace', available: Boolean(unknownPoi), detail: unknownPoi ? `Reveal ${unknownPoi.name}` : 'No unknown POI in current galaxy' },
+            { id: 'conflict', label: 'Conflict pressure', available: true, detail: `${status?.label || 'Stable'} // ${status?.pressure || 0} pressure` },
+            { id: 'market', label: 'Market specialty', available: true, detail: station?.major ? 'Major hub stock patterns and shipyard traffic' : 'Local commodity and module rotation notes' },
+            { id: 'cache', label: 'Cache rumor', available: Boolean(cacheRegion), detail: cacheRegion ? `Best lead: ${cacheRegion.name}` : 'No cache route available' }
+        ].map(option => Object.assign(option, { cost: stationIntelCost(state, station, option.id), purchased: stationServiceRecord(state, station).purchasedIntel.includes(option.id) }));
+    }
+    function stationProfile(state, station) {
+        return { details: stationDetails(station), campaign: ns.StationWar?.campaignStatus(state, station), record: stationServiceRecord(state, station), intel: stationIntelOptions(state, station) };
+    }
+    function buyStationIntel(state, station, intelId) {
+        if (!state?.dockedAt || !station || state.dockedAt !== station.id) return { ok: false, reason: 'dock-required', changes: {} };
+        const record = stationServiceRecord(state, station);
+        if (record.purchasedIntel.includes(intelId)) return { ok: false, reason: 'already-purchased', changes: {} };
+        const option = stationIntelOptions(state, station).find(item => item.id === intelId);
+        if (!option || !option.available) return { ok: false, reason: 'unavailable', changes: {} };
+        if (!ns.Wallet.canAfford(state, option.cost)) return { ok: false, reason: 'insufficient-credits', changes: { cost: option.cost } };
+        if (!ns.Wallet.debit(state, option.cost)) return { ok: false, reason: 'payment-failed', changes: { cost: option.cost } };
+        const changes = { cost: option.cost, intelId };
+        if (intelId === 'unknownStation') {
+            const target = nearestUnknown(state, station, 'station'); if (target && !state.discoveries.includes(target.id)) state.discoveries.push(target.id); changes.revealed = target?.id || null;
+        } else if (intelId === 'unknownPoi') {
+            const target = nearestUnknown(state, station, 'anomaly'); if (target && !state.discoveries.includes(target.id)) state.discoveries.push(target.id); changes.revealed = target?.id || null;
+        } else if (intelId === 'conflict') {
+            const status = ns.StationWar?.campaignStatus(state, station); record.notes.conflict = status; changes.status = status;
+        } else if (intelId === 'market') {
+            record.notes.market = stationDetails(station).market; changes.market = record.notes.market;
+        } else if (intelId === 'cache') {
+            const region = cacheRumorRegion(state, station); record.notes.cacheRegion = region?.id || null; changes.region = region?.id || null;
+        }
+        record.purchasedIntel.push(intelId);
+        return { ok: true, reason: null, changes };
+    }
     function hullAvailable(state, hull, station) {
         if (!hull || hull.id === 'wayfarer' || !station || (hull.majorOnly && !station.major)) return false;
         if (hull.vendors ? !hull.vendors.includes(station.id) : station.faction !== hull.faction) return false;
@@ -218,5 +294,5 @@
         };
     }
     ns.Data.HULLS = HULLS; ns.Data.WEAPON_TYPES = WEAPON_TYPES; ns.Data.ENEMY_TYPES = ENEMY_TYPES; ns.Data.BOSSES = BOSSES; ns.Data.STATION_FLAIR = STATION_FLAIR;
-    ns.Expansion = { hullAvailable, hullUnlockText, patrolStatus, rivals, dockingDenied, stationDetails, briefing };
+    ns.Expansion = { hullAvailable, hullUnlockText, patrolStatus, rivals, dockingDenied, stationDetails, ensureStationServices, stationProfile, stationServiceRecord, recordStationVisit, stationIntelCost, buyStationIntel, briefing };
 })(window.FrontierWayfarer);

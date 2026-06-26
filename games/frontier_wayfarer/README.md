@@ -22,7 +22,7 @@ The intended player fantasy is:
 
 Out of scope unless explicitly requested:
 
-- Walking characters
+- Walking characters outside the live docked station experience
 - Per-ship inventories, cargo holds, crews, or fleet deployment
 - Refactoring to TypeScript, bundlers, or frameworks
 
@@ -117,7 +117,7 @@ If future progression changes are made, update the unlock evaluator and the mile
 
 ### Contracts And Waypoints
 
-- Accepting a contract keeps the Wayfarer docked and replaces the local board with a confirmed active-contract summary. Launch remains an explicit Undock action.
+- Accepting a contract keeps the Wayfarer docked and replaces the local board with a confirmed active-contract summary. Launch remains an explicit ship interaction in the Hangar.
 - Only one contract can be active. Ordinary work has one stage; advanced work unlocks after three completed contracts and may contain sequential or parallel stages.
 - Every currently actionable destination appears in the objective HUD and as an edge-clamped flight waypoint. Parallel deliveries expose all outstanding stops, while broad searches show an area until close sensors resolve the exact contact.
 - Survey, salvage, and rescue contracts derive a mission contact at their saved target coordinates and resolve it atomically when interacted with.
@@ -127,6 +127,23 @@ If future progression changes are made, update the unlock evaluator and the mile
 - Normal stations offer three to six contracts per refresh; major stations offer five to eight. The seeded count and offers are stable for each board revision.
 - Escort contracts create a persistent 220-hull friendly convoy at a rendezvous 1,800 KM from its destination. Raiders arrive together in distant wedge formations, prioritize the convoy, and switch aggro to the player when attacked. The contract fails if the convoy is destroyed or left beyond escort range for eight seconds.
 - Abandoning a contract removes its waypoint and applies the standing penalty to its issuer.
+- After six completed contracts, rare scripted work can appear before ordinary advanced generation. Scripted contracts still use the existing scan, pickup, dock, kill, search, choice, and timer stage primitives; they do not introduce a separate mission engine.
+
+### Live Docked Stations
+
+- Docking enters a playable top-down station interior instead of auto-opening the old Station panel.
+- The pilot spawns in a large hangar bay beside the parked current ship. Hangars are oversized role-play spaces with docking pads, service gantries, cargo stacks, and other parked ships; the ship is the only Undock interaction, so launching back to space is physical and deliberate.
+- `stationInterior.js` owns the canonical `STATION_LAYOUT_V2` geometry, pilot walking, service proximity, locked-service explanations, and terminal dispatch.
+- Station ambience is drawn from one generated full-station top-down background in `assets/station-layout-grand-v2.png`, stretched to the exact 2400x1600 planned circular layout. The same `STATION_LAYOUT_V2` manifest defines room bounds, ring/circle/rect walk zones, explicit service points, spawn, and the ship berth so movement aligns with the image instead of approximate rectangles.
+- Add `?stationDebug=1` to the URL, or set `state.settings.stationDebug`, to render the walk-zone/service alignment overlay over the station image during tuning.
+- Major station services exist as physical interactables: Hangar Services, Ship Console, Contract Board, Commodities, Module Market, Owned Fittings, Training Lounge, Faction Office, Sector Chartroom, and Stargate Chamber.
+- Station interactables open `stationTerminalPanel`, a separate service terminal surface from the cockpit OS panel. Closing a terminal returns to walking inside the station.
+- Station service terminals use clean focused panels without redundant tab strips. Hangar Services and Ship Console are separate physical terminals, and Commodities, Module Market, and Owned Fittings are separate physical market terminals instead of one crowded tabbed trade screen.
+- Docking records station-service visits. The Sector Chartroom can sell deterministic intel leads for unknown stations, unknown points of interest, local campaign pressure, market specialties, and cache rumors; purchased intel reveals or annotates existing world content rather than spawning new content.
+- The Sector Chartroom terminal is local-map only with no tab strip, no panel scrollbar, and a fitted responsive local chart. The Stargate Chamber terminal is stargate-travel only with no tab strip, no panel scrollbar, and a fitted responsive gate chart. These are separate physical rooms and separate terminal panels even when the stargate system is fully online.
+- The Stargate Chamber is a side chamber, never the station center. Station interiors use a pilot-following camera so the large concourse, market wings, offices, and hangar footprint feel explorable instead of compressed into a tiny whole-map view.
+- Station layout identity uses the shared grand concourse floor plan, while effective faction control changes signage, color accents, and control messaging without changing the base geometry.
+- The Stargate Chamber can be visible before it is usable. Its interaction reports the missing hull/reactor/engine requirements rather than silently hiding the system.
 
 ### Ship Progression
 
@@ -164,6 +181,7 @@ Weapon families are behavior-driven: green pulse bolts, violet piercing rail sho
 - Bandits are factionless and hostile everywhere. Concord and Corsair patrols use standing thresholds: +10 friendly, 0 through +9 neutral, -1 through -49 hostile, and -50 docking denial.
 - Allegiance guarantees friendly treatment from the selected faction and hostile treatment from its opponent. Provoking or destroying neutral/friendly faction ships costs standing.
 - Friendly boards add priority work, negative-standing boards shrink, and faction assaults explicitly target the opposing faction.
+- Faction campaign pressure is tracked per galaxy. Contracts, failures, invasion results, faction combat, and stargate travel can push pressure, which influences takeover rolls and surfaces as Stable, Contested, Blockaded, Fortified, or Captured status.
 - Risk-five boss contracts unlock at level 6 and twenty kills: Guild boards target the Marauder Carrier, Concord boards target the Void Reaver, and Corsair boards target the Aegis Frigate.
 - After an introductory boss victory and level 10, risk-six capital contracts introduce the Foundry Ark, Solar Bastion, and Eclipse Cruiser. Contract victories unlock rare warned roaming rematches in danger-five regions.
 - Specialist encounter roles include torpedo bombers, beam lancers, mine layers, support tenders, and jammer drones. Capital components and active roaming damage state persist through saves.
@@ -290,11 +308,12 @@ Current script order:
 25. `js/runtime.js`
 26. `js/commands.js`
 27. `js/input.js`
-28. `js/renderer.js`
-29. `js/game.js`
-30. `js/components.js`
-31. `js/ui.js`
-32. `js/main.js`
+28. `js/stationInterior.js`
+29. `js/renderer.js`
+30. `js/game.js`
+31. `js/components.js`
+32. `js/ui.js`
+33. `js/main.js`
 
 High-level ownership map:
 
@@ -303,21 +322,22 @@ High-level ownership map:
 - `state.js`: canonical save/runtime state creation
 - `wallet.js`: all currency normalization and transactions
 - `unlocks.js`: progression milestone evaluation and visibility rules
-- `expansion.js`: hulls, weapon/enemy/boss definitions, specializations, faction thresholds, narrative flavor
+- `expansion.js`: hulls, weapon/enemy/boss definitions, specializations, faction thresholds, station intel, narrative flavor
 - `galaxies.js`: seven-galaxy route graph, Tier IV hull classes, stargate modules, local-chart snapshots, and intergalactic travel
-- `stationWar.js`: persisted effective station ownership, stargate-travel takeover rolls, and station-invasion battle choices
+- `stationWar.js`: persisted effective station ownership, campaign pressure, stargate-travel takeover rolls, and station-invasion battle choices
 - `progression.js`: trait logic, derived hull/ship stats, equipment and hull fitting, respec logic
 - `weapons.js`: player weapon firing, charging, guidance, piercing, splash, and chain effects
 - `encounters.js`: enemy creation, faction targeting, patrol combat, and boss phases
 - `worldEvents.js`: ambient object rewards, proximity scenarios, and one-shot living-world outcomes
 - `world.js`: region selection, chunks, landmarks, world streaming, floating origin
 - `economy.js`: markets, pricing, buying, selling, module purchases
-- `contracts.js`: contract generation, boards, rewards, faction joining/leaving
+- `contracts.js`: contract generation, scripted templates, boards, rewards, faction joining/leaving
 - `save.js`: schema migration and localStorage persistence
 - `combat.js`: damage, defeat, repair consequences
 - `abilities.js`: active-module behavior and cooldowns
 - `lightSpeed.js`: Asterion charge, shifted travel, steering, boundary exit, and rematerialization state
 - `input.js`: keyboard and mouse state
+- `stationInterior.js`: deterministic docked station layouts, pilot walking, physical service prompts, locked station-service explanations, and terminal dispatch
 - `renderer.js`: canvas rendering and HUD-space drawing support
 - `game.js`: main runtime loop and cross-system orchestration
 - `ui.js`: cockpit panels, HUD text, button actions, menu flows
@@ -325,8 +345,8 @@ High-level ownership map:
 
 ## Persistence Contract
 
-- Current save schema version is `12`.
-- Schema 3 careers retain their historical coordinate scaling; schema 10 adds irregular 8-by-8 charts and persisted seeded map objectives without rescaling current positions. Schema 11 normalizes the tier-7 equipment era without requiring new player state. Schema 12 adds station-control state for faction takeovers.
+- Current save schema version is `13`.
+- Schema 3 careers retain their historical coordinate scaling; schema 10 adds irregular 8-by-8 charts and persisted seeded map objectives without rescaling current positions. Schema 11 normalizes the tier-7 equipment era without requiring new player state. Schema 12 adds station-control state for faction takeovers. Schema 13 adds station-service intel records and expands station control with per-galaxy campaign pressure.
 - Schema 4 careers migrate through schema 5 with the Wayfarer active and owned. Schema 5 careers migrate to schema 6 with boss accomplishments and roaming-capital state initialized safely.
 - Saves must continue to migrate forward safely.
 - Legacy diamonds migrate to banked Aetherium at 1:1.
@@ -345,7 +365,8 @@ Important save domains:
 - manual board-refresh timestamp and active convoy route/ship state
 - consumed procedural signal and salvage ids, preventing regenerated pickups after reload
 - discoveries and visited regions
-- station-control ownership overrides and active invasion battle state
+- station-service visits, purchased intel, and intel notes
+- station-control ownership overrides, campaign pressure, recent campaign events, and active invasion battle state
 - economy state
 - world seed and location
 - ability cooldown/effect state where needed
@@ -380,9 +401,9 @@ If a change touches launcher registration or risks original-game regressions, al
 
 These are good follow-up directions that match the current architecture:
 
-- deeper faction quest arcs beyond the current patrol, contract, shipyard, and boss consequences
+- deeper faction quest arcs beyond the current patrol, contract, station pressure, shipyard, and boss consequences
 - richer authored landmarks and regional encounter identities
-- better contract variety and bespoke mission scripting
+- additional bespoke mission scripts using the existing contract-stage primitives
 - more active and passive module combinations beyond the six primary weapon families
 - additional milestone-driven market and crafting layers
 - stronger anomaly-region content and discovery payoffs

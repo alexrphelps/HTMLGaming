@@ -15,7 +15,7 @@
             if ([' ', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) event.preventDefault();
         }
         onUp(event) { this.keys.delete(this.normalize(event)); }
-        onMouseDown(event) { if (event.target.closest && event.target.closest('.cockpit-panel, .start-screen, button, input')) return; this.onMouseMove(event); if (event.button === 0) this.mouse.primary = true; if (event.button === 2) this.mouse.secondary = true; }
+        onMouseDown(event) { if (event.target.closest && event.target.closest('.cockpit-panel, .station-terminal-panel, .start-screen, button, input')) return; this.onMouseMove(event); if (event.button === 0) this.mouse.primary = true; if (event.button === 2) this.mouse.secondary = true; }
         onMouseUp(event) { if (event.button === 0) this.mouse.primary = false; if (event.button === 2) this.mouse.secondary = false; }
         onMouseMove(event) { this.mouse.x = event.clientX; this.mouse.y = event.clientY; this.mouse.hasPosition = true; }
         onBlur() { this.keys.clear(); this.pressed.clear(); this.mouse.primary = false; this.mouse.secondary = false; }

@@ -9,11 +9,11 @@
             this.bullets = []; this.enemies = []; this.effects = []; this.time = 0; this.running = false; this.paused = false; this.last = 0; this.accumulator = 0;
             this.weaponCooldowns = { primary1: 0, primary2: 0 }; this.enemySpawnedFor = null; this.autosaveTimer = 0; this.uiTimer = 0; this.messageTimer = 0; this.encounterTimer = 18; this.collisionGuards = new Map(); this.impactShake = 0;
             this.interactionCast = null; this.weaponCharges = {}; this.weaponLocks = {}; this.weaponRamps = {}; this.lastWeaponShot = null; this.bulkheadsUsed = false; this.contractWarningTimer = 0; this.blinkEffect = null;
-            this.random = new ns.Runtime.SimulationRandom(1); this.runtime = new ns.Runtime.RuntimePipeline(ns.Runtime.defaultSystems()); this.entitySerial = 0; this.deathCinematic = null; this.defeatPromptTimer = 0;
+            this.random = new ns.Runtime.SimulationRandom(1); this.runtime = new ns.Runtime.RuntimePipeline(ns.Runtime.defaultSystems()); this.entitySerial = 0; this.deathCinematic = null; this.defeatPromptTimer = 0; this.stationInterior = null;
             this.loop = this.loop.bind(this); this.onResize = () => this.renderer.resize(); window.addEventListener('resize', this.onResize);
         }
-        newCareer() { ns.Save.remove(); this.useState(ns.State.createState()); this.save(); this.ui.hideStart(); this.running = true; this.paused = false; this.last = performance.now(); requestAnimationFrame(this.loop); if (this.state.dockedAt) this.ui.openPanel(this, 'station'); this.notify('WAYFARER ONLINE // FREE PILOT LICENSE ISSUED'); }
-        continueCareer() { const state = ns.Save.load(); if (!state) return this.newCareer(); this.useState(state); this.save(); this.ui.hideStart(); this.running = true; this.paused = false; this.last = performance.now(); requestAnimationFrame(this.loop); if (this.state.dockedAt) this.ui.openPanel(this, 'station'); this.notify('CAREER RESTORED'); }
+        newCareer() { ns.Save.remove(); this.useState(ns.State.createState()); this.save(); this.ui.hideStart(); this.running = true; this.paused = Boolean(this.state.dockedAt); this.last = performance.now(); requestAnimationFrame(this.loop); this.notify('WAYFARER ONLINE // FREE PILOT LICENSE ISSUED'); }
+        continueCareer() { const state = ns.Save.load(); if (!state) return this.newCareer(); this.useState(state); this.save(); this.ui.hideStart(); this.running = true; this.paused = Boolean(this.state.dockedAt); this.last = performance.now(); requestAnimationFrame(this.loop); this.notify('CAREER RESTORED'); }
         useState(state) {
             if (!('customWaypoint' in state)) state.customWaypoint = null;
             ns.Galaxies.ensureState(state); ns.StationWar.ensure(state); ns.Objectives.ensure(state); ns.Objectives.definitionsFor(state, state.galaxyId); const galaxySeed = ns.Galaxies.worldSeed(state);
@@ -21,7 +21,8 @@
             this.random = new ns.Runtime.SimulationRandom(galaxySeed ^ 0x57a1f4); this.entitySerial = 0; this.runtime.init(this);
             this.camera.x = state.ship.x; this.camera.y = state.ship.y; this.camera.zoom = 1; this.lightSpeed = ns.LightSpeed.createState(); this.bullets = []; this.enemies = []; this.effects = []; this.collisionGuards.clear(); this.impactShake = 0; this.interactionCast = null; this.weaponCharges = {}; this.weaponLocks = {}; this.weaponRamps = {}; this.lastWeaponShot = null; this.bulkheadsUsed = false; this.contractWarningTimer = 0; this.blinkEffect = null; this.deathCinematic = null; if (this.defeatPromptTimer) { clearTimeout(this.defeatPromptTimer); this.defeatPromptTimer = 0; }
             const stats = ns.Progression.calculateShipStats(state); state.ship.hull = clamp(state.ship.hull, 0, stats.hull); state.ship.shield = clamp(state.ship.shield, 0, stats.shield); state.ship.energy = clamp(state.ship.energy, 0, stats.reactor);
-            if (state.dockedAt) { const station = ns.Galaxies.landmarkById(state, state.dockedAt); if (station) ns.Economy.ensureMarket(state, station); }
+            if (state.dockedAt) { const station = ns.Galaxies.landmarkById(state, state.dockedAt); if (station) { ns.Economy.ensureMarket(state, station); ns.StationInterior.ensure(this); } }
+            else this.stationInterior = null;
             this.ui.renderAll(this);
         }
         loop(now) {
@@ -30,12 +31,21 @@
             const interfaceHandled = this.processInterfaceInput();
             if (this.deathCinematic && !this.deathCinematic.promptOpen) this.deathCinematic.elapsed = Math.min(this.deathCinematic.duration, this.deathCinematic.elapsed + elapsed);
             const step = 1 / 60; let stepped = false;
-            while (this.accumulator >= step) { if (this.deathCinematic && !this.deathCinematic.promptOpen) this.updateDeathCinematic(step); else if (!this.paused) this.update(step); this.accumulator -= step; stepped = true; }
+            while (this.accumulator >= step) { if (this.deathCinematic && !this.deathCinematic.promptOpen) this.updateDeathCinematic(step); else if (this.state?.dockedAt) this.updateDocked(step); else if (!this.paused) this.update(step); this.accumulator -= step; stepped = true; }
             this.renderer.render(this); this.ui.updateHud(this); if ((stepped && !this.paused) || interfaceHandled || (stepped && this.paused)) this.input.endFrame(); requestAnimationFrame(this.loop);
         }
         processInterfaceInput() {
             if (!this.state) return false;
             if (this.deathCinematic && !this.deathCinematic.promptOpen) return false;
+            if (this.state.dockedAt) {
+                if (this.input.consume('Escape')) { if (this.ui.panel.classList.contains('active') || this.ui.stationTerminal?.classList.contains('active')) this.ui.closeActivePanel(); return true; }
+                let handled = false;
+                [['m', 'navigation'], ['t', 'traits'], ['c', 'contracts']].some(([key, tab]) => {
+                    if (!this.input.consume(key)) return false;
+                    this.ui.togglePanel(this, tab); handled = true; return true;
+                });
+                return handled;
+            }
             const travel = ns.LightSpeed.ensure(this); let handled = false;
             if (travel.phase === 'idle') {
                 [['Escape', 'pause'], ['m', 'navigation'], ['t', 'traits'], ['c', 'contracts']].some(([key, tab]) => {
@@ -45,6 +55,12 @@
                 });
             }
             return handled;
+        }
+        updateDocked(dt) {
+            if (this.processInterfaceInput()) return;
+            this.time += dt; this.state.playTime += dt; this.uiTimer += dt; this.messageTimer -= dt;
+            ns.StationInterior.update(this, dt);
+            if (this.uiTimer >= .2) this.uiTimer = 0;
         }
         update(dt) {
             if (this.processInterfaceInput()) return;
@@ -209,7 +225,19 @@
             const reward = def.capital ? { aetherium: Math.floor(this.random.range(100, 161)), sunshards: Math.floor(this.random.range(2, 6)), helionite: Math.floor(this.random.range(2, 5)) } : { aetherium: Math.floor(this.random.range(55, 101)), sunshards: Math.floor(this.random.range(1, 4)), helionite: 1 };
             this.world.spawnTransient({ id: this.nextEntityId('capital-salvage'), kind: 'worldObject', typeId: 'capital_salvage', name: `${def.name} Salvage`, x: enemy.x, y: enemy.y, vx: enemy.vx * .2, vy: enemy.vy * .2, radius: 22, region: this.region.id, reward });
         }
-        onEnemyKilled(enemy, byPlayer) { if (enemy?.rewarded) return; if (enemy) enemy.rewarded = true; this.spawnEnemyDeath(enemy); const playerKill = byPlayer !== false, reward = ns.Encounters.killed(this, enemy, playerKill); if (!playerKill) return; ns.StationWar.notePlayerKill(this, enemy); this.state.stats.kills++; ns.Objectives.record(this.state, 'kills', 1); if (enemy?.bossType) ns.Objectives.record(this.state, 'bosses', 1); ns.State.addExperience(this.state, reward.xp); ns.Contracts.recordProgress(this.state, 'kill', 1, enemy); ns.Encounters.completeRoaming(this, enemy); ns.Progression.updateAchievements(this.state); ns.Wallet.credit(this.state, { aetherium: reward.aetherium, helionite: reward.helionite }); }
+        onEnemyKilled(enemy, byPlayer) {
+            if (enemy?.rewarded) return;
+            if (enemy) enemy.rewarded = true;
+            this.spawnEnemyDeath(enemy);
+            const playerKill = byPlayer !== false, reward = ns.Encounters.killed(this, enemy, playerKill);
+            if (!playerKill) return;
+            ns.StationWar.notePlayerKill(this, enemy);
+            if (enemy?.faction && enemy.faction !== 'bandits') {
+                const sponsor = this.state.pilot.allegiance || ns.Data.FACTIONS[enemy.faction]?.hostileTo?.find(id => ns.Galaxies.factionAvailable(this.state, id));
+                if (sponsor) ns.StationWar.addPressure(this.state, sponsor, enemy.bossType ? 8 : 2, 'faction-combat');
+            }
+            this.state.stats.kills++; ns.Objectives.record(this.state, 'kills', 1); if (enemy?.bossType) ns.Objectives.record(this.state, 'bosses', 1); ns.State.addExperience(this.state, reward.xp); ns.Contracts.recordProgress(this.state, 'kill', 1, enemy); ns.Encounters.completeRoaming(this, enemy); ns.Progression.updateAchievements(this.state); ns.Wallet.credit(this.state, { aetherium: reward.aetherium, helionite: reward.helionite });
+        }
         updateContractClock(dt) { const c = this.state.contracts.active; if (c && ns.Contracts.updateTimer(this.state, dt)) this.notify(c.timer.hard ? 'HARD DEADLINE MISSED // CURRENCY PAYMENT FORFEITED' : 'DEADLINE MISSED // BONUS PAYMENT EXPIRED'); }
         updateContract(dt) {
             const c = this.state.contracts.active; if (!c) { this.enemySpawnedFor = null; return; }
@@ -309,11 +337,13 @@
         }
         chartNearbyStations() { return this.chartNearbyLandmarks(); }
         interact() {
+            if (this.state?.dockedAt) return ns.StationInterior.interact(this);
             const available = this.availableInteraction(); if (!available) { this.notify('NO INTERACTION IN RANGE'); return; }
             if (available.target.kind === 'station') return this.dock(available.target);
             return this.startInteraction(available.target, available.source);
         }
         availableInteraction() {
+            if (this.state?.dockedAt) return ns.StationInterior.availableInteraction(this);
             if (!this.state || this.state.dockedAt || ns.LightSpeed.isTraveling(this)) return null;
             const ship = this.state.ship, contact = ns.Contracts.contactsFor(this.state.contracts.active).filter(item => ns.Interactions.inRange(this.state, item, ship)).sort((a, b) => distance(a, ship) - distance(b, ship))[0];
             if (contact) return { target: contact, source: 'contract', verb: 'CONTRACT' };
@@ -329,11 +359,12 @@
             if (ns.Expansion.dockingDenied(this.state, station.faction)) { this.notify('DOCKING DENIED // HOSTILE STANDING'); return false; }
             this.cancelInteraction(true); if (!this.state.discoveries.includes(station.id)) this.state.discoveries.push(station.id);
             this.state.dockedAt = station.id; this.state.ship.vx = 0; this.state.ship.vy = 0; ns.Economy.ensureMarket(this.state, station);
+            ns.Expansion.recordStationVisit(this.state, station);
             ns.Wallet.deposit(this.state);
             const c = this.state.contracts.active; if (c) ns.Contracts.recordProgress(this.state, 'dock', 1, station);
             if (c && ns.Contracts.isComplete(c)) { const completed = ns.Contracts.complete(this.state); if (completed) this.notify('CONTRACT COMPLETE // REWARDS BANKED'); }
             if (!this.state.contracts.active) ns.Contracts.ensureBoardForStation(this.state, station);
-            ns.StationWar.clearBattle(this.state); ns.Economy.driftMarkets(this.state); this.save(); this.paused = true; this.ui.openPanel(this, 'station'); this.notify(`DOCKED // ${station.name.toUpperCase()}`); return true;
+            ns.StationWar.clearBattle(this.state); ns.Economy.driftMarkets(this.state); this.save(); ns.StationInterior.enter(this, station); this.notify(`DOCKED // ${station.name.toUpperCase()}`); return true;
         }
         stargateTravel(destinationId) {
             if (this.stargateTransitioning) return false;
@@ -352,13 +383,15 @@
             this.useState(this.state); this.paused = true; this.save();
             const takeover = ns.StationWar.runTravelTick(this.state, outcome.destination.id);
             if (takeover) this.useState(this.state);
+            const arrivalStation = ns.Galaxies.landmarkById(this.state, this.state.dockedAt);
+            if (arrivalStation?.faction) ns.StationWar.addPressure(this.state, arrivalStation.faction, 4, 'stargate-traffic', outcome.destination.id);
             this.ui.navigationView = 'stargate'; this.ui.selectedGalaxyId = outcome.destination.id; this.ui.openPanel(this, 'navigation');
             const unlockedFaction = firstVisit && outcome.destination.unlocksFaction ? ns.Data.FACTIONS[outcome.destination.unlocksFaction] : null;
             this.save();
             if (takeover) this.notify(`STATION TAKEOVER // ${takeover.station.name.toUpperCase()} NOW ${ns.Data.FACTIONS[takeover.invader].short} CONTROLLED`);
             this.notify(unlockedFaction ? `STARGATE ARRIVAL // ${outcome.destination.name.toUpperCase()} // ${unlockedFaction.short} ENCLAVES NOW ACTIVE` : `STARGATE ARRIVAL // GALAXY ${outcome.destination.code} // ${outcome.destination.name.toUpperCase()}`); return true;
         }
-        undock() { this.state.dockedAt = null; const timerStarted = ns.Contracts.startTimer(this.state); this.paused = false; this.ui.closePanel(); this.last = performance.now(); this.notify(timerStarted ? 'FLIGHT CONTROL RESTORED // CONTRACT TIMER STARTED' : 'FLIGHT CONTROL RESTORED'); }
+        undock() { ns.StationInterior.exit(this); this.state.dockedAt = null; const timerStarted = ns.Contracts.startTimer(this.state); this.paused = false; this.ui.closePanel(); this.last = performance.now(); this.notify(timerStarted ? 'FLIGHT CONTROL RESTORED // CONTRACT TIMER STARTED' : 'FLIGHT CONTROL RESTORED'); }
         selectTarget() { if (!this.enemies.length) return; this.enemies.push(this.enemies.shift()); }
         defeatSnapshot() {
             const s = this.state.ship, hull = ns.Progression.activeHull(this.state);

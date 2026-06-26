@@ -26,6 +26,7 @@
     const ESCORT_CONFIG = { rendezvousDistance: 1800, activationRange: 220, escortRange: 760, warningRange: 570, formationRange: 180, graceSeconds: 8, speed: 58, hull: 220, lowHullRatio: .35, enemySpawnDistance: 760 };
     const ADVANCED_TEMPLATES = ['lost_ship_escort', 'multi_haul', 'deep_survey', 'area_search', 'cargo_recovery'];
     const CHOICE_TEMPLATES = ['lost_cargo_choice', 'black_box_choice', 'pilot_asylum_choice', 'survey_rights_choice', 'prototype_custody_choice'];
+    const SCRIPTED_TEMPLATES = ['relay_blackout', 'blockade_run', 'double_blind_cache'];
     const FACTION_TYPE_WEIGHTS = {
         aster_collective: { survey: 4, rescue: 2, salvage: 2 }, orchid_synod: { salvage: 4, smuggle: 2, assault: 2 }, auric_combine: { haul: 4, escort: 2, smuggle: 2 }, cyan_nomads: { salvage: 3, rescue: 3, escort: 3 }, gemini_directorate: { assault: 4, bounty: 3, escort: 2 }
     };
@@ -265,6 +266,49 @@
         }
         return syncContract(contract);
     }
+    function generateScripted(state, station, index, rand, template, issuer) {
+        issuer = issuer || station.faction;
+        const id = `scripted:${template}:${station.id}:${state.contracts.completed}:${state.contracts.boardRevision}:${index}`;
+        const fields = fieldLandmarks(state, issuer), field = fields[Math.floor(rand() * fields.length)] || station;
+        const stations = uniqueStations(state, station, 4, rand, issuer), base = CONTRACT_TYPES.find(item => item.id === 'survey');
+        const destination = stations.find(stop => ns.StationWar.campaignStatus(state, stop).label !== 'Stable') || stations[0] || station;
+        const contract = applyCategory({ id, type: 'advanced', template, scripted: true, name: '', description: '', issuer, origin: station.id, destination: destination.id, target: point(destination), reward: rewardFor(state, station, destination, base, 1.9), xp: 260 + Math.round(rand() * 120), risk: 4, progress: 0, required: 1, status: 'offered', createdAt: state.playTime, stageMode: 'sequential', missionPayload: { kind: template }, stages: [] });
+        if (template === 'relay_blackout') {
+            const relay = fieldPoint(field, rand, 480), combat = fieldPoint(relay, rand, 260);
+            contract.name = 'Relay Blackout';
+            contract.description = 'Reboot a dark relay, clear the contact shadow, then file the recovered signal.';
+            contract.enemyFaction = ns.Data.FACTIONS[issuer]?.hostileTo?.find(id => ns.Galaxies.factionAvailable(state, id)) || 'bandits';
+            contract.stages = [
+                makeStage(id, 0, { type: 'survey', event: 'scan', name: 'Dark Relay', instruction: 'Scan the dark relay and restore its telemetry buffer.', destination: field.id, target: relay }),
+                makeStage(id, 1, { type: 'bounty', event: 'kill', name: 'Signal Shadow', instruction: 'Clear the hostile ships tracing the restored relay.', destination: field.id, target: combat, required: 2 + Math.floor(rand() * 2) }),
+                makeStage(id, 2, { type: 'haul', event: 'dock', name: 'File Relay Log', instruction: `Dock at ${destination.name} to file the recovered relay log.`, destination: destination.id, target: point(destination) })
+            ];
+            contract.scriptEffect = { pressure: { factionId: issuer, amount: 8, reason: 'relay-restored' }, debrief: 'Relay telemetry gives local traffic control a cleaner read on hostile movement.' };
+        } else if (template === 'blockade_run') {
+            contract.name = 'Blockade Run';
+            contract.description = `Move sealed relief cargo through pressure lanes to ${destination.name}.`;
+            contract.categoryType = 'haul'; applyCategory(contract);
+            contract.stages = [makeStage(id, 0, { type: 'haul', event: 'dock', name: 'Run The Blockade', instruction: `Dock at ${destination.name}. On-time arrival reduces local campaign pressure.`, destination: destination.id, target: point(destination) })];
+            const duration = timedDuration(state, station, contract) + 35;
+            contract.timer = { duration, remaining: duration, started: false, missed: false, hard: false };
+            contract.scriptEffect = { reliefStationId: destination.id, pressure: { factionId: destination.faction, amount: -12, reason: 'blockade-relief' }, debrief: 'The delivery opens a clean lane through the blockade net.' };
+        } else {
+            const choices = choiceStations(state, station, rand, issuer);
+            if (choices.length < 2) return null;
+            const cache = fieldPoint(field, rand, 520);
+            contract.name = 'Double-Blind Cache';
+            contract.description = 'Recover a cache that two factions can plausibly claim, then choose who receives custody.';
+            contract.categoryType = 'salvage'; applyCategory(contract);
+            contract.destination = null;
+            contract.stages = [
+                makeStage(id, 0, { type: 'pickup', event: 'pickup', name: 'Blind Cache', instruction: 'Recover the sealed cache before its beacon rotates again.', destination: field.id, target: cache }),
+                makeStage(id, 1, { type: 'choice', event: 'dock', name: 'Assign Custody', instruction: 'Dock at either claimant station. The recipient gains campaign pressure.', destination: null, target: point(choices[0]), choices: choices.map(stop => ({ destination: stop.id, faction: stop.faction, name: stop.name, target: point(stop) })) })
+            ];
+            contract.scriptEffect = { choicePressure: 10, debrief: 'Custody of the cache becomes a public signal about who can protect frontier secrets.' };
+        }
+        contract.briefing = ns.Expansion.briefing(contract, station);
+        return syncContract(contract);
+    }
     function generate(state, station, index, issuerOverride) {
         const revision = Math.max(0, Math.round(Number(state.contracts.boardRevision) || 0));
         const rand = seeded((state.worldSeed ^ station.x ^ station.y ^ state.contracts.completed * 97 ^ revision * 193 ^ index * 131) >>> 0);
@@ -273,6 +317,7 @@
         let contract;
         if (index === 0 && state.pilot.level >= 6 && state.stats.kills >= 20) contract = generateBoss(state, station, rand, issuer);
         else if (state.contracts.completed >= 5 && rand() < .24) contract = generateChoice(state, station, index, rand, CHOICE_TEMPLATES[Math.floor(rand() * CHOICE_TEMPLATES.length)], issuer);
+        if (!contract && state.contracts.completed >= 6 && rand() < .18) contract = generateScripted(state, station, index, rand, SCRIPTED_TEMPLATES[Math.floor(rand() * SCRIPTED_TEMPLATES.length)], issuer);
         if (!contract && state.contracts.completed >= 3 && rand() < Math.min(.7, .42 + remoteness * .08)) contract = generateAdvanced(state, station, index, rand, ADVANCED_TEMPLATES[Math.floor(rand() * ADVANCED_TEMPLATES.length)], issuer);
         if (!contract) {
             const types = eligibleTypes(state, issuer), profile = FACTION_TYPE_WEIGHTS[issuer] || {}, weighted = types.flatMap(type => Array.from({ length: Math.max(1, Math.round((1 + type.risk * remoteness * .35) * (profile[type.id] || 1))) }, () => type));
@@ -383,7 +428,11 @@
     function startTimer(state) { const timer = state.contracts.active?.timer; if (!timer || timer.started) return false; timer.started = true; return true; }
     function updateTimer(state, dt) { const timer = state.contracts.active?.timer; if (!timer?.started || timer.missed || timer.remaining <= 0) return false; timer.remaining = Math.max(0, timer.remaining - Math.max(0, dt)); if (timer.remaining > 0) return false; timer.missed = true; return true; }
     function dockingWarning(state) { const contract = state.contracts.active; if (!contract) return null; const access = dockingAccess(state, contract); return access.ok ? null : { denied: access.denied, message: 'DESTINATION DOCKING DENIED // RESTORE STANDING OR USE AN AVAILABLE FACTION' }; }
-    function penalizeFailure(state, contract) { if (contract.issuer in state.reputations) state.reputations[contract.issuer] = clamp(state.reputations[contract.issuer] - 1, -100, 100); }
+    function penalizeFailure(state, contract) {
+        if (contract.issuer in state.reputations) state.reputations[contract.issuer] = clamp(state.reputations[contract.issuer] - 1, -100, 100);
+        const rival = ns.Data.FACTIONS[contract.issuer]?.hostileTo?.find(id => ns.Galaxies.factionAvailable(state, id));
+        if (rival) ns.StationWar.addPressure(state, rival, 4, 'contract-failed');
+    }
     function abandon(state) { const c = state.contracts.active; if (!c) return null; c.status = 'failed'; penalizeFailure(state, c); state.contracts.active = null; return c; }
     function fail(state, reason) { const c = state.contracts.active; if (!c) return null; c.status = 'failed'; c.failureReason = reason || 'failed'; penalizeFailure(state, c); state.contracts.active = null; state.contracts.board = state.contracts.board.filter(offer => offer.id !== c.id); return c; }
     function startEscort(state) {
@@ -402,10 +451,16 @@
         const paidReward = Object.fromEntries(Object.entries(c.reward).map(([key, value]) => [key, Math.round(value * marque * currencyScale)]));
         ns.Wallet.credit(state, paidReward, state.dockedAt ? 'banked' : 'unbanked'); const repBase = c.timer?.hard && c.timer.missed ? 2 : 4, repEffect = repBase * (1 + (effects.reputation || 0)) * marque;
         state.reputations[recipient] = clamp((state.reputations[recipient] || 0) + repEffect, -100, 100);
+        ns.StationWar.addPressure(state, recipient, c.scripted ? 7 : 3, c.scripted ? 'scripted-contract' : 'contract-complete');
         if (c.type === 'assault' && c.enemyFaction) state.reputations[c.enemyFaction] = clamp((state.reputations[c.enemyFaction] || 0) - 5 * marque, -100, 100); ns.State.addExperience(state, c.xp);
         const deadline = c.timer ? onTime ? ' Deadline bonus secured.' : c.timer.hard ? ' Hard deadline missed; currency payment forfeited.' : ' Deadline bonus expired; base payment retained.' : '';
         const consequence = c.bossType ? 'Threat boards will treat this kill as proof of capital-grade capability.' : c.reputationRecipient ? `${ns.Data.FACTIONS[recipient]?.short || 'GUILD'} custody claim recorded on the public ledger.` : c.timer ? (onTime ? 'Dispatch logs mark the run as clean and ahead of pressure.' : 'Dispatch logs keep the completion but flag the timing clause.') : ['haul', 'smuggle'].includes(c.type) ? 'Dock crews fold the cargo record into local supply gossip.' : ['bounty', 'assault'].includes(c.type) ? 'Patrol channels repeat the kill signature for the next watch.' : 'Frontier channels archive the result for future board weighting.';
         c.debrief = { outcome: c.bossType ? `${ns.Data.BOSSES[c.bossType].name} confirmed destroyed.${deadline}` : `${c.name} completed to specification.${deadline}`, response: `${ns.Data.FACTIONS[recipient]?.short || 'GUILD'} control acknowledges the result.`, consequence, standing: Math.round(repEffect), payment: paidReward, deadline: c.timer ? { onTime, hard: c.timer.hard, missed: c.timer.missed } : null };
+        if (c.scriptEffect) {
+            if (c.scriptEffect.pressure) ns.StationWar.addPressure(state, c.scriptEffect.pressure.factionId || recipient, c.scriptEffect.pressure.amount || 0, c.scriptEffect.pressure.reason || 'scripted-effect');
+            if (c.scriptEffect.choicePressure && c.reputationRecipient) ns.StationWar.addPressure(state, c.reputationRecipient, c.scriptEffect.choicePressure, 'cache-custody');
+            if (c.scriptEffect.debrief) c.debrief.consequence = `${c.debrief.consequence} ${c.scriptEffect.debrief}`;
+        }
         state.progression.pendingDebrief = c.id;
         if (c.bossType) {
             state.progression.bossesDefeated = state.progression.bossesDefeated || {};
@@ -420,5 +475,5 @@
     }
     function joinFaction(state, factionId) { const faction = FACTIONS[factionId]; if (!faction?.joinable || !ns.Galaxies.factionAvailable(state, factionId) || state.reputations[factionId] < 15) return false; const old = state.pilot.allegiance; if (old && old !== factionId) state.reputations[old] = clamp(state.reputations[old] - 35, -100, 100); state.pilot.allegiance = factionId; state.reputations[factionId] = Math.max(20, state.reputations[factionId]); (faction.hostileTo || []).forEach(opponent => { state.reputations[opponent] = Math.min(-20, state.reputations[opponent] || 0); }); return true; }
     function leaveFaction(state) { if (!state.pilot.allegiance) return false; state.reputations[state.pilot.allegiance] = clamp(state.reputations[state.pilot.allegiance] - 25, -100, 100); state.pilot.allegiance = null; return true; }
-    ns.Contracts = { BOARD_COOLDOWN_MS, ESCORT_CONFIG, ADVANCED_TEMPLATES, CHOICE_TEMPLATES, CONTRACT_CATEGORIES, generate, generateBoss, generateAdvanced, generateChoice, refreshBoard, ensureBoardForStation, refreshRemaining, manualRefresh, dockingAccess, dockingWarning, accept, ensureStages, activeStages, syncContract, isComplete, recordProgress, collectMiningFragment, startTimer, updateTimer, complete, abandon, fail, startEscort, contactFor, contactsFor, targetsFor, revealSearches, destinationName, objectiveInstruction, stationIssuers, joinFaction, leaveFaction };
+    ns.Contracts = { BOARD_COOLDOWN_MS, ESCORT_CONFIG, ADVANCED_TEMPLATES, CHOICE_TEMPLATES, SCRIPTED_TEMPLATES, CONTRACT_CATEGORIES, generate, generateBoss, generateAdvanced, generateChoice, generateScripted, refreshBoard, ensureBoardForStation, refreshRemaining, manualRefresh, dockingAccess, dockingWarning, accept, ensureStages, activeStages, syncContract, isComplete, recordProgress, collectMiningFragment, startTimer, updateTimer, complete, abandon, fail, startEscort, contactFor, contactsFor, targetsFor, revealSearches, destinationName, objectiveInstruction, stationIssuers, joinFaction, leaveFaction };
 })(window.FrontierWayfarer);

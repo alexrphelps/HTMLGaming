@@ -9,6 +9,8 @@
         state.stationControl = state.stationControl && typeof state.stationControl === 'object' ? state.stationControl : {};
         state.stationControl.schema = CONTROL_SCHEMA;
         state.stationControl.galaxies = state.stationControl.galaxies && typeof state.stationControl.galaxies === 'object' ? state.stationControl.galaxies : {};
+        state.stationControl.pressure = state.stationControl.pressure && typeof state.stationControl.pressure === 'object' ? state.stationControl.pressure : {};
+        state.stationControl.recentEvents = Array.isArray(state.stationControl.recentEvents) ? state.stationControl.recentEvents.slice(0, 12) : [];
         state.stationControl.travelTicks = Math.max(0, Number(state.stationControl.travelTicks) || 0);
         state.stationControl.activeBattle = state.stationControl.activeBattle || null;
         return state.stationControl;
@@ -17,6 +19,22 @@
         const control = ensure(state), id = galaxyId || state.galaxyId || 'galaxy_a';
         control.galaxies[id] = control.galaxies[id] && typeof control.galaxies[id] === 'object' ? control.galaxies[id] : {};
         return control.galaxies[id];
+    }
+    function pressureBucket(state, galaxyId) {
+        const control = ensure(state), id = galaxyId || state.galaxyId || 'galaxy_a';
+        control.pressure[id] = control.pressure[id] && typeof control.pressure[id] === 'object' ? control.pressure[id] : { pressure: {}, recentEvents: [] };
+        control.pressure[id].pressure = control.pressure[id].pressure && typeof control.pressure[id].pressure === 'object' ? control.pressure[id].pressure : {};
+        control.pressure[id].recentEvents = Array.isArray(control.pressure[id].recentEvents) ? control.pressure[id].recentEvents.slice(0, 8) : [];
+        return control.pressure[id];
+    }
+    function addPressure(state, factionId, amount, reason, galaxyId) {
+        if (!ns.Data.FACTIONS[factionId] || !Number.isFinite(Number(amount))) return null;
+        const bucket = pressureBucket(state, galaxyId), current = Number(bucket.pressure[factionId]) || 0;
+        bucket.pressure[factionId] = clamp(current + Number(amount), 0, 100);
+        const event = { factionId, amount: Number(amount), reason: reason || 'campaign', time: Math.round(state.playTime || 0), galaxyId: galaxyId || state.galaxyId || 'galaxy_a' };
+        bucket.recentEvents.unshift(event); bucket.recentEvents = bucket.recentEvents.slice(0, 8);
+        ensure(state).recentEvents.unshift(event); ensure(state).recentEvents = ensure(state).recentEvents.slice(0, 12);
+        return { factionId, pressure: bucket.pressure[factionId], event };
     }
     function recordFor(state, stationId, galaxyId) {
         if (!stationId) return null;
@@ -44,6 +62,21 @@
     function takeoverChance(region, station) {
         const base = station.faction === 'independents' ? .05 : .07;
         return clamp(base + (region?.danger || 1) * .018 + (region?.remoteness || 0) * .01 + (station.major ? -.018 : .012), .035, .19);
+    }
+    function campaignStatus(state, stationOrGalaxy) {
+        const galaxyId = typeof stationOrGalaxy === 'string' ? stationOrGalaxy : state?.galaxyId || 'galaxy_a';
+        const bucket = pressureBucket(state, galaxyId), values = bucket.pressure || {}, station = stationOrGalaxy?.type === 'station' ? stationOrGalaxy : null;
+        const owner = station ? effectiveFaction(state, station, galaxyId) : null;
+        const ownerPressure = owner ? Number(values[owner]) || 0 : 0;
+        const hostilePressure = Object.entries(values).filter(([id]) => !owner || hostile(id, owner)).sort((a, b) => b[1] - a[1])[0] || [null, 0];
+        const maxPressure = Object.entries(values).sort((a, b) => b[1] - a[1])[0] || [owner || 'independents', ownerPressure];
+        const record = station ? recordFor(state, station.id, galaxyId) : null;
+        let label = 'Stable', factionId = maxPressure[0], pressure = Math.round(maxPressure[1] || 0);
+        if (record && record.ownerFaction && record.ownerFaction !== station.faction) { label = 'Captured'; factionId = record.ownerFaction; pressure = Math.max(pressure, 60); }
+        else if (hostilePressure[1] >= 45 && hostilePressure[1] > ownerPressure + 10) { label = 'Blockaded'; factionId = hostilePressure[0]; pressure = Math.round(hostilePressure[1]); }
+        else if (ownerPressure >= 45 && ownerPressure > hostilePressure[1] + 10) { label = 'Fortified'; factionId = owner; pressure = Math.round(ownerPressure); }
+        else if (Math.max(ownerPressure, hostilePressure[1]) >= 20) { label = 'Contested'; factionId = hostilePressure[1] > ownerPressure ? hostilePressure[0] : owner || maxPressure[0]; pressure = Math.round(Math.max(ownerPressure, hostilePressure[1])); }
+        return { label, factionId, pressure, ownerFaction: owner, recentEvents: bucket.recentEvents.slice() };
     }
     function chooseCandidate(state, roll) {
         const stations = ns.Galaxies.availableLandmarks(state)
@@ -73,10 +106,14 @@
         state.stationControl.travelTicks++;
         const candidate = chooseCandidate(state, rolls());
         if (!candidate) return null;
-        const chance = takeoverChance(candidate.region, candidate.station);
+        const invaderPressure = candidate.invaders.map(id => [id, Number(pressureBucket(state, destinationId || state.galaxyId).pressure[id]) || 0]).sort((a, b) => b[1] - a[1]);
+        const chance = clamp(takeoverChance(candidate.region, candidate.station) + ((invaderPressure[0]?.[1] || 0) * .002), .035, .34);
         if (rolls() > chance) return null;
-        const invader = candidate.invaders[Math.floor(rolls() * candidate.invaders.length) % candidate.invaders.length];
+        const invader = invaderPressure[0]?.[1] > 0 && rolls() < .65 ? invaderPressure[0][0] : candidate.invaders[Math.floor(rolls() * candidate.invaders.length) % candidate.invaders.length];
         const record = setOwner(state, candidate.station.id, invader, { galaxyId: destinationId || state.galaxyId, source: 'stargate', time: state.playTime });
+        const bucket = pressureBucket(state, destinationId || state.galaxyId);
+        bucket.pressure[invader] = Math.max(0, Math.round((bucket.pressure[invader] || 0) * .45));
+        addPressure(state, record.previousFaction, 8, 'lost-station', destinationId || state.galaxyId);
         return { station: effectiveStation(state, candidate.station, destinationId || state.galaxyId), record, invader, previous: record.previousFaction };
     }
     function invasionTarget(game, entity) {
@@ -145,6 +182,7 @@
         const winner = winnerFaction || battle.invaderFaction;
         if (winner === battle.invaderFaction) setOwner(game.state, battle.stationId, battle.invaderFaction, { status: 'captured', source: 'invasion', time: game.state.playTime });
         else setOwner(game.state, battle.stationId, battle.defenderFaction, { status: 'secured', source: 'invasion', time: game.state.playTime });
+        addPressure(game.state, winner, 10, 'invasion-won');
         if (battle.allyFaction && battle.playerKills > 0) {
             game.state.reputations[battle.allyFaction] = clamp((game.state.reputations[battle.allyFaction] || 0) + 4, -100, 100);
             if (battle.enemyFaction) game.state.reputations[battle.enemyFaction] = clamp((game.state.reputations[battle.enemyFaction] || 0) - 2, -100, 100);
@@ -173,5 +211,5 @@
     }
     function clearBattle(state) { if (state?.stationControl?.activeBattle) state.stationControl.activeBattle = null; }
 
-    ns.StationWar = { ensure, recordFor, effectiveFaction, effectiveStation, applyToLandmarks, setOwner, runTravelTick, beginInvasion, chooseSide, isPlayerAlly, notePlayerKill, resolve, update, clearBattle };
+    ns.StationWar = { ensure, recordFor, effectiveFaction, effectiveStation, applyToLandmarks, setOwner, addPressure, campaignStatus, runTravelTick, beginInvasion, chooseSide, isPlayerAlly, notePlayerKill, resolve, update, clearBattle };
 })(window.FrontierWayfarer);

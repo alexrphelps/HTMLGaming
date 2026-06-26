@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Frontier Wayfarer Station Boundary Editor</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070b0f;
+      --panel: #101820;
+      --panel-2: #16222c;
+      --line: #294354;
+      --text: #d9eef8;
+      --muted: #89a5b4;
+      --accent: #55d7ff;
+      --good: #55f0ad;
+      --warn: #ffbd59;
+      --bad: #ff597f;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: Inter, Segoe UI, Arial, sans-serif; }
+    body { display: grid; grid-template-columns: 320px 1fr 380px; }
+    button, input, select, textarea { font: inherit; color: var(--text); background: #0b1218; border: 1px solid var(--line); border-radius: 6px; }
+    button { min-height: 34px; padding: 7px 10px; cursor: pointer; }
+    button:hover, button.active { border-color: var(--accent); color: white; background: #102532; }
+    input, select { min-height: 34px; padding: 6px 8px; width: 100%; }
+    textarea { width: 100%; min-height: 210px; padding: 10px; resize: vertical; line-height: 1.35; font-family: Consolas, monospace; font-size: 12px; }
+    .side { background: linear-gradient(180deg, #111b24, #0b1117); border-right: 1px solid #1e3444; padding: 14px; overflow: auto; }
+    .right { border-right: 0; border-left: 1px solid #1e3444; }
+    h1 { margin: 0 0 6px; font-size: 17px; letter-spacing: 0; }
+    h2 { margin: 18px 0 8px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+    p { margin: 0 0 10px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .stack { display: grid; gap: 8px; }
+    .field { display: grid; gap: 5px; margin-bottom: 8px; }
+    label { color: var(--muted); font-size: 12px; }
+    .stage-wrap { position: relative; overflow: hidden; background: #000; }
+    .stage-bar { position: absolute; left: 12px; top: 12px; z-index: 2; display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: #061018d8; border: 1px solid #1d3a4d; border-radius: 8px; color: var(--muted); font-size: 12px; pointer-events: none; }
+    canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+    .list { display: grid; gap: 6px; }
+    .item { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 8px; border: 1px solid #1e3444; border-radius: 7px; background: #0b1319; }
+    .item.active { border-color: var(--accent); background: #102532; }
+    .item small { color: var(--muted); display: block; margin-top: 2px; }
+    .pill { display: inline-block; min-width: 46px; text-align: center; padding: 3px 6px; border-radius: 999px; background: #132634; color: var(--accent); font-size: 11px; }
+    .danger { border-color: #5b2734; color: #ff9ab0; }
+    .ok { color: var(--good); }
+    .hint { padding: 9px 10px; border: 1px solid #20384a; background: #0a141b; border-radius: 7px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <aside class="side">
+    <h1>Station Boundary Editor</h1>
+    <p>Draw directly over the V2 station image in the same 2400x1600 coordinate space used by the game.</p>
+
+    <h2>Draw</h2>
+    <div class="row">
+      <button data-tool="polygon" class="active">Polygon</button>
+      <button data-tool="rect">Rect</button>
+    </div>
+    <div class="row">
+      <button data-tool="circle">Circle</button>
+      <button data-tool="service">Service</button>
+    </div>
+    <div class="field">
+      <label for="zoneKind">Kind</label>
+      <select id="zoneKind">
+        <option value="walk">Walk Zone</option>
+        <option value="room">Room</option>
+        <option value="corridor">Connector</option>
+        <option value="blocked">Blocked</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="zoneId">ID</label>
+      <input id="zoneId" value="walk-zone" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="serviceId">Service ID</label>
+      <select id="serviceId">
+        <option value="ship">ship</option>
+        <option value="hangar">hangar</option>
+        <option value="shipConsole">shipConsole</option>
+        <option value="contracts">contracts</option>
+        <option value="commodities">commodities</option>
+        <option value="modules">modules</option>
+        <option value="ownedFittings">ownedFittings</option>
+        <option value="traits">traits</option>
+        <option value="factions">factions</option>
+        <option value="chartroom">chartroom</option>
+        <option value="stargate">stargate</option>
+      </select>
+    </div>
+    <div class="row">
+      <button id="undoPoint">Undo Point</button>
+      <button id="finishPoly">Finish Poly</button>
+    </div>
+    <div class="row">
+      <button id="undoShape">Undo Shape</button>
+      <button id="clearAll" class="danger">Clear</button>
+    </div>
+
+    <h2>View</h2>
+    <div class="row">
+      <button id="zoomOut">Zoom -</button>
+      <button id="zoomIn">Zoom +</button>
+    </div>
+    <div class="row">
+      <button id="fitView">Fit</button>
+      <button id="toggleImage">Image On</button>
+    </div>
+    <div class="hint">
+      Polygon: click points, then double-click or press Enter to finish. Rect/circle: drag. Service: click.
+      Hold Space and drag to pan. Mouse wheel zooms.
+    </div>
+  </aside>
+
+  <main class="stage-wrap">
+    <div class="stage-bar">
+      <span id="coord">0, 0</span>
+      <span id="status">Ready</span>
+    </div>
+    <canvas id="stage" width="2400" height="1600"></canvas>
+  </main>
+
+  <aside class="side right">
+    <h2>Selected</h2>
+    <div class="row">
+      <button id="deleteSelected" class="danger">Delete</button>
+      <button id="duplicateSelected">Duplicate</button>
+    </div>
+    <div id="shapeList" class="list"></div>
+
+    <h2>Export</h2>
+    <div class="row">
+      <button id="exportJson">Refresh JSON</button>
+      <button id="copyJson">Copy</button>
+    </div>
+    <div class="row">
+      <button id="downloadJson">Download</button>
+      <button id="importJson">Import</button>
+    </div>
+    <textarea id="jsonOut" spellcheck="false"></textarea>
+  </aside>
+
+  <script>
+    const WORLD = { width: 2400, height: 1600, image: 'assets/station-layout-grand-v2.png' };
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+    const img = new Image();
+    img.src = WORLD.image;
+
+    const state = {
+      tool: 'polygon',
+      shapes: [],
+      draft: null,
+      points: [],
+      selected: null,
+      showImage: true,
+      view: { scale: 1, x: 0, y: 0 },
+      dragging: false,
+      panning: false,
+      panStart: null,
+      space: false
+    };
+
+    const el = id => document.getElementById(id);
+    const colorByKind = { walk: '#55f0ad', room: '#ffbd59', corridor: '#55d7ff', blocked: '#ff597f', service: '#d9f7ff' };
+
+    function fit() {
+      const box = canvas.getBoundingClientRect();
+      const scale = Math.min(box.width / WORLD.width, box.height / WORLD.height) * .96;
+      state.view.scale = scale;
+      state.view.x = (box.width - WORLD.width * scale) / 2;
+      state.view.y = (box.height - WORLD.height * scale) / 2;
+      draw();
+    }
+
+    function screenToWorld(evt) {
+      const box = canvas.getBoundingClientRect();
+      return {
+        x: Math.round((evt.clientX - box.left - state.view.x) / state.view.scale),
+        y: Math.round((evt.clientY - box.top - state.view.y) / state.view.scale)
+      };
+    }
+
+    function worldToScreen(point) {
+      return { x: point.x * state.view.scale + state.view.x, y: point.y * state.view.scale + state.view.y };
+    }
+
+    function shapeName(shape) {
+      return `${shape.id || shape.serviceId || 'unnamed'} (${shape.shape})`;
+    }
+
+    function nextId(base) {
+      const clean = (base || 'zone').trim() || 'zone';
+      const existing = new Set(state.shapes.map(s => s.id || s.serviceId));
+      if (!existing.has(clean)) return clean;
+      let i = 2;
+      while (existing.has(`${clean}-${i}`)) i += 1;
+      return `${clean}-${i}`;
+    }
+
+    function addShape(shape) {
+      state.shapes.push(shape);
+      state.selected = state.shapes.length - 1;
+      state.points = [];
+      state.draft = null;
+      renderList();
+      exportJson();
+      draw();
+    }
+
+    function finishPolygon() {
+      if (state.points.length < 3) return;
+      addShape({
+        id: nextId(el('zoneId').value),
+        kind: el('zoneKind').value,
+        shape: 'polygon',
+        points: state.points.map(p => ({ x: Math.round(p.x), y: Math.round(p.y) }))
+      });
+    }
+
+    function drawShape(shape, index) {
+      const selected = index === state.selected;
+      const color = colorByKind[shape.kind] || colorByKind.service;
+      ctx.save();
+      ctx.lineWidth = selected ? 4 : 2;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = `${color}24`;
+      if (shape.shape === 'rect') {
+        ctx.fillRect(shape.x, shape.y, shape.w, shape.h);
+        ctx.strokeRect(shape.x, shape.y, shape.w, shape.h);
+      } else if (shape.shape === 'circle' || shape.shape === 'service') {
+        ctx.beginPath();
+        ctx.arc(shape.x, shape.y, shape.radius || 42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (shape.shape === 'polygon') {
+        ctx.beginPath();
+        shape.points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      if (selected) {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '22px Consolas, monospace';
+        ctx.fillText(shape.id || shape.serviceId || 'selected', (shape.x || shape.points?.[0]?.x || 20) + 8, (shape.y || shape.points?.[0]?.y || 20) - 8);
+      }
+      ctx.restore();
+    }
+
+    function drawDraft() {
+      ctx.save();
+      ctx.strokeStyle = '#ffffffcc';
+      ctx.fillStyle = '#ffffff18';
+      ctx.lineWidth = 2;
+      if (state.draft?.shape === 'rect') {
+        const d = state.draft;
+        ctx.strokeRect(d.x, d.y, d.w, d.h);
+        ctx.fillRect(d.x, d.y, d.w, d.h);
+      }
+      if (state.draft?.shape === 'circle') {
+        const d = state.draft;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      if (state.points.length) {
+        ctx.beginPath();
+        state.points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+        ctx.stroke();
+        state.points.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill(); });
+      }
+      ctx.restore();
+    }
+
+    function draw() {
+      const box = canvas.getBoundingClientRect();
+      canvas.width = Math.max(320, Math.round(box.width * devicePixelRatio));
+      canvas.height = Math.max(240, Math.round(box.height * devicePixelRatio));
+      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      ctx.clearRect(0, 0, box.width, box.height);
+      ctx.save();
+      ctx.translate(state.view.x, state.view.y);
+      ctx.scale(state.view.scale, state.view.scale);
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+      if (state.showImage && img.complete) ctx.drawImage(img, 0, 0, WORLD.width, WORLD.height);
+      ctx.strokeStyle = '#ffffff55';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(0, 0, WORLD.width, WORLD.height);
+      state.shapes.forEach(drawShape);
+      drawDraft();
+      ctx.restore();
+    }
+
+    function exportJson() {
+      const payload = {
+        image: WORLD.image,
+        width: WORLD.width,
+        height: WORLD.height,
+        zones: state.shapes.filter(s => s.shape !== 'service'),
+        services: state.shapes.filter(s => s.shape === 'service').map(s => ({ id: s.serviceId, x: s.x, y: s.y, radius: s.radius || 42 }))
+      };
+      el('jsonOut').value = JSON.stringify(payload, null, 2);
+      return payload;
+    }
+
+    function renderList() {
+      const list = el('shapeList');
+      list.innerHTML = '';
+      state.shapes.forEach((shape, index) => {
+        const item = document.createElement('button');
+        item.className = `item ${index === state.selected ? 'active' : ''}`;
+        item.innerHTML = `<span>${shapeName(shape)}<small>${shape.kind || 'service'}</small></span><span class="pill">${index + 1}</span>`;
+        item.onclick = () => { state.selected = index; renderList(); draw(); };
+        list.append(item);
+      });
+    }
+
+    canvas.addEventListener('pointerdown', evt => {
+      const p = screenToWorld(evt);
+      if (state.space) {
+        state.panning = true;
+        state.panStart = { x: evt.clientX, y: evt.clientY, vx: state.view.x, vy: state.view.y };
+        return;
+      }
+      if (state.tool === 'service') {
+        addShape({ shape: 'service', kind: 'service', serviceId: el('serviceId').value, x: p.x, y: p.y, radius: 42 });
+        return;
+      }
+      if (state.tool === 'polygon') {
+        state.points.push(p);
+        draw();
+        return;
+      }
+      state.dragging = { start: p };
+    });
+
+    canvas.addEventListener('pointermove', evt => {
+      const p = screenToWorld(evt);
+      el('coord').textContent = `${p.x}, ${p.y}`;
+      if (state.panning && state.panStart) {
+        state.view.x = state.panStart.vx + evt.clientX - state.panStart.x;
+        state.view.y = state.panStart.vy + evt.clientY - state.panStart.y;
+        draw();
+        return;
+      }
+      if (!state.dragging) return;
+      const s = state.dragging.start;
+      if (state.tool === 'rect') {
+        state.draft = { shape: 'rect', x: Math.min(s.x, p.x), y: Math.min(s.y, p.y), w: Math.abs(p.x - s.x), h: Math.abs(p.y - s.y) };
+      }
+      if (state.tool === 'circle') {
+        state.draft = { shape: 'circle', x: s.x, y: s.y, radius: Math.round(Math.hypot(p.x - s.x, p.y - s.y)) };
+      }
+      draw();
+    });
+
+    canvas.addEventListener('pointerup', () => {
+      if (state.panning) { state.panning = false; return; }
+      if (!state.dragging || !state.draft) return;
+      const d = state.draft;
+      if (d.shape === 'rect' && d.w > 4 && d.h > 4) addShape({ id: nextId(el('zoneId').value), kind: el('zoneKind').value, shape: 'rect', x: Math.round(d.x), y: Math.round(d.y), w: Math.round(d.w), h: Math.round(d.h) });
+      if (d.shape === 'circle' && d.radius > 4) addShape({ id: nextId(el('zoneId').value), kind: el('zoneKind').value, shape: 'circle', x: Math.round(d.x), y: Math.round(d.y), radius: Math.round(d.radius) });
+      state.dragging = false;
+    });
+
+    canvas.addEventListener('dblclick', evt => {
+      evt.preventDefault();
+      if (state.tool === 'polygon') finishPolygon();
+    });
+
+    canvas.addEventListener('wheel', evt => {
+      evt.preventDefault();
+      const before = screenToWorld(evt);
+      state.view.scale *= evt.deltaY < 0 ? 1.1 : .9;
+      state.view.scale = Math.max(.15, Math.min(3, state.view.scale));
+      const after = worldToScreen(before);
+      state.view.x += evt.clientX - canvas.getBoundingClientRect().left - after.x;
+      state.view.y += evt.clientY - canvas.getBoundingClientRect().top - after.y;
+      draw();
+    }, { passive: false });
+
+    document.querySelectorAll('[data-tool]').forEach(button => {
+      button.onclick = () => {
+        state.tool = button.dataset.tool;
+        document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('active', b === button));
+        el('status').textContent = `Tool: ${state.tool}`;
+      };
+    });
+
+    el('finishPoly').onclick = finishPolygon;
+    el('undoPoint').onclick = () => { state.points.pop(); draw(); };
+    el('undoShape').onclick = () => { state.shapes.pop(); state.selected = state.shapes.length - 1; renderList(); exportJson(); draw(); };
+    el('clearAll').onclick = () => { if (confirm('Clear all boundaries?')) { state.shapes = []; state.points = []; state.selected = null; renderList(); exportJson(); draw(); } };
+    el('deleteSelected').onclick = () => { if (state.selected == null) return; state.shapes.splice(state.selected, 1); state.selected = null; renderList(); exportJson(); draw(); };
+    el('duplicateSelected').onclick = () => { if (state.selected == null) return; const copy = JSON.parse(JSON.stringify(state.shapes[state.selected])); if (copy.id) copy.id = nextId(copy.id); copy.x = (copy.x || 0) + 20; copy.y = (copy.y || 0) + 20; if (copy.points) copy.points = copy.points.map(p => ({ x: p.x + 20, y: p.y + 20 })); addShape(copy); };
+    el('exportJson').onclick = exportJson;
+    el('copyJson').onclick = async () => { exportJson(); await navigator.clipboard.writeText(el('jsonOut').value); el('status').textContent = 'JSON copied'; };
+    el('downloadJson').onclick = () => {
+      exportJson();
+      const blob = new Blob([el('jsonOut').value], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'station-layout-boundaries.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    };
+    el('importJson').onclick = () => {
+      const data = JSON.parse(el('jsonOut').value);
+      state.shapes = (data.zones || []).concat((data.services || []).map(s => ({ shape: 'service', kind: 'service', serviceId: s.id, x: s.x, y: s.y, radius: s.radius || 42 })));
+      state.selected = null;
+      renderList();
+      draw();
+    };
+    el('zoomIn').onclick = () => { state.view.scale = Math.min(3, state.view.scale * 1.15); draw(); };
+    el('zoomOut').onclick = () => { state.view.scale = Math.max(.15, state.view.scale / 1.15); draw(); };
+    el('fitView').onclick = fit;
+    el('toggleImage').onclick = () => { state.showImage = !state.showImage; el('toggleImage').textContent = state.showImage ? 'Image On' : 'Image Off'; draw(); };
+
+    window.addEventListener('keydown', evt => {
+      if (evt.code === 'Space') { state.space = true; evt.preventDefault(); }
+      if (evt.key === 'Enter' && state.tool === 'polygon') finishPolygon();
+      if (evt.key === 'Escape') { state.points = []; state.draft = null; draw(); }
+      if ((evt.ctrlKey || evt.metaKey) && evt.key.toLowerCase() === 'z') { state.shapes.pop(); renderList(); exportJson(); draw(); }
+    });
+    window.addEventListener('keyup', evt => { if (evt.code === 'Space') state.space = false; });
+    window.addEventListener('resize', draw);
+    img.onload = fit;
+    fit();
+    exportJson();
+  </script>
+</body>
+</html>
