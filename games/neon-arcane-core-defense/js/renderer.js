@@ -12,6 +12,7 @@
     sniper: { color: '#68f5ff', angle: 7 * Math.PI / 6, sides: 3 },
     storm: { color: '#5dff9f', angle: -5 * Math.PI / 6, sides: 6 },
     chakram: { color: '#b36cff', angle: -Math.PI / 3, sides: 7 },
+    blades: { color: '#d9a6ff', angle: 0, sides: 4 },
     mortar: { color: '#9bf6ff', angle: Math.PI / 3, sides: 5 },
     aegis: { color: '#68f5ff', angle: Math.PI, sides: 6 }
   };
@@ -113,6 +114,7 @@
       drawMines(state);
       drawXpOrbs(state);
       drawEnemyShots(state);
+      drawOrbitingBlades(state);
       drawEnemies(state);
       drawBullets(state);
       drawBeams(state);
@@ -442,6 +444,51 @@
         drawPolygon(0, 0, mine.radius, 4, 'rgba(20,8,35,.8)', mine.arm > 0 ? 'rgba(141,167,184,.65)' : '#b36cff', 2);
         ctx.restore();
       }
+    }
+
+    function drawOrbitingBlades(state) {
+      if (!acd.isFamilyActive(state, 'blades') || !state.tower.blades || !acd.orbitBladePositions) return;
+
+      const radius = acd.bladeOrbitRadius(state);
+      const hitRadius = acd.bladeHitRadius(state);
+      const burn = state.tower.bladeBurn > 0;
+      const color = burn ? acd.PALETTE.enemy.orange : acd.PALETTE.player.violet;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(state.center.x, state.center.y, radius, 0, acd.TAU);
+      ctx.strokeStyle = burn ? 'rgba(255,138,61,.24)' : 'rgba(217,166,255,.24)';
+      ctx.lineWidth = 2;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 12;
+      if (ctx.setLineDash) ctx.setLineDash([10, 14]);
+      ctx.stroke();
+      if (ctx.setLineDash) ctx.setLineDash([]);
+
+      for (const blade of acd.orbitBladePositions(state)) {
+        ctx.save();
+        ctx.translate(blade.x, blade.y);
+        ctx.rotate(blade.angle + state.time * 8);
+        ctx.beginPath();
+        ctx.moveTo(0, -hitRadius * 1.15);
+        ctx.lineTo(hitRadius * 0.45, -hitRadius * 0.2);
+        ctx.lineTo(hitRadius * 1.35, 0);
+        ctx.lineTo(hitRadius * 0.45, hitRadius * 0.2);
+        ctx.lineTo(0, hitRadius * 1.15);
+        ctx.lineTo(-hitRadius * 0.45, hitRadius * 0.2);
+        ctx.lineTo(-hitRadius * 1.35, 0);
+        ctx.lineTo(-hitRadius * 0.45, -hitRadius * 0.2);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(9, 12, 24, .86)';
+        ctx.fill();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.2;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 18;
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
     }
 
     function drawXpOrbs(state) {

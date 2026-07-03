@@ -51,18 +51,20 @@
   function renderTowerStats(state, dom) {
     if (!state || !dom || !dom.towerStatsList) return;
 
-    const familyRows = Object.keys(acd.WEAPON_FAMILIES).map(familyId => {
+    const unlockedFamilies = Object.keys(acd.WEAPON_FAMILIES)
+      .filter(familyId => acd.familyState(state, familyId).owned);
+
+    const familyRows = unlockedFamilies.map(familyId => {
       const familyConfig = acd.WEAPON_FAMILIES[familyId];
       const family = acd.familyState(state, familyId);
-      const owned = family.owned;
       return `
-        <div class="towerSystem${owned ? '' : ' locked'}" data-family="${familyId}">
+        <div class="towerSystem" data-family="${familyId}">
           <div class="towerSystemHeader">
             <b>${escapeHtml(familyConfig.name)}</b>
-            <span>${owned ? `LV ${acd.formatNumber(family.level, 1)}` : 'LOCKED'}</span>
+            <span>LV ${acd.formatNumber(family.level, 1)}</span>
           </div>
-          <div class="towerLine"><strong>${owned ? 'Output' : 'Unlock'}</strong> ${escapeHtml(owned ? familyOutputLine(state, familyId) : 'Draft this weapon module to activate upgrades.')}</div>
-          <div class="towerLine"><strong>Modules</strong> ${escapeHtml(owned ? familyModuleLine(state, familyId) : 'Hidden until selected.')}</div>
+          <div class="towerLine"><strong>Output</strong> ${escapeHtml(familyOutputLine(state, familyId))}</div>
+          <div class="towerLine"><strong>Modules</strong> ${escapeHtml(familyModuleLine(state, familyId))}</div>
         </div>
       `;
     }).join('');
@@ -77,7 +79,7 @@
       `).join('')
       : '<div class="towerEmpty">Rare relics appear at levels 5, 10, 15...</div>';
 
-    dom.towerStatsList.innerHTML = familyRows || '<div class="towerEmpty">Start a run to inspect active weapons.</div>';
+    dom.towerStatsList.innerHTML = familyRows || '<div class="towerEmpty">No weapon systems unlocked yet.</div>';
     dom.relicStatsList.innerHTML = `<div class="family">Relics</div>${relicRows}`;
   }
 

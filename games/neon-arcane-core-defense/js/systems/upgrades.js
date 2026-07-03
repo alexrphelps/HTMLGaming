@@ -166,6 +166,7 @@
     if (acd.hasEvolution(state, 'sniper', 'glassStar') || tower.sniper > 1) tags.push('Glass Star Cannon');
     if (acd.hasEvolution(state, 'storm', 'thunderWeb') || tower.chain >= 2) tags.push('Thunder Web');
     if (acd.hasEvolution(state, 'chakram', 'blackMoon') || tower.chakram > 1) tags.push('Black Moon Reactor');
+    if (acd.hasEvolution(state, 'blades', 'infernoHoning') || acd.hasEvolution(state, 'blades', 'cryoSerrations') || tower.blades > 1) tags.push('Deathwheel Halo');
     if (acd.hasEvolution(state, 'mortar', 'prismCataclysm') || tower.mortar > 1) tags.push('Prism Cataclysm');
     if (acd.hasEvolution(state, 'aegis', 'radiantBastion') || tower.aegisLance > 1) tags.push('Radiant Bastion');
     if (tower.xpGain > 1.5) tags.push('Hungry Archive');

@@ -234,10 +234,17 @@
       let slow = 1;
 
       enemy.slowTimer = Math.max(0, (enemy.slowTimer || 0) - dt);
+      enemy.burnTimer = Math.max(0, (enemy.burnTimer || 0) - dt);
       enemy.stormMarked = Math.max(0, (enemy.stormMarked || 0) - dt);
 
+      if (enemy.burnTimer > 0 && enemy.burnDps > 0) {
+        acd.damageEnemy(state, enemy, enemy.burnDps * dt, { noText: true, source: 'burn', family: 'blades' });
+        if (enemy.hp <= 0) continue;
+        if (state.rng.random() < 0.08) acd.sparkle(state, enemy.x, enemy.y, acd.PALETTE.enemy.orange, 0.75);
+      }
+
       if (!enemy.slowImmune && state.tower.slowField > 0 && distance < 170 + state.tower.slowField * 170) slow = 1 - state.tower.slowField;
-      if (!enemy.slowImmune && enemy.slowTimer > 0) slow = Math.min(slow, 0.62);
+      if (!enemy.slowImmune && enemy.slowTimer > 0) slow = Math.min(slow, enemy.bladeSlowStrength ? 1 - enemy.bladeSlowStrength : 0.62);
       if (enemy.orbit && distance < 260) {
         enemy.x += (-dy / distance) * enemy.speed * 0.55 * dt;
         enemy.y += (dx / distance) * enemy.speed * 0.55 * dt;

@@ -109,6 +109,7 @@
     sniper: { id: 'sniper', name: 'Sniper', startsOwned: false },
     storm: { id: 'storm', name: 'Storm Conduit', startsOwned: false },
     chakram: { id: 'chakram', name: 'Void Chakram', startsOwned: false },
+    blades: { id: 'blades', name: 'Blades of Death', startsOwned: false },
     mortar: { id: 'mortar', name: 'Prism Mortar', startsOwned: false },
     aegis: { id: 'aegis', name: 'Aegis Lance', startsOwned: false }
   };
@@ -122,6 +123,7 @@
     oracleSniper: { family: 'sniper', name: 'Oracle Star Barrel' },
     stormCapacitor: { family: 'storm', name: 'Storm Capacitor' },
     crescentChakram: { family: 'chakram', name: 'Crescent Return Engine' },
+    razorHalo: { family: 'blades', name: 'Razor Halo Engine' },
     nebulaMortar: { family: 'mortar', name: 'Nebula Mortar Core' },
     mirrorAegis: { family: 'aegis', name: 'Mirror Aegis Turret' }
   };
@@ -228,6 +230,12 @@
     upgrade('chakramOrbit', 'chakram', 'scaling', 'Hungry Orbit Edge', 'Void Chakrams ricochet harder and last longer.', 'The disc keeps finding unfinished business.', (state, mult) => { state.tower.chakram += 0.8 * mult; acd.levelFamily(state, 'chakram', mult); }),
     upgrade('blackMoon', 'chakram', 'evolution', 'Black Moon Return', 'Chakrams curve back through dense packs.', 'The moon comes back angry.', (state, mult) => { acd.evolveFamily(state, 'chakram', 'blackMoon'); state.tower.chakram += 0.6 * mult; }, state => acd.familyLevel(state, 'chakram') >= 3 && !acd.hasEvolution(state, 'chakram', 'blackMoon')),
     modeUpgrade('crescentChakram', 'chakram', 'crescentChakram', 'Crescent Return Engine', 'Transforms chakrams into longer-lived returning discs.', 'The disc leaves, regrets nothing, and returns anyway.', (state, mult) => { state.tower.chakram += 0.7 * mult; }),
+
+    upgrade('bladeUnlock', 'blades', 'unlock', 'Orbiting Blades of Death', 'Unlock spinning blades with a large orbit around the core.', 'A halo of knives signs the perimeter in bright red ink.', (state, mult) => { acd.unlockFamily(state, 'blades', mult); state.tower.blades += 1 * mult; }),
+    upgrade('bladeArray', 'blades', 'scaling', 'Deathwheel Array', 'Add more orbiting blade mass and slicing output.', 'The halo learns choreography and very little mercy.', (state, mult) => { state.tower.blades += 0.9 * mult; acd.levelFamily(state, 'blades', mult); }),
+    upgrade('cryoSerrations', 'blades', 'evolution', 'Cryo Serrations', 'Blades of Death apply a stacking slow as they cut.', 'Every edge carries a frozen command to stop moving.', (state, mult) => { acd.evolveFamily(state, 'blades', 'cryoSerrations'); state.tower.bladeSlow = Math.min(0.68, state.tower.bladeSlow + 0.18 * mult); }, state => acd.familyLevel(state, 'blades') >= 3 && !acd.hasEvolution(state, 'blades', 'cryoSerrations')),
+    upgrade('infernoHoning', 'blades', 'evolution', 'Inferno Honing', 'Blades of Death ignite enemies for burning damage over time.', 'The knives come back smoking.', (state, mult) => { acd.evolveFamily(state, 'blades', 'infernoHoning'); state.tower.bladeBurn += 3.2 * mult; }, state => acd.familyLevel(state, 'blades') >= 3 && !acd.hasEvolution(state, 'blades', 'infernoHoning')),
+    modeUpgrade('razorHalo', 'blades', 'razorHalo', 'Razor Halo Engine', 'Transforms the blade turret into a wider, faster defensive orbit.', 'The tower draws a warning circle and enforces it.', (state, mult) => { state.tower.blades += 0.7 * mult; state.tower.bladeSlow = Math.min(0.72, state.tower.bladeSlow + 0.08); }),
 
     upgrade('mortarUnlock', 'mortar', 'unlock', 'Prism Mortar', 'Unlock arcing blasts against enemy clusters.', 'The shell arrives with a tiny enthusiastic sun.', (state, mult) => { acd.unlockFamily(state, 'mortar', mult); state.tower.mortar += 1 * mult; state.tower.explosive += 0.25 * mult; }),
     upgrade('mortarAlchemy', 'mortar', 'scaling', 'Explosive Alchemy Shells', 'Mortars and explosions grow stronger.', 'The blast radius submits a growth forecast.', (state, mult) => { state.tower.mortar += 0.8 * mult; state.tower.explosive += 0.38 * mult; state.tower.explosiveRadius += 7 * mult; acd.levelFamily(state, 'mortar', mult); }),

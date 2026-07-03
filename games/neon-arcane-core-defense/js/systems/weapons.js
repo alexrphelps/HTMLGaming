@@ -208,6 +208,71 @@
     }
   });
 
+  function orbitBladePositions(state) {
+    const runtime = state.weaponRuntime.blades || { angle: 0 };
+    const count = acd.bladeCount(state);
+    const radius = acd.bladeOrbitRadius(state);
+    const positions = [];
+
+    for (let i = 0; i < count; i++) {
+      const angle = runtime.angle + i * acd.TAU / count;
+      positions.push({
+        angle,
+        x: state.center.x + Math.cos(angle) * radius,
+        y: state.center.y + Math.sin(angle) * radius
+      });
+    }
+
+    return positions;
+  }
+
+  registerWeaponHandler('blades', {
+    canFire: state => state.tower.blades > 0,
+    update(state, dt) {
+      const tower = state.tower;
+      const runtime = state.weaponRuntime.blades || { angle: state.rng.range(acd.TAU), sparkTimer: 0 };
+      state.weaponRuntime.blades = runtime;
+
+      const spin = 1.45 + tower.blades * 0.16 + (tower.turretModes.blades === 'razorHalo' ? 0.48 : 0);
+      runtime.angle += dt * spin;
+      runtime.sparkTimer = Math.max(0, runtime.sparkTimer - dt);
+
+      const hitRadius = acd.bladeHitRadius(state);
+      const damage = acd.bladeDamage(state) * dt;
+      const positions = orbitBladePositions(state);
+
+      for (const enemy of [...state.enemies]) {
+        for (const blade of positions) {
+          const distance = Math.hypot(enemy.x - blade.x, enemy.y - blade.y);
+          if (distance > enemy.radius + hitRadius) continue;
+
+          acd.damageEnemy(state, enemy, damage, { noText: true, source: 'blades', family: 'blades' });
+          if (enemy.hp <= 0) break;
+          if (tower.bladeSlow > 0 && !enemy.slowImmune) {
+            enemy.slowTimer = Math.max(enemy.slowTimer || 0, 0.42 + tower.bladeSlow * 0.8);
+            enemy.bladeSlowStrength = Math.max(enemy.bladeSlowStrength || 0, tower.bladeSlow);
+          }
+          if (tower.bladeBurn > 0 || acd.hasEvolution(state, 'blades', 'infernoHoning')) {
+            enemy.burnTimer = Math.max(enemy.burnTimer || 0, 2.4);
+            enemy.burnDps = Math.max(enemy.burnDps || 0, tower.bladeBurn || tower.damage * 0.18);
+          }
+          if (runtime.sparkTimer <= 0) {
+            acd.sparkle(state, blade.x, blade.y, tower.bladeBurn > 0 ? acd.PALETTE.enemy.orange : acd.PALETTE.player.violet, 0.9);
+            runtime.sparkTimer = 0.04;
+          }
+          break;
+        }
+      }
+    },
+    getOutputStats(state, helpers) {
+      const tower = state.tower;
+      const modules = [];
+      if (tower.bladeSlow > 0) modules.push(`slow ${helpers.formatNumber(tower.bladeSlow * 100, 0)}%`);
+      if (tower.bladeBurn > 0) modules.push(`burn ${helpers.formatNumber(tower.bladeBurn, 1)} DPS`);
+      return `${acd.bladeCount(state)} blades / orbit ${helpers.formatNumber(acd.bladeOrbitRadius(state), 0)} / ${helpers.formatNumber(acd.bladeDamage(state), 1)} DPS${modules.length ? ` / ${modules.join(' / ')}` : ''}${helpers.modeSuffix}`;
+    }
+  });
+
   registerWeaponHandler('mortar', {
     canFire: state => state.tower.mortar > 0 && state.tower.mortarTimer <= 0,
     update(state) {
@@ -250,4 +315,5 @@
   acd.registerWeaponHandler = registerWeaponHandler;
   acd.canUpdateWeapon = withTarget;
   acd.fireRailgun = fireRailgun;
+  acd.orbitBladePositions = orbitBladePositions;
 })(typeof window !== 'undefined' ? window : globalThis);

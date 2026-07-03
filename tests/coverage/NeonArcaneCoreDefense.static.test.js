@@ -183,6 +183,7 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
       'sniper',
       'storm',
       'chakram',
+      'blades',
       'mortar',
       'aegis'
     ]));
@@ -213,7 +214,7 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     const acd = loadRuntime();
     const state = acd.createRun(1919, { width: 960, height: 640 });
 
-    ['laserUnlock', 'droneUnlock', 'mineUnlock', 'auraUnlock', 'sniperUnlock', 'stormUnlock', 'chakramUnlock', 'mortarUnlock', 'aegisUnlock'].forEach(id => {
+    ['laserUnlock', 'droneUnlock', 'mineUnlock', 'auraUnlock', 'sniperUnlock', 'stormUnlock', 'chakramUnlock', 'bladeUnlock', 'mortarUnlock', 'aegisUnlock'].forEach(id => {
       expect(acd.applyUpgrade(state, id, 'common')).toBe(true);
     });
     state.tower.level = 3;
@@ -231,6 +232,7 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     expect(acd.familyOutputStats(state, 'mines')).toContain(acd.formatNumber(acd.mineDamage(state), 1));
     expect(acd.familyOutputStats(state, 'mortar')).toContain(acd.formatNumber(acd.mortarRadius(state), 0));
     expect(acd.familyOutputStats(state, 'chakram')).toContain(String(acd.chakramRicochet(state)));
+    expect(acd.familyOutputStats(state, 'blades')).toContain(`${acd.bladeCount(state)} blades`);
   });
 
   test('enemy and player palette roles stay visually separated', () => {
@@ -318,7 +320,7 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     state.mutationTimer = 999;
     state.bossTimer = 999;
 
-    ['laserUnlock', 'droneUnlock', 'mineUnlock', 'auraUnlock', 'sniperUnlock', 'stormUnlock', 'chakramUnlock', 'mortarUnlock', 'aegisUnlock'].forEach(id => {
+    ['laserUnlock', 'droneUnlock', 'mineUnlock', 'auraUnlock', 'sniperUnlock', 'stormUnlock', 'chakramUnlock', 'bladeUnlock', 'mortarUnlock', 'aegisUnlock'].forEach(id => {
       expect(acd.applyUpgrade(state, id, 'rare')).toBe(true);
     });
 
@@ -332,6 +334,36 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     expect(state.bullets.some(bullet => ['drones', 'chakram', 'railgun'].includes(bullet.family))).toBe(true);
     expect(state.mines.length).toBeGreaterThan(0);
     expect(acd.deriveBuildName(state)).not.toBe('Awakening Core');
+  });
+
+  test('orbiting Blades of Death damage, slow, and burn enemies around the tower', () => {
+    const acd = loadRuntime();
+    const state = acd.createRun(1717, { width: 960, height: 640 });
+    state.time = acd.OPENING.protectedSeconds + 1;
+    state.spawnTimer = 999;
+    state.mutationTimer = 999;
+    state.bossTimer = 999;
+
+    expect(acd.applyUpgrade(state, 'bladeUnlock', 'rare')).toBe(true);
+    state.tower.level = 3;
+    state.weaponFamilies.blades.level = 3;
+    expect(acd.applyUpgrade(state, 'cryoSerrations', 'rare')).toBe(true);
+    expect(acd.applyUpgrade(state, 'infernoHoning', 'rare')).toBe(true);
+    expect(acd.applyUpgrade(state, 'razorHalo', 'rare')).toBe(true);
+
+    state.weaponRuntime.blades = { angle: 0, sparkTimer: 1 };
+    const blade = acd.orbitBladePositions(state)[0];
+    const target = acd.spawnEnemy(state, 'tank', { x: blade.x, y: blade.y });
+    const hpBefore = target.hp;
+
+    acd.updateCombat(state, 0.05);
+
+    expect(target.hp).toBeLessThan(hpBefore);
+    expect(target.slowTimer).toBeGreaterThan(0);
+    expect(target.burnTimer).toBeGreaterThan(0);
+    expect(target.burnDps).toBeGreaterThan(0);
+    expect(acd.familyOutputStats(state, 'blades')).toContain('Razor Halo Engine');
+    expect(acd.deriveBuildName(state)).toContain('Deathwheel Halo');
   });
 
   test('turret transformations change owned weapon behavior', () => {
@@ -582,7 +614,8 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     expect(app.hud.towerStatsList.textContent).toContain('Railgun');
     expect(app.hud.towerStatsList.textContent).toContain(acd.familyOutputStats(app.state, 'railgun'));
     expect(app.hud.towerStatsList.textContent).toContain('Overcharged Rail');
-    expect(app.hud.towerStatsList.querySelector('[data-family="laser"]').className).toContain('locked');
+    expect(app.hud.towerStatsList.querySelector('[data-family="laser"]')).toBeNull();
+    expect(app.hud.towerStatsList.textContent).not.toContain('LOCKED');
     expect(app.hud.relicStatsList.textContent).toContain('Emerald Heart Relic');
   });
 

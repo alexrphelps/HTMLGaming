@@ -46,7 +46,7 @@ canvas {
   left: 14px;
   right: 14px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--side-panel-width);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--hud-gap);
   pointer-events: none;
   z-index: 4;
@@ -137,6 +137,10 @@ canvas {
 }
 
 .rightHud {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  width: var(--side-panel-width);
   min-width: 0;
   font-size: 12px;
   line-height: 1.45;
@@ -185,10 +189,6 @@ canvas {
   border-radius: 8px;
   padding: 8px;
   background: rgba(255, 255, 255, .045);
-}
-
-.towerSystem.locked {
-  opacity: .46;
 }
 
 .towerSystemHeader {
