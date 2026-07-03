@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Neon Arcane Core Defense</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Neon Arcane Core Defense battlefield"></canvas>
+
+  <div class="hud" aria-label="Run status">
+    <div class="panel">
+      <div class="title">Neon Arcane Core Defense</div>
+      <div class="stats">
+        <span>HP</span><span class="bar hp"><i id="hpBar"></i></span>
+        <span>XP</span><span class="bar"><i id="xpBar"></i></span>
+        <span>LVL <b id="levelText">1</b></span>
+        <span>KILLS <b id="killsText">0</b></span>
+        <span>TIME <b id="timeText">0:00</b></span>
+        <span>THREAT <b id="threatText">I</b></span>
+        <span>PRESSURE <b id="pressureText">LOW</b></span>
+      </div>
+    </div>
+    <div class="panel rightHud">
+      <div><span class="build">Build:</span> <span id="buildText">Awakening Core</span></div>
+      <div><span class="mutations">Mutations:</span> <span id="mutationText">None yet</span></div>
+      <div class="controlCopy">Choose upgrades with mouse or keys 1/2/3. Press P to pause. Press R after defeat.</div>
+    </div>
+  </div>
+
+  <div class="hint">V2 balance: longer starting range - softer first enemies - protected awakening phase</div>
+
+  <div id="startOverlay" class="overlay show">
+    <div class="startBox">
+      <h1>Neon Arcane Core Defense</h1>
+      <p>
+        A lonely center tower wakes in the void. Corrupted machines and spell-warped creatures spawn at the edge of the screen and move inward.
+        Your tower shoots automatically. Your choices shape the build. V2 gives the first minute a protected awakening phase so the run can breathe.
+      </p>
+      <p>
+        Survive the pressure rings, draft strange upgrades, and turn the starting arcane railgun into an impossible neon-magical fortress.
+      </p>
+      <div class="buttonRow">
+        <button id="startBtn" type="button">Start Run</button>
+        <button id="howBtn" class="secondary" type="button">Show Controls</button>
+      </div>
+      <p id="howText" class="howText">
+        Mouse / 1 / 2 / 3: choose level-up cards. P: pause. R: restart after defeat. The tower targets enemies automatically.
+        The opening Aegis blocks early damage, softens enemy pressure, and fires emergency pulses if enemies crowd the core.
+      </p>
+    </div>
+  </div>
+
+  <div id="upgradeOverlay" class="overlay">
+    <div class="upgradeBox">
+      <h2>Level Up - Choose One Upgrade</h2>
+      <p>The core pauses time and offers three unstable designs. Pick the build direction for this run.</p>
+      <div id="cards" class="cards"></div>
+    </div>
+  </div>
+
+  <div id="gameOverOverlay" class="overlay">
+    <div class="gameOverBox">
+      <h1>Core Collapse</h1>
+      <p id="deathLine">The tower experienced rapid unscheduled arcane disassembly.</p>
+      <div class="summaryGrid">
+        <div><small>Time Survived</small><b id="summaryTime">0:00</b></div>
+        <div><small>Kills</small><b id="summaryKills">0</b></div>
+        <div><small>Level</small><b id="summaryLevel">1</b></div>
+        <div><small>Mutations</small><b id="summaryMutations">0</b></div>
+      </div>
+      <p id="summaryBuild">Build: Awakening Core</p>
+      <div class="buttonRow"><button id="restartBtn" type="button">Restart Run</button></div>
+    </div>
+  </div>
+
+  <script src="js/core/namespace.js"></script>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/rng.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/systems/enemies.js"></script>
+  <script src="js/systems/upgrades.js"></script>
+  <script src="js/systems/mutations.js"></script>
+  <script src="js/systems/combat.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/ui/hud.js"></script>
+  <script src="js/ui/overlay.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

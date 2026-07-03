@@ -1,0 +1,373 @@
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { createBrowserContext, loadBrowserScript } = require('../helpers/browserScriptHarness');
+
+const root = path.resolve(__dirname, '../..');
+const gameDir = path.join(root, 'games/neon-arcane-core-defense');
+const gamePath = path.join(gameDir, 'index.html');
+const legacyPath = path.join(root, 'games/neon-arcane-core-defence/neon_arcane_core_defense.html');
+const configPath = path.join(root, 'games.config.js');
+
+const expectedScripts = [
+  'js/core/namespace.js',
+  'js/core/utils.js',
+  'js/core/rng.js',
+  'js/config.js',
+  'js/state.js',
+  'js/systems/enemies.js',
+  'js/systems/upgrades.js',
+  'js/systems/mutations.js',
+  'js/systems/combat.js',
+  'js/renderer.js',
+  'js/ui/hud.js',
+  'js/ui/overlay.js',
+  'js/input.js',
+  'js/game.js',
+  'js/main.js'
+];
+
+const runtimeScripts = expectedScripts.filter(script => (
+  ![
+    'js/renderer.js',
+    'js/ui/hud.js',
+    'js/ui/overlay.js',
+    'js/input.js',
+    'js/game.js',
+    'js/main.js'
+  ].includes(script)
+));
+
+function loadRuntime() {
+  const context = createBrowserContext();
+  runtimeScripts.forEach(script => loadBrowserScript(context, `games/neon-arcane-core-defense/${script}`, []));
+  return context.window.NeonArcaneCoreDefense;
+}
+
+function createCanvasContext() {
+  const noop = jest.fn();
+  return {
+    setTransform: noop,
+    fillRect: noop,
+    clearRect: noop,
+    beginPath: noop,
+    moveTo: noop,
+    lineTo: noop,
+    closePath: noop,
+    arc: noop,
+    fill: noop,
+    stroke: noop,
+    save: noop,
+    restore: noop,
+    translate: noop,
+    rotate: noop,
+    setLineDash: noop,
+    fillText: noop,
+    createRadialGradient: jest.fn(() => ({ addColorStop: jest.fn() }))
+  };
+}
+
+function installDom() {
+  document.body.innerHTML = `
+    <canvas id="game"></canvas>
+    <div class="hud">
+      <i id="hpBar"></i>
+      <i id="xpBar"></i>
+      <b id="levelText"></b>
+      <b id="killsText"></b>
+      <b id="timeText"></b>
+      <b id="threatText"></b>
+      <b id="pressureText"></b>
+      <span id="buildText"></span>
+      <span id="mutationText"></span>
+    </div>
+    <div id="startOverlay" class="overlay show">
+      <button id="startBtn"></button>
+      <button id="howBtn"></button>
+      <p id="howText"></p>
+    </div>
+    <div id="upgradeOverlay" class="overlay"><div id="cards"></div></div>
+    <div id="gameOverOverlay" class="overlay">
+      <p id="deathLine"></p>
+      <b id="summaryTime"></b>
+      <b id="summaryKills"></b>
+      <b id="summaryLevel"></b>
+      <b id="summaryMutations"></b>
+      <p id="summaryBuild"></p>
+      <button id="restartBtn"></button>
+    </div>
+  `;
+  const canvas = document.getElementById('game');
+  canvas.getContext = jest.fn(() => createCanvasContext());
+  canvas.getBoundingClientRect = jest.fn(() => ({ width: 960, height: 640, left: 0, top: 0, right: 960, bottom: 640 }));
+  return canvas;
+}
+
+function loadBootstrapContext() {
+  installDom();
+  const context = createBrowserContext({
+    document,
+    requestAnimationFrame: jest.fn(() => 1),
+    cancelAnimationFrame: jest.fn(),
+    innerWidth: 960,
+    innerHeight: 640,
+    devicePixelRatio: 1
+  });
+  context.window.document = document;
+  context.window.addEventListener = jest.fn();
+  context.window.removeEventListener = jest.fn();
+  expectedScripts.forEach(script => loadBrowserScript(context, `games/neon-arcane-core-defense/${script}`, []));
+  return context;
+}
+
+describe('Neon Arcane Core Defense expansion runtime', () => {
+  test('provides a canonical static shell with ordered external assets', () => {
+    expect(fs.existsSync(gamePath)).toBe(true);
+
+    for (const scriptPath of expectedScripts) {
+      const fullPath = path.join(gameDir, scriptPath);
+      expect(fs.existsSync(fullPath)).toBe(true);
+      expect(() => new Function(fs.readFileSync(fullPath, 'utf8'))).not.toThrow();
+    }
+
+    const html = fs.readFileSync(gamePath, 'utf8');
+    expect(html).toContain('<link rel="stylesheet" href="css/style.css">');
+    expect(html).not.toMatch(/<style[\s>]/);
+    expect(html).not.toMatch(/<script>([\s\S]*?)<\/script>/);
+    expect([...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(match => match[1])).toEqual(expectedScripts);
+    expect(fs.readFileSync(legacyPath, 'utf8')).toContain('../neon-arcane-core-defense/index.html');
+  });
+
+  test('is registered in the configured GameHub catalog', () => {
+    const sandbox = { window: {} };
+    vm.createContext(sandbox);
+    vm.runInContext(fs.readFileSync(configPath, 'utf8'), sandbox);
+
+    expect(sandbox.window.GAMEHUB_GAMES).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          folder: 'neon-arcane-core-defense',
+          name: 'Neon Arcane Core Defense',
+          category: 'Strategy',
+          input: 'Keyboard + Mouse',
+          rendering: 'Canvas',
+          saveSupport: 'None',
+          libraryList: 'ai-slope'
+        })
+      ])
+    );
+  });
+
+  test('exports weapon families and removes weak standalone upgrades', () => {
+    const acd = loadRuntime();
+    const state = acd.createRun(4242);
+
+    expect(Object.keys(acd.WEAPON_FAMILIES)).toEqual(expect.arrayContaining([
+      'railgun',
+      'laser',
+      'drones',
+      'mines',
+      'aura',
+      'sniper',
+      'storm',
+      'chakram',
+      'mortar',
+      'aegis'
+    ]));
+    expect(acd.UPGRADES.map(upgrade => upgrade.id)).not.toEqual(expect.arrayContaining(['bulletSpeed', 'magnet']));
+    expect(acd.hasFamily(state, 'railgun')).toBe(true);
+    expect(acd.hasFamily(state, 'laser')).toBe(false);
+  });
+
+  test('each weapon family has unlock, scaling, and evolution paths', () => {
+    const acd = loadRuntime();
+
+    Object.keys(acd.WEAPON_FAMILIES).forEach(family => {
+      const upgrades = acd.UPGRADES.filter(upgrade => upgrade.family === family);
+      expect(upgrades.some(upgrade => upgrade.kind === 'scaling' || (family === 'railgun' && upgrade.kind === 'scaling'))).toBe(true);
+      expect(upgrades.some(upgrade => upgrade.kind === 'evolution')).toBe(true);
+      if (!acd.WEAPON_FAMILIES[family].startsOwned) {
+        expect(upgrades.some(upgrade => upgrade.kind === 'unlock')).toBe(true);
+      }
+    });
+  });
+
+  test('drafts are deterministic and never include ineligible cards', () => {
+    const acd = loadRuntime();
+    const first = acd.createRun(9191);
+    const second = acd.createRun(9191);
+
+    expect(acd.generateUpgradeChoices(first).map(upgrade => upgrade.id)).toEqual(
+      acd.generateUpgradeChoices(second).map(upgrade => upgrade.id)
+    );
+
+    for (let i = 0; i < 8; i++) {
+      const choices = acd.generateUpgradeChoices(first);
+      expect(choices).toHaveLength(3);
+      expect(new Set(choices.map(choice => choice.id)).size).toBe(3);
+      choices.forEach(choice => {
+        const definition = acd.UPGRADES.find(upgrade => upgrade.id === choice.id);
+        expect(acd.isUpgradeUseful(first, definition)).toBe(true);
+      });
+      expect(acd.applyUpgrade(first, choices[0].id, choices[0].rarityKey)).toBe(true);
+      first.mode = 'playing';
+    }
+  });
+
+  test('family upgrades create distinct combat output', () => {
+    const acd = loadRuntime();
+    const state = acd.createRun(1111, { width: 960, height: 640 });
+    state.time = acd.OPENING.protectedSeconds + 1;
+    state.spawnTimer = 999;
+    state.mutationTimer = 999;
+    state.bossTimer = 999;
+
+    ['laserUnlock', 'droneUnlock', 'mineUnlock', 'auraUnlock', 'sniperUnlock', 'stormUnlock', 'chakramUnlock', 'mortarUnlock', 'aegisUnlock'].forEach(id => {
+      expect(acd.applyUpgrade(state, id, 'rare')).toBe(true);
+    });
+
+    acd.spawnEnemy(state, 'tank', { x: 180, y: 0 });
+    acd.spawnEnemy(state, 'basic', { x: 210, y: 20 });
+    acd.spawnEnemy(state, 'basic', { x: 230, y: -20 });
+    state.pressure = 10;
+    acd.updateCombat(state, 0.05);
+
+    expect(state.beams.length).toBeGreaterThan(0);
+    expect(state.bullets.some(bullet => ['drones', 'chakram', 'railgun'].includes(bullet.family))).toBe(true);
+    expect(state.mines.length).toBeGreaterThan(0);
+    expect(acd.deriveBuildName(state)).not.toBe('Awakening Core');
+  });
+
+  test('new enemies expose their special behaviors', () => {
+    const acd = loadRuntime();
+    const state = acd.createRun(3333, { width: 960, height: 640 });
+    state.time = acd.OPENING.protectedSeconds + 1;
+
+    const warden = acd.spawnEnemy(state, 'warden', { x: 90, y: 0 });
+    const ally = acd.spawnEnemy(state, 'basic', { x: 105, y: 0 });
+    warden.supportTimer = 0;
+    acd.updateEnemies(state, 0.1);
+    expect(ally.shield).toBeGreaterThan(0);
+
+    const phaser = acd.spawnEnemy(state, 'phaser', { x: 260, y: 0 });
+    phaser.blinkTimer = 0;
+    acd.updateEnemies(state, 0.1);
+    expect(phaser.x).toBeLessThan(260);
+
+    state.tower.shield = 30;
+    const leecher = acd.spawnEnemy(state, 'leecher', { x: 80, y: 0 });
+    acd.updateEnemies(state, 0.5);
+    expect(state.tower.shield).toBeLessThan(30);
+    expect(leecher.shield).toBeGreaterThan(0);
+
+    const artillery = acd.spawnEnemy(state, 'artillery', { x: 250, y: 0 });
+    artillery.shotTimer = 0;
+    acd.updateEnemies(state, 0.1);
+    expect(state.enemyShots.length).toBeGreaterThan(0);
+
+    acd.applyUpgrade(state, 'laserUnlock', 'common');
+    const moth = acd.spawnEnemy(state, 'nullMoth', { x: 120, y: 0 });
+    moth.suppressedFamily = 'laser';
+    acd.updateEnemies(state, 0.1);
+    expect(state.suppressedFamilies.has('laser')).toBe(true);
+
+    const harbinger = acd.spawnEnemy(state, 'harbinger', { x: 140, y: 0 });
+    harbinger.counterFamily = 'railgun';
+    acd.damageEnemy(state, harbinger, 20, { family: 'railgun' });
+    expect(harbinger.counteredHits).toBe(1);
+  });
+
+  test('mutations alter combat state and write readable log entries', () => {
+    const acd = loadRuntime();
+    const state = acd.createRun(2222, { width: 960, height: 640 });
+    state.time = 140;
+
+    const mutation = acd.addMutation(state);
+    expect(mutation).toBeTruthy();
+    expect(state.activeMutations).toHaveLength(1);
+    expect(state.log[0]).toContain('Mutation:');
+
+    state.activeMutations.push({ id: 'jammedLeylines', name: 'Jammed Leylines' });
+    acd.applyUpgrade(state, 'laserUnlock', 'common');
+    acd.updateEnemies(state, 0.1);
+    expect(state.suppressedFamilies.has('laser')).toBe(true);
+
+    state.activeMutations.push({ id: 'unstableXp', name: 'Unstable XP' });
+    acd.dropXp(state, 0, 0, 10);
+    expect(state.xpOrbs.reduce((sum, orb) => sum + orb.value, 0)).toBeGreaterThan(10);
+  });
+
+  test('splitters, boss rewards, shields, mines, and XP pickup resolve correctly', () => {
+    const acd = loadRuntime();
+    const state = acd.createRun(4444, { width: 960, height: 640 });
+    state.time = acd.OPENING.protectedSeconds + 1;
+
+    const splitter = acd.spawnEnemy(state, 'splitter', { x: 100, y: 0 });
+    acd.damageEnemy(state, splitter, 999, { family: 'test' });
+    expect(state.enemies.some(enemy => enemy.type === 'swarm')).toBe(true);
+
+    const boss = acd.spawnEnemy(state, 'boss', { x: 120, y: 0 });
+    acd.damageEnemy(state, boss, 9999, { family: 'test' });
+    expect(state.bossesDefeated).toBe(1);
+    expect(state.xpOrbs.some(orb => orb.value >= acd.ENEMY_TYPES.boss.xp / 6)).toBe(true);
+
+    const hpBefore = state.tower.hp;
+    state.tower.shield = 10;
+    acd.damageTower(state, 8);
+    expect(state.tower.shield).toBe(2);
+    expect(state.tower.hp).toBe(hpBefore);
+
+    acd.applyUpgrade(state, 'mineUnlock', 'common');
+    state.tower.mineTimer = 0;
+    acd.updateCombat(state, 0.05);
+    expect(state.mines.length).toBeGreaterThan(0);
+
+    state.xpOrbs.push({ x: 0, y: 0, value: 1, vx: 0, vy: 0, life: 1 });
+    const xpBefore = state.tower.xp;
+    acd.updateCombat(state, 0.05);
+    expect(state.tower.xp).toBeGreaterThan(xpBefore);
+  });
+
+  test('renderer keeps logical core stable across browser zoom style resizes', () => {
+    const context = loadBootstrapContext();
+    const acd = context.window.NeonArcaneCoreDefense;
+    const app = acd.bootstrap(context.document, context.window);
+    app.startRun(7777);
+
+    const enemy = acd.spawnEnemy(app.state, 'basic', { x: 160, y: 0 });
+    const coreBefore = { ...app.state.core };
+    const enemyDistanceBefore = Math.hypot(enemy.x - app.state.core.x, enemy.y - app.state.core.y);
+    expect(app.renderer.worldToScreen(app.state, app.state.core)).toEqual({ x: 480, y: 320 });
+
+    context.window.devicePixelRatio = 1.75;
+    app.canvas.getBoundingClientRect = jest.fn(() => ({ width: 720, height: 480, left: 0, top: 0, right: 720, bottom: 480 }));
+    app.renderer.resize(app.state);
+
+    expect(app.state.core).toEqual(coreBefore);
+    expect(Math.hypot(enemy.x - app.state.core.x, enemy.y - app.state.core.y)).toBe(enemyDistanceBefore);
+    expect(app.renderer.worldToScreen(app.state, app.state.core)).toEqual({ x: 360, y: 240 });
+    expect(app.renderer.screenToWorld(app.state, { x: 360, y: 240 })).toEqual(app.state.core);
+  });
+
+  test('bootstrap is idempotent and card selection resumes the loop', () => {
+    const context = loadBootstrapContext();
+    const acd = context.window.NeonArcaneCoreDefense;
+    const first = acd.bootstrap(context.document, context.window);
+    const second = acd.bootstrap(context.document, context.window);
+
+    expect(second).toBe(first);
+    expect(context.window.requestAnimationFrame).toHaveBeenCalledTimes(1);
+    expect(context.window.NeonArcaneCoreDefenseApp).toBe(first);
+
+    first.startRun(8888);
+    acd.collectXP(first.state, first.state.tower.xpNext);
+    first.handleModeChange();
+    const firstCard = first.dom.cards.querySelector('[data-upgrade-id]');
+    expect(firstCard).not.toBeNull();
+
+    firstCard.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(first.state.mode).toBe('playing');
+    expect(first.state.upgradeCount).toBe(1);
+  });
+});

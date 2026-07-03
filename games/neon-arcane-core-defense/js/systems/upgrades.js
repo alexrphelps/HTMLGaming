@@ -1,0 +1,151 @@
+(function installNeonArcaneCoreDefenseUpgrades(global) {
+  'use strict';
+
+  const acd = global.NeonArcaneCoreDefense;
+
+  function rarityColor(key) {
+    return key === 'legendary' ? '#ffd166' : key === 'epic' ? '#b36cff' : key === 'rare' ? '#68f5ff' : '#c3d6de';
+  }
+
+  function rollRarity(state) {
+    const levelBias = Math.max(0, state.tower.level - 3);
+    return acd.weightedChoice(acd.RARITIES, state.rng, rarity => {
+      if (rarity.key === 'legendary') return rarity.weight + levelBias * 0.7;
+      if (rarity.key === 'epic') return rarity.weight + levelBias * 1.2;
+      return rarity.weight;
+    });
+  }
+
+  function findUpgrade(id) {
+    return acd.UPGRADES.find(upgrade => upgrade.id === id) || null;
+  }
+
+  function findRarity(key) {
+    return acd.RARITIES.find(rarity => rarity.key === key) || acd.RARITIES[0];
+  }
+
+  function isUpgradeUseful(state, upgrade) {
+    if (!upgrade) return false;
+    const count = state.tower.upgradeCounts[upgrade.id] || 0;
+    if (count >= upgrade.max) return false;
+    if (state.tower.level < upgrade.minLevel) return false;
+    if (upgrade.excludes.some(id => (state.tower.upgradeCounts[id] || 0) > 0)) return false;
+    return (!upgrade.requires || upgrade.requires(state)) && upgrade.isUseful(state);
+  }
+
+  function choiceFromUpgrade(state, upgrade) {
+    const rarity = rollRarity(state);
+    return {
+      id: upgrade.id,
+      family: upgrade.family,
+      kind: upgrade.kind,
+      role: upgrade.role,
+      name: upgrade.name,
+      desc: upgrade.desc,
+      flavour: upgrade.flavour,
+      rarity,
+      rarityKey: rarity.key,
+      mult: rarity.mult
+    };
+  }
+
+  function weightedUpgradePick(state, pool) {
+    return acd.weightedChoice(pool, state.rng, upgrade => {
+      let weight = 10;
+      if (upgrade.kind === 'unlock') weight += state.tower.level <= 5 ? 16 : 6;
+      if (upgrade.kind === 'scaling') weight += acd.hasFamily(state, upgrade.family) ? 10 : 0;
+      if (upgrade.kind === 'evolution') weight += 18 + state.tower.level;
+      if (upgrade.family === 'survival' && state.tower.hp < state.tower.maxHp * 0.72) weight += 12;
+      if (upgrade.family === 'economy') weight += state.tower.level >= 3 ? 6 : 1;
+      return Math.max(1, weight);
+    });
+  }
+
+  function generateUpgradeChoices(state) {
+    const choices = [];
+    const used = new Set();
+    let pool = acd.UPGRADES.filter(upgrade => isUpgradeUseful(state, upgrade));
+
+    while (choices.length < 3 && pool.length > 0) {
+      const directCount = choices.filter(choice => ['power', 'weapon', 'capstone'].includes(choice.role)).length;
+      const nonPowerCount = choices.filter(choice => ['defense', 'economy'].includes(choice.role)).length;
+      const unlocksOwned = Object.values(state.weaponFamilies).filter(family => family.owned).length;
+      const needsWeapon = choices.length < 2 && unlocksOwned < 4;
+      const needsEarlyPower = state.tower.level <= 3 && directCount < 2;
+      const unlockPool = pool.filter(upgrade => upgrade.kind === 'unlock');
+      const powerPool = pool.filter(upgrade => ['power', 'weapon'].includes(upgrade.role));
+      const candidatePool = needsWeapon && unlockPool.length > 0
+        ? unlockPool
+        : needsEarlyPower && powerPool.length > 0
+          ? powerPool
+          : nonPowerCount >= 2
+            ? pool.filter(upgrade => !['defense', 'economy'].includes(upgrade.role))
+            : pool;
+      const upgrade = weightedUpgradePick(state, candidatePool);
+
+      if (!upgrade || used.has(upgrade.id)) break;
+      used.add(upgrade.id);
+      choices.push(choiceFromUpgrade(state, upgrade));
+      pool = pool.filter(next => !used.has(next.id));
+    }
+
+    state.pendingUpgrades = choices;
+    return choices;
+  }
+
+  function applyUpgrade(state, upgradeId, rarityKey) {
+    const upgrade = findUpgrade(upgradeId);
+    if (!isUpgradeUseful(state, upgrade)) return false;
+
+    const rarity = findRarity(rarityKey || 'common');
+    upgrade.apply(state, rarity.mult);
+    state.tower.upgradeCounts[upgrade.id] = (state.tower.upgradeCounts[upgrade.id] || 0) + 1;
+    state.tower.upgradesTaken.push(`${upgrade.name} [${rarity.label}]`);
+    state.upgradeCount++;
+    return true;
+  }
+
+  function chooseUpgrade(state, upgradeId) {
+    if (!state || state.mode !== 'levelUp') return false;
+
+    const chosen = state.pendingUpgrades.find(upgrade => upgrade.id === upgradeId);
+    if (!chosen) return false;
+
+    const applied = applyUpgrade(state, chosen.id, chosen.rarityKey);
+    if (!applied) return false;
+
+    acd.addFloatText(state, state.center.x, state.center.y - 90, chosen.name, rarityColor(chosen.rarityKey), 18);
+    acd.burst(state, state.center.x, state.center.y, 60, rarityColor(chosen.rarityKey), 2.4);
+    state.pendingUpgrades = [];
+    state.mode = 'playing';
+    return true;
+  }
+
+  function deriveBuildName(state) {
+    const tower = state.tower;
+    const tags = [];
+
+    if (acd.hasEvolution(state, 'railgun', 'phaseLance') || acd.hasEvolution(state, 'railgun', 'starSplitter') || tower.projectiles >= 4) tags.push('Star Rail Core');
+    if (acd.hasEvolution(state, 'laser', 'splitBeam') || tower.laser > 7) tags.push('Prism Leyline');
+    if (acd.hasEvolution(state, 'drones', 'guardianSwarm') || tower.droneCount >= 2) tags.push('Familiar Swarm');
+    if (acd.hasEvolution(state, 'mines', 'singularityMines') || tower.mineLayer > 1) tags.push('Rune Minefield');
+    if (acd.hasEvolution(state, 'aura', 'arcaneFortress') || tower.flameRing > 7 || tower.slowField > 0.2) tags.push('Arcane Fortress');
+    if (acd.hasEvolution(state, 'sniper', 'glassStar') || tower.sniper > 1) tags.push('Glass Star Cannon');
+    if (acd.hasEvolution(state, 'storm', 'thunderWeb') || tower.chain >= 2) tags.push('Thunder Web');
+    if (acd.hasEvolution(state, 'chakram', 'blackMoon') || tower.chakram > 1) tags.push('Black Moon Reactor');
+    if (acd.hasEvolution(state, 'mortar', 'prismCataclysm') || tower.mortar > 1) tags.push('Prism Cataclysm');
+    if (acd.hasEvolution(state, 'aegis', 'radiantBastion') || tower.aegisLance > 1) tags.push('Radiant Bastion');
+    if (tower.xpGain > 1.5) tags.push('Hungry Archive');
+
+    return tags.slice(0, 3).join(' / ') || 'Awakening Core';
+  }
+
+  acd.rarityColor = rarityColor;
+  acd.rollRarity = rollRarity;
+  acd.isUpgradeUseful = isUpgradeUseful;
+  acd.generateUsefulUpgradeChoices = generateUpgradeChoices;
+  acd.generateUpgradeChoices = generateUpgradeChoices;
+  acd.applyUpgrade = applyUpgrade;
+  acd.chooseUpgrade = chooseUpgrade;
+  acd.deriveBuildName = deriveBuildName;
+})(typeof window !== 'undefined' ? window : globalThis);
