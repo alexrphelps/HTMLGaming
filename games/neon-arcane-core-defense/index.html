@@ -7,19 +7,22 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <canvas id="game" aria-label="Neon Arcane Core Defense battlefield"></canvas>
+  <div class="game-shell">
+    <canvas id="game" aria-label="Neon Arcane Core Defense battlefield"></canvas>
+  </div>
 
   <div class="hud" aria-label="Run status">
-    <div class="panel">
+    <div class="panel statusPanel">
       <div class="title">Neon Arcane Core Defense</div>
       <div class="stats">
-        <span>HP</span><span class="bar hp"><i id="hpBar"></i></span>
-        <span>XP</span><span class="bar"><i id="xpBar"></i></span>
-        <span>LVL <b id="levelText">1</b></span>
-        <span>KILLS <b id="killsText">0</b></span>
-        <span>TIME <b id="timeText">0:00</b></span>
-        <span>THREAT <b id="threatText">I</b></span>
-        <span>PRESSURE <b id="pressureText">LOW</b></span>
+        <div class="statBar"><span>HP</span><span class="bar hp"><i id="hpBar"></i></span></div>
+        <div class="statBar"><span>XP</span><span class="bar"><i id="xpBar"></i></span></div>
+        <div class="statPill"><span>LVL</span><b id="levelText">1</b></div>
+        <div class="statPill"><span>KILLS</span><b id="killsText">0</b></div>
+        <div class="statPill"><span>DMG</span><b id="damageText">0</b></div>
+        <div class="statPill"><span>TIME</span><b id="timeText">0:00</b></div>
+        <div class="statPill"><span>THREAT</span><b id="threatText">I</b></div>
+        <div class="statPill wide"><span>PRESSURE</span><b id="pressureText">LOW</b></div>
       </div>
     </div>
     <div class="panel rightHud">
@@ -28,6 +31,14 @@
       <div class="controlCopy">Choose upgrades with mouse or keys 1/2/3. Press P to pause. Press R after defeat.</div>
     </div>
   </div>
+
+  <aside id="towerStatsPanel" class="panel towerStatsPanel" aria-label="Tower weapon and relic stats">
+    <div class="title">Tower Systems</div>
+    <div id="towerStatsList" class="towerStatsList">
+      <div class="towerEmpty">Start a run to inspect active weapons.</div>
+    </div>
+    <div id="relicStatsList" class="relicStatsList"></div>
+  </aside>
 
   <div class="hint">V2 balance: longer starting range - softer first enemies - protected awakening phase</div>
 
@@ -54,8 +65,8 @@
 
   <div id="upgradeOverlay" class="overlay">
     <div class="upgradeBox">
-      <h2>Level Up - Choose One Upgrade</h2>
-      <p>The core pauses time and offers three unstable designs. Pick the build direction for this run.</p>
+      <h2 id="upgradeTitle">Level Up - Choose One Upgrade</h2>
+      <p id="upgradeIntro">The core pauses time and offers three unstable designs. Pick the build direction for this run.</p>
       <div id="cards" class="cards"></div>
     </div>
   </div>
@@ -80,9 +91,12 @@
   <script src="js/core/rng.js"></script>
   <script src="js/config.js"></script>
   <script src="js/state.js"></script>
+  <script src="js/systems/formulas.js"></script>
+  <script src="js/systems/enemyBehaviors.js"></script>
   <script src="js/systems/enemies.js"></script>
   <script src="js/systems/upgrades.js"></script>
   <script src="js/systems/mutations.js"></script>
+  <script src="js/systems/weapons.js"></script>
   <script src="js/systems/combat.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/ui/hud.js"></script>

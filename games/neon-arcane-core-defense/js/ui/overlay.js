@@ -9,6 +9,8 @@
       upgradeOverlay: documentRef.getElementById('upgradeOverlay'),
       gameOverOverlay: documentRef.getElementById('gameOverOverlay'),
       cards: documentRef.getElementById('cards'),
+      upgradeTitle: documentRef.getElementById('upgradeTitle'),
+      upgradeIntro: documentRef.getElementById('upgradeIntro'),
       startBtn: documentRef.getElementById('startBtn'),
       restartBtn: documentRef.getElementById('restartBtn'),
       howBtn: documentRef.getElementById('howBtn'),
@@ -28,21 +30,38 @@
     dom.gameOverOverlay.classList.remove('show');
   }
 
+  function appendTextElement(parent, tag, className, text) {
+    const element = parent.ownerDocument.createElement(tag);
+    if (className) element.className = className;
+    element.textContent = text;
+    parent.appendChild(element);
+    return element;
+  }
+
   function renderUpgradeOverlay(state, dom, onChoose) {
     dom.cards.innerHTML = '';
+    const isRelicDraft = state.pendingUpgrades.some(upgrade => upgrade.kind === 'relic');
+    if (dom.upgradeTitle) dom.upgradeTitle.textContent = isRelicDraft ? 'Power Relic - Choose One Rare Relic' : 'Level Up - Choose One Upgrade';
+    if (dom.upgradeIntro) {
+      dom.upgradeIntro.textContent = isRelicDraft
+        ? 'Every fifth level, the core reveals rare relics that reshape the whole run.'
+        : 'The core pauses time and offers three unstable designs. Pick the build direction for this run.';
+    }
 
     state.pendingUpgrades.forEach((upgrade, index) => {
       const card = dom.cards.ownerDocument.createElement('div');
       card.className = 'card';
       card.dataset.upgradeId = upgrade.id;
-      card.innerHTML = `
-        <div class="key">${index + 1}</div>
-        <div class="rarity ${upgrade.rarityKey}">${upgrade.rarity.label}</div>
-        <div class="family">${upgrade.family} / ${upgrade.role}</div>
-        <h3>${upgrade.name}</h3>
-        <p>${upgrade.desc} <b style="color:#fff">Power x${upgrade.mult.toFixed(2)}</b></p>
-        <p class="flavour">${upgrade.flavour}</p>
-      `;
+      appendTextElement(card, 'div', 'key', index + 1);
+      appendTextElement(card, 'div', `rarity ${upgrade.rarityKey}`, upgrade.rarity.label);
+      appendTextElement(card, 'div', 'family', `${upgrade.family} / ${upgrade.role}`);
+      appendTextElement(card, 'h3', '', upgrade.name);
+      const description = appendTextElement(card, 'p', '', `${upgrade.desc} `);
+      const power = card.ownerDocument.createElement('b');
+      power.style.color = '#fff';
+      power.textContent = `Power x${upgrade.mult.toFixed(2)}`;
+      description.appendChild(power);
+      appendTextElement(card, 'p', 'flavour', upgrade.flavour);
       card.addEventListener('click', () => onChoose(upgrade.id));
       dom.cards.appendChild(card);
     });

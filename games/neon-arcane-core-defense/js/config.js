@@ -3,6 +3,23 @@
 
   const acd = global.NeonArcaneCoreDefense;
 
+  acd.PALETTE = {
+    enemy: {
+      red: '#ff335c',
+      orange: '#ff8a3d',
+      amber: '#ffd166',
+      yellow: '#fff176',
+      white: '#ffffff'
+    },
+    player: {
+      green: '#5dff9f',
+      blue: '#68f5ff',
+      purple: '#b36cff',
+      violet: '#d9a6ff',
+      teal: '#9bf6ff'
+    }
+  };
+
   acd.OPENING = {
     invulnerableSeconds: 45,
     protectedSeconds: 60,
@@ -13,7 +30,7 @@
     safetyPulseCooldown: 5.5,
     safetyPulseRadius: 285,
     safetyPulseDamage: 72,
-    forbiddenEnemies: ['tank', 'splitter', 'warden', 'phaser', 'leecher', 'artillery', 'nullMoth', 'harbinger', 'glider', 'shieldbearer', 'healer', 'blink', 'hexproof', 'carrier'],
+    forbiddenEnemies: ['tank', 'splitter', 'warden', 'phaser', 'leecher', 'sparkcaster', 'sunSpitter', 'prismAcolyte', 'artillery', 'nullMoth', 'harbinger', 'glider', 'shieldbearer', 'healer', 'blink', 'hexproof', 'carrier'],
     forbiddenMutations: ['armor', 'splitters', 'shields', 'exploders', 'regen', 'jammedLeylines', 'droneStatic', 'brittleRunes', 'arcaneFog', 'coordinatedPack', 'shieldChoir', 'blinkFever', 'bossHerald', 'rotatingPressure', 'unstableXp', 'adaptive', 'portalBloom', 'hexproofStrain', 'eliteGeometry', 'leeching', 'fractureBloom']
   };
 
@@ -60,24 +77,27 @@
   ];
 
   acd.ENEMY_TYPES = {
-    basic: { radius: 12, speed: 36, hp: 10, damage: 2.6, xp: 5.5, color: '#68f5ff', shape: 3 },
-    fast: { radius: 9, speed: 72, hp: 7, damage: 2.8, xp: 5.5, color: '#ffd166', shape: 4 },
-    tank: { radius: 19, speed: 22, hp: 54, damage: 7, xp: 9, color: '#ff4d7d', shape: 6 },
-    swarm: { radius: 7, speed: 61, hp: 4, damage: 1.8, xp: 3, color: '#5dff9f', shape: 5 },
-    splitter: { radius: 14, speed: 38, hp: 20, damage: 5, xp: 8, color: '#b36cff', shape: 5 },
-    glider: { radius: 13, speed: 44, hp: 18, damage: 3.8, xp: 7, color: '#8bd3ff', shape: 4, orbit: true },
-    shieldbearer: { radius: 17, speed: 28, hp: 42, damage: 5.5, xp: 11, color: '#9bf6ff', shape: 6, support: true },
-    healer: { radius: 15, speed: 31, hp: 34, damage: 4.5, xp: 10, color: '#a7ff83', shape: 5, healer: true },
-    blink: { radius: 11, speed: 45, hp: 21, damage: 6, xp: 9, color: '#ff8bd2', shape: 3, blink: true },
-    hexproof: { radius: 15, speed: 35, hp: 32, damage: 5, xp: 10, color: '#c7d2fe', shape: 7, slowImmune: true, auraResist: 0.55 },
-    carrier: { radius: 16, speed: 33, hp: 38, damage: 5.5, xp: 12, color: '#ffb86b', shape: 5, carrier: true },
-    warden: { radius: 16, speed: 28, hp: 42, damage: 4.5, xp: 11, color: '#66d9ff', shape: 6, support: true },
-    phaser: { radius: 11, speed: 49, hp: 24, damage: 4.2, xp: 8, color: '#d78bff', shape: 4 },
-    leecher: { radius: 13, speed: 42, hp: 31, damage: 5.5, xp: 9, color: '#ff6fb0', shape: 5 },
-    artillery: { radius: 18, speed: 19, hp: 55, damage: 6.5, xp: 12, color: '#ff9f4d', shape: 4, ranged: true },
-    nullMoth: { radius: 15, speed: 35, hp: 38, damage: 4.8, xp: 12, color: '#c3d6de', shape: 7, support: true },
-    boss: { radius: 34, speed: 18, hp: 310, damage: 16, xp: 62, color: '#ffffff', shape: 8, boss: true },
-    harbinger: { radius: 39, speed: 17, hp: 380, damage: 18, xp: 82, color: '#ffd166', shape: 9, boss: true }
+    basic: { radius: 12, speed: 36, hp: 10, damage: 2.6, xp: 5.5, color: acd.PALETTE.enemy.orange, shape: 3 },
+    fast: { radius: 9, speed: 72, hp: 7, damage: 2.8, xp: 5.5, color: acd.PALETTE.enemy.yellow, shape: 4 },
+    tank: { radius: 19, speed: 22, hp: 54, damage: 7, xp: 9, color: acd.PALETTE.enemy.red, shape: 6 },
+    swarm: { radius: 7, speed: 61, hp: 4, damage: 1.8, xp: 3, color: acd.PALETTE.enemy.amber, shape: 5 },
+    splitter: { radius: 14, speed: 38, hp: 20, damage: 5, xp: 8, color: acd.PALETTE.enemy.orange, shape: 5 },
+    glider: { radius: 13, speed: 44, hp: 18, damage: 3.8, xp: 7, color: acd.PALETTE.enemy.yellow, shape: 4, orbit: true },
+    shieldbearer: { radius: 17, speed: 28, hp: 42, damage: 5.5, xp: 11, color: acd.PALETTE.enemy.white, shape: 6, support: true },
+    healer: { radius: 15, speed: 31, hp: 34, damage: 4.5, xp: 10, color: acd.PALETTE.enemy.amber, shape: 5, healer: true },
+    blink: { radius: 11, speed: 45, hp: 21, damage: 6, xp: 9, color: acd.PALETTE.enemy.red, shape: 3, blink: true },
+    hexproof: { radius: 15, speed: 35, hp: 32, damage: 5, xp: 10, color: acd.PALETTE.enemy.white, shape: 7, slowImmune: true, auraResist: 0.55 },
+    carrier: { radius: 16, speed: 33, hp: 38, damage: 5.5, xp: 12, color: acd.PALETTE.enemy.orange, shape: 5, carrier: true },
+    warden: { radius: 16, speed: 28, hp: 42, damage: 4.5, xp: 11, color: acd.PALETTE.enemy.yellow, shape: 6, support: true },
+    phaser: { radius: 11, speed: 49, hp: 24, damage: 4.2, xp: 8, color: acd.PALETTE.enemy.orange, shape: 4 },
+    leecher: { radius: 13, speed: 42, hp: 31, damage: 5.5, xp: 9, color: acd.PALETTE.enemy.red, shape: 5 },
+    sparkcaster: { radius: 12, speed: 34, hp: 24, damage: 4.2, xp: 9, color: acd.PALETTE.enemy.yellow, shape: 5, ranged: true, shotRange: 285, shotSpeed: 165, shotCooldown: 2.45, shotRadius: 4, shotLife: 3.6, shotDamageMult: 0.85 },
+    sunSpitter: { radius: 14, speed: 29, hp: 36, damage: 5.4, xp: 11, color: acd.PALETTE.enemy.amber, shape: 6, ranged: true, shotRange: 305, shotSpeed: 138, shotCooldown: 3.05, shotRadius: 4.5, shotLife: 4, shotDamageMult: 0.7, shotCount: 3, shotSpread: 0.28 },
+    prismAcolyte: { radius: 16, speed: 24, hp: 48, damage: 7.2, xp: 13, color: acd.PALETTE.enemy.white, shape: 7, ranged: true, shotRange: 350, shotSpeed: 118, shotCooldown: 3.7, shotRadius: 6, shotLife: 4.8, shotDamageMult: 1.15 },
+    artillery: { radius: 18, speed: 19, hp: 55, damage: 6.5, xp: 12, color: acd.PALETTE.enemy.orange, shape: 4, ranged: true, shotRange: 330, shotSpeed: 145, shotCooldown: 3.2, shotRadius: 5, shotLife: 4.2, shotDamageMult: 1.1 },
+    nullMoth: { radius: 15, speed: 35, hp: 38, damage: 4.8, xp: 12, color: acd.PALETTE.enemy.white, shape: 7, support: true },
+    boss: { radius: 34, speed: 18, hp: 310, damage: 16, xp: 62, color: acd.PALETTE.enemy.white, shape: 8, boss: true },
+    harbinger: { radius: 39, speed: 17, hp: 380, damage: 18, xp: 82, color: acd.PALETTE.enemy.amber, shape: 9, boss: true }
   };
 
   acd.WEAPON_FAMILIES = {
@@ -93,6 +113,19 @@
     aegis: { id: 'aegis', name: 'Aegis Lance', startsOwned: false }
   };
 
+  acd.TURRET_MODES = {
+    overchargedRail: { family: 'railgun', name: 'Overcharged Rail' },
+    latticeLaser: { family: 'laser', name: 'Lattice Laser' },
+    medicDrones: { family: 'drones', name: 'Medic Familiar Command' },
+    clusterMines: { family: 'mines', name: 'Cluster Mine Lattice' },
+    cryoAura: { family: 'aura', name: 'Cryo Fortress Ring' },
+    oracleSniper: { family: 'sniper', name: 'Oracle Star Barrel' },
+    stormCapacitor: { family: 'storm', name: 'Storm Capacitor' },
+    crescentChakram: { family: 'chakram', name: 'Crescent Return Engine' },
+    nebulaMortar: { family: 'mortar', name: 'Nebula Mortar Core' },
+    mirrorAegis: { family: 'aegis', name: 'Mirror Aegis Turret' }
+  };
+
   function upgrade(id, family, kind, name, desc, flavour, apply, requires, options) {
     const settings = options || {};
     return {
@@ -106,10 +139,50 @@
       max: settings.max || (kind === 'unlock' || kind === 'evolution' ? 1 : 6),
       minLevel: settings.minLevel || 1,
       excludes: settings.excludes || [],
+      tags: settings.tags || [],
+      statLines: settings.statLines || [],
       isUseful: settings.isUseful || (() => true),
-      requires: requires || (state => kind === 'unlock' ? !acd.hasFamily(state, family) : acd.hasFamily(state, family)),
+      requires: requires || (state => kind === 'unlock' ? !acd.hasFamily(state, family) : family === 'relic' || acd.hasFamily(state, family)),
       apply
     };
+  }
+
+  function increaseTowerStat(stat, amount, cap) {
+    return (state, mult) => {
+      const next = (state.tower[stat] || 0) + amount * mult;
+      state.tower[stat] = Number.isFinite(cap) ? Math.min(cap, next) : next;
+    };
+  }
+
+  function unlockFamilyWithStat(family, stat, amount) {
+    return (state, mult) => {
+      acd.unlockFamily(state, family, mult);
+      increaseTowerStat(stat, amount)(state, mult);
+    };
+  }
+
+  function levelFamilyWithStat(family, stat, amount, cap) {
+    return (state, mult) => {
+      increaseTowerStat(stat, amount, cap)(state, mult);
+      acd.levelFamily(state, family, mult);
+    };
+  }
+
+  function addTurretMode(state, family, modeId) {
+    state.tower.turretModes[family] = modeId;
+    acd.evolveFamily(state, family, modeId);
+  }
+
+  function modeUpgrade(id, family, modeId, name, desc, flavour, apply) {
+    return upgrade(id, family, 'evolution', name, desc, flavour, (state, mult) => {
+      addTurretMode(state, family, modeId);
+      if (apply) apply(state, mult);
+    }, state => acd.hasFamily(state, family) && !state.tower.turretModes[family], {
+      role: 'turret',
+      max: 1,
+      minLevel: 3,
+      tags: ['turret']
+    });
   }
 
   acd.UPGRADES = [
@@ -119,45 +192,132 @@
     upgrade('railgunPierce', 'railgun', 'scaling', 'Piercing Star Bolts', 'Railgun shots pierce more enemies.', 'The projectile refuses to accept that matter is in its way.', (state, mult) => { state.tower.pierce += Math.max(1, Math.floor(mult)); acd.levelFamily(state, 'railgun', mult); }),
     upgrade('phaseLance', 'railgun', 'evolution', 'Phase Lance', 'Railgun shots partially ignore shields and punch harder.', 'The shot leaves before the armor realizes it has been hit.', (state, mult) => { acd.evolveFamily(state, 'railgun', 'phaseLance'); state.tower.damage += 4 * mult; }, state => acd.familyLevel(state, 'railgun') >= 3 && !acd.hasEvolution(state, 'railgun', 'phaseLance')),
     upgrade('starSplitter', 'railgun', 'evolution', 'Star Splitter', 'Railgun volleys gain an extra splitting projectile.', 'The barrel draws a constellation and fires through it.', (state) => { acd.evolveFamily(state, 'railgun', 'starSplitter'); state.tower.projectiles += 1; }, state => acd.familyLevel(state, 'railgun') >= 3 && !acd.hasEvolution(state, 'railgun', 'starSplitter')),
+    modeUpgrade('overchargedRail', 'railgun', 'overchargedRail', 'Overcharged Rail Core', 'Transforms the main turret into slower, heavier rail bursts.', 'The starting barrel becomes a storm door with a trigger.', (state, mult) => { state.tower.damage += 9 * mult; state.tower.fireRate *= 0.86; }),
 
     upgrade('laserUnlock', 'laser', 'unlock', 'Continuous Leyline Laser', 'Unlock a continuous beam that burns the nearest enemy.', 'A straight line between science and witchcraft.', (state, mult) => { acd.unlockFamily(state, 'laser', mult); state.tower.laser += 4 * mult; }),
     upgrade('laserFocus', 'laser', 'scaling', 'Focusing Witchglass', 'Laser damage and tracking intensity increased.', 'The beam stops asking politely.', (state, mult) => { state.tower.laser += 3.6 * mult; acd.levelFamily(state, 'laser', mult); }),
     upgrade('laserPrism', 'laser', 'evolution', 'Prismatic Split Beam', 'Laser burns a second nearby enemy.', 'A single beam learns to become an argument.', (state, mult) => { acd.evolveFamily(state, 'laser', 'splitBeam'); state.tower.laser += 2 * mult; }, state => acd.familyLevel(state, 'laser') >= 3 && !acd.hasEvolution(state, 'laser', 'splitBeam')),
+    modeUpgrade('latticeLaser', 'laser', 'latticeLaser', 'Lattice Laser Core', 'Transforms the beam turret into a multi-node lattice that tags nearby enemies.', 'The line becomes a net and the net has opinions.', (state, mult) => { state.tower.laser += 3.5 * mult; }),
 
     upgrade('droneUnlock', 'drones', 'unlock', 'Orbital Familiar Drone', 'Unlock an orbiting drone that shoots enemies.', 'A little machine familiar, loyal and deeply over-caffeinated.', (state) => { acd.unlockFamily(state, 'drones', 1); state.tower.droneCount += 1; acd.syncDrones(state); }),
     upgrade('droneSwarm', 'drones', 'scaling', 'Familiar Swarm Protocol', 'Add more drones and improve their uptime.', 'The familiars unionize into a tactical doctrine.', (state, mult) => { state.tower.droneCount += Math.max(1, Math.floor(mult)); acd.levelFamily(state, 'drones', mult); acd.syncDrones(state); }),
     upgrade('guardianSwarm', 'drones', 'evolution', 'Guardian Swarm', 'Drones also recharge a trickle of shield.', 'Tiny guardians orbit with worrying dedication.', (state, mult) => { acd.evolveFamily(state, 'drones', 'guardianSwarm'); state.tower.shield += 12 * mult; }, state => acd.familyLevel(state, 'drones') >= 3 && !acd.hasEvolution(state, 'drones', 'guardianSwarm')),
+    modeUpgrade('medicDrones', 'drones', 'medicDrones', 'Medic Familiar Command', 'Transforms drone command into a defensive swarm that restores shields while firing.', 'The familiars bring tiny repair kits and terrible confidence.', (state, mult) => { state.tower.droneCount += 1; state.tower.shield += 16 * mult; acd.syncDrones(state); }),
 
     upgrade('mineUnlock', 'mines', 'unlock', 'Rune Mine Layer', 'Unlock periodic explosive mines around the core.', 'The floor becomes a bad place to make decisions.', (state) => { acd.unlockFamily(state, 'mines', 1); state.tower.mineLayer += 1; }),
     upgrade('mineBloom', 'mines', 'scaling', 'Violet Mine Bloom', 'Mines arm faster and hit harder.', 'The floor has follow-up questions.', (state, mult) => { state.tower.mineLayer += Math.max(1, Math.floor(mult)); acd.levelFamily(state, 'mines', mult); }),
     upgrade('singularityMines', 'mines', 'evolution', 'Singularity Mines', 'Mines pull enemies before detonation.', 'Gravity briefly chooses a side.', (state) => { acd.evolveFamily(state, 'mines', 'singularityMines'); state.tower.mineLayer += 1; }, state => acd.familyLevel(state, 'mines') >= 3 && !acd.hasEvolution(state, 'mines', 'singularityMines')),
+    modeUpgrade('clusterMines', 'mines', 'clusterMines', 'Cluster Mine Lattice', 'Transforms the mine turret into denser mine clusters with faster deployment.', 'The floor stops being a place and becomes a warning.', (state, mult) => { state.tower.mineLayer += 1 * mult; }),
 
     upgrade('auraUnlock', 'aura', 'unlock', 'Solar Flame Ring', 'Unlock a damaging aura around the core.', 'A magic circle with serious personal-space issues.', (state, mult) => { acd.unlockFamily(state, 'aura', mult); state.tower.flameRing += 6 * mult; }),
     upgrade('frostGravity', 'aura', 'scaling', 'Gravity Frost Field', 'Aura damage rises and nearby enemies slow.', 'The air thickens into cold blue syrup.', (state, mult) => { state.tower.flameRing += 3 * mult; state.tower.slowField = Math.min(0.75, state.tower.slowField + 0.11 * mult); acd.levelFamily(state, 'aura', mult); }),
     upgrade('arcaneFortress', 'aura', 'evolution', 'Arcane Fortress', 'Aura expands and converts pressure into shield pulses.', 'The core becomes a castle with excellent lighting.', (state, mult) => { acd.evolveFamily(state, 'aura', 'arcaneFortress'); state.tower.flameRing += 5 * mult; }, state => acd.familyLevel(state, 'aura') >= 3 && !acd.hasEvolution(state, 'aura', 'arcaneFortress')),
+    modeUpgrade('cryoAura', 'aura', 'cryoAura', 'Cryo Fortress Ring', 'Transforms the aura turret into a wider slowing field with steady core damage.', 'The battlefield learns to move through blue glass.', (state, mult) => { state.tower.flameRing += 2.5 * mult; state.tower.slowField = Math.min(0.78, state.tower.slowField + 0.16); }),
 
     upgrade('sniperUnlock', 'sniper', 'unlock', 'Sniper Barrel of the Ninth Star', 'Unlock a periodic devastating long-range shot.', 'Slow, rude, accurate, and extremely bright.', (state, mult) => { acd.unlockFamily(state, 'sniper', mult); state.tower.sniper += 1 * mult; }),
     upgrade('sniperOracle', 'sniper', 'scaling', 'Oracle Critical Matrix', 'Sniper and railgun critical pressure increased.', 'The tower calculates exactly where destiny is softest.', (state, mult) => { state.tower.critChance = Math.min(0.7, state.tower.critChance + 0.055 * mult); state.tower.sniper += 0.45 * mult; acd.levelFamily(state, 'sniper', mult); }),
     upgrade('glassStar', 'sniper', 'evolution', 'Glass Star Cannon', 'Sniper beams splash into nearby enemies.', 'One perfect shot becomes everyone else\'s problem.', (state, mult) => { acd.evolveFamily(state, 'sniper', 'glassStar'); state.tower.sniper += 0.8 * mult; }, state => acd.familyLevel(state, 'sniper') >= 3 && !acd.hasEvolution(state, 'sniper', 'glassStar')),
+    modeUpgrade('oracleSniper', 'sniper', 'oracleSniper', 'Oracle Star Barrel', 'Transforms the sniper turret into a boss-hunting critical cannon.', 'The tower points at the future and embarrasses it.', (state, mult) => { state.tower.sniper += 0.7 * mult; state.tower.critChance = Math.min(0.78, state.tower.critChance + 0.09); }),
 
     upgrade('stormUnlock', 'storm', 'unlock', 'Shock Chain Glyph', 'Unlock a storm conduit that arcs lightning between enemies.', 'The tower invents a group project for electricity.', (state, mult) => { acd.unlockFamily(state, 'storm', mult); state.tower.chain += Math.max(1, Math.floor(mult)); }),
     upgrade('stormConductor', 'storm', 'scaling', 'Storm Conductor Coils', 'Storm arcs jump farther and hit more targets.', 'The air starts taking attendance.', (state, mult) => { state.tower.chain += Math.max(1, Math.floor(mult)); acd.levelFamily(state, 'storm', mult); }),
     upgrade('thunderWeb', 'storm', 'evolution', 'Thunder Web', 'Storm arcs periodically web whole clusters.', 'The battlefield becomes a circuit diagram.', (state) => { acd.evolveFamily(state, 'storm', 'thunderWeb'); state.tower.chain += 1; }, state => acd.familyLevel(state, 'storm') >= 3 && !acd.hasEvolution(state, 'storm', 'thunderWeb')),
+    modeUpgrade('stormCapacitor', 'storm', 'stormCapacitor', 'Storm Capacitor Core', 'Transforms the storm turret into faster, farther chain lightning.', 'Every enemy becomes a bad conductor.', (state) => { state.tower.chain += 2; }),
 
     upgrade('chakramUnlock', 'chakram', 'unlock', 'Void Chakram', 'Unlock a heavy ricocheting void disc.', 'A moon-shaped refusal to leave the battlefield.', (state, mult) => { acd.unlockFamily(state, 'chakram', mult); state.tower.chakram += 1 * mult; }),
     upgrade('chakramOrbit', 'chakram', 'scaling', 'Hungry Orbit Edge', 'Void Chakrams ricochet harder and last longer.', 'The disc keeps finding unfinished business.', (state, mult) => { state.tower.chakram += 0.8 * mult; acd.levelFamily(state, 'chakram', mult); }),
     upgrade('blackMoon', 'chakram', 'evolution', 'Black Moon Return', 'Chakrams curve back through dense packs.', 'The moon comes back angry.', (state, mult) => { acd.evolveFamily(state, 'chakram', 'blackMoon'); state.tower.chakram += 0.6 * mult; }, state => acd.familyLevel(state, 'chakram') >= 3 && !acd.hasEvolution(state, 'chakram', 'blackMoon')),
+    modeUpgrade('crescentChakram', 'chakram', 'crescentChakram', 'Crescent Return Engine', 'Transforms chakrams into longer-lived returning discs.', 'The disc leaves, regrets nothing, and returns anyway.', (state, mult) => { state.tower.chakram += 0.7 * mult; }),
 
     upgrade('mortarUnlock', 'mortar', 'unlock', 'Prism Mortar', 'Unlock arcing blasts against enemy clusters.', 'The shell arrives with a tiny enthusiastic sun.', (state, mult) => { acd.unlockFamily(state, 'mortar', mult); state.tower.mortar += 1 * mult; state.tower.explosive += 0.25 * mult; }),
     upgrade('mortarAlchemy', 'mortar', 'scaling', 'Explosive Alchemy Shells', 'Mortars and explosions grow stronger.', 'The blast radius submits a growth forecast.', (state, mult) => { state.tower.mortar += 0.8 * mult; state.tower.explosive += 0.38 * mult; state.tower.explosiveRadius += 7 * mult; acd.levelFamily(state, 'mortar', mult); }),
     upgrade('prismCataclysm', 'mortar', 'evolution', 'Prism Cataclysm', 'Mortars leave a brief burning fracture.', 'The crater keeps arguing after impact.', (state, mult) => { acd.evolveFamily(state, 'mortar', 'prismCataclysm'); state.tower.mortar += 0.8 * mult; }, state => acd.familyLevel(state, 'mortar') >= 3 && !acd.hasEvolution(state, 'mortar', 'prismCataclysm')),
+    modeUpgrade('nebulaMortar', 'mortar', 'nebulaMortar', 'Nebula Mortar Core', 'Transforms mortar shells into wider blue-violet splash bursts.', 'The shell becomes a small weather system.', (state, mult) => { state.tower.mortar += 0.6 * mult; state.tower.explosiveRadius += 18; }),
 
     upgrade('aegisUnlock', 'aegis', 'unlock', 'Aegis Lance', 'Unlock a shield-fed lance that fires when pressure rises.', 'Defense gets tired of being passive.', (state, mult) => { acd.unlockFamily(state, 'aegis', mult); state.tower.aegisLance += 1 * mult; state.tower.shield += 15 * mult; }),
     upgrade('aegisBuffer', 'aegis', 'scaling', 'Aegis Buffer Shield', 'Shield capacity and Aegis Lance output increased.', 'Not invincibility. Just enough optimism to be dangerous.', (state, mult) => { state.tower.shield += 20 * mult; state.tower.aegisLance += 0.7 * mult; acd.levelFamily(state, 'aegis', mult); }),
     upgrade('radiantBastion', 'aegis', 'evolution', 'Radiant Bastion', 'Aegis Lance also fires after shield absorbs damage.', 'The shield learns to answer back.', (state, mult) => { acd.evolveFamily(state, 'aegis', 'radiantBastion'); state.tower.aegisLance += 0.8 * mult; }, state => acd.familyLevel(state, 'aegis') >= 3 && !acd.hasEvolution(state, 'aegis', 'radiantBastion')),
+    modeUpgrade('mirrorAegis', 'aegis', 'mirrorAegis', 'Mirror Aegis Turret', 'Transforms Aegis into a shield-reflecting turret with stronger counterfire.', 'Defense looks back and the horde dislikes the reflection.', (state, mult) => { state.tower.aegisLance += 0.8 * mult; state.tower.shield += 18 * mult; }),
 
     upgrade('maxHealth', 'survival', 'scaling', 'Obsidian Battery Ward', 'Max health increased and some HP restored.', 'The core wraps itself in a stubborn magical battery.', (state, mult) => { state.tower.maxHp += 35 * mult; state.tower.hp = Math.min(state.tower.maxHp, state.tower.hp + 45 * mult); }, () => true),
     upgrade('xpGain', 'economy', 'scaling', 'Hungry Archive Lens', 'XP value from kills increased.', 'The tower eats lessons from the dead.', (state, mult) => { state.tower.xpGain += 0.18 * mult; }, () => true),
     upgrade('regen', 'survival', 'scaling', 'Self-Repair Homunculus', 'The tower regenerates health over time.', 'A tiny repair wizard lives behind panel seven.', (state, mult) => { state.tower.regen += 0.9 * mult; }, () => true)
   ];
+
+  acd.RELICS = [
+    upgrade('relicEmeraldHeart', 'relic', 'relic', 'Emerald Heart Relic', 'Rare relic: max health, regen, and shield stability increased.', 'The core grows a second pulse made of green light.', (state, mult) => {
+      state.tower.maxHp += 70 * mult;
+      state.tower.hp = Math.min(state.tower.maxHp, state.tower.hp + 70 * mult);
+      state.tower.regen += 0.8 * mult;
+      state.tower.shield += 30 * mult;
+    }, state => !(state.tower.relics || []).some(relic => relic.id === 'relicEmeraldHeart'), { role: 'relic', max: 1, tags: ['relic'] }),
+    upgrade('relicBlueArchive', 'relic', 'relic', 'Blue Archive Relic', 'Rare relic: XP gain rises and every owned weapon family gains a level.', 'The tower remembers tactics from runs that never happened.', (state, mult) => {
+      state.tower.xpGain += 0.22 * mult;
+      Object.keys(state.weaponFamilies).forEach(id => {
+        if (acd.hasFamily(state, id)) acd.levelFamily(state, id, 1);
+      });
+    }, state => !(state.tower.relics || []).some(relic => relic.id === 'relicBlueArchive'), { role: 'relic', max: 1, tags: ['relic'] }),
+    upgrade('relicVioletCrown', 'relic', 'relic', 'Violet Crown Relic', 'Rare relic: critical chance, beams, and elite control improve.', 'A crown appears over the core and starts doing math.', (state, mult) => {
+      state.tower.critChance = Math.min(0.82, state.tower.critChance + 0.11 * mult);
+      state.tower.laser += acd.hasFamily(state, 'laser') ? 1.8 * mult : 0;
+      state.tower.chain += acd.hasFamily(state, 'storm') ? 1 : 0;
+    }, state => !(state.tower.relics || []).some(relic => relic.id === 'relicVioletCrown'), { role: 'relic', max: 1, tags: ['relic'] }),
+    upgrade('relicPrismFamiliar', 'relic', 'relic', 'Prism Familiar Relic', 'Rare relic: unlocks a free drone and improves projectile pressure.', 'A tiny prism wakes up and chooses loyalty.', (state, mult) => {
+      acd.unlockFamily(state, 'drones', 0);
+      state.tower.droneCount += 1;
+      state.tower.projectiles += 1;
+      state.tower.damage += 4 * mult;
+      acd.syncDrones(state);
+    }, state => !(state.tower.relics || []).some(relic => relic.id === 'relicPrismFamiliar'), { role: 'relic', max: 1, tags: ['relic'] }),
+    upgrade('relicAegisMoon', 'relic', 'relic', 'Aegis Moon Relic', 'Rare relic: shield capacity and defensive counterfire improve.', 'A blue moon locks into orbit around the tower.', (state, mult) => {
+      acd.unlockFamily(state, 'aegis', 0);
+      state.tower.shield += 75 * mult;
+      state.tower.aegisLance += 0.8 * mult;
+    }, state => !(state.tower.relics || []).some(relic => relic.id === 'relicAegisMoon'), { role: 'relic', max: 1, tags: ['relic'] })
+  ];
+
+  acd.UPGRADES = acd.UPGRADES.concat(acd.RELICS);
+
+  function validateContentDefinitions() {
+    const errors = [];
+    const families = Object.keys(acd.WEAPON_FAMILIES);
+
+    families.forEach(family => {
+      const familyUpgrades = acd.UPGRADES.filter(upgrade => upgrade.family === family);
+      if (!acd.WEAPON_FAMILIES[family].startsOwned && !familyUpgrades.some(upgrade => upgrade.kind === 'unlock')) {
+        errors.push(`${family} is missing an unlock upgrade`);
+      }
+      if (!familyUpgrades.some(upgrade => upgrade.kind === 'scaling')) {
+        errors.push(`${family} is missing a scaling upgrade`);
+      }
+      if (!familyUpgrades.some(upgrade => upgrade.kind === 'evolution')) {
+        errors.push(`${family} is missing an evolution upgrade`);
+      }
+      if (!familyUpgrades.some(upgrade => upgrade.role === 'turret')) {
+        errors.push(`${family} is missing a turret upgrade`);
+      }
+    });
+
+    Object.keys(acd.TURRET_MODES).forEach(modeId => {
+      const mode = acd.TURRET_MODES[modeId];
+      if (!acd.WEAPON_FAMILIES[mode.family]) errors.push(`${modeId} references unknown family ${mode.family}`);
+      if (!acd.UPGRADES.some(upgrade => upgrade.id === modeId && upgrade.role === 'turret')) {
+        errors.push(`${modeId} does not have a matching turret upgrade`);
+      }
+    });
+
+    acd.UPGRADES.forEach(upgradeDef => {
+      if (!['survival', 'economy', 'relic'].includes(upgradeDef.family) && !acd.WEAPON_FAMILIES[upgradeDef.family]) {
+        errors.push(`${upgradeDef.id} references unknown family ${upgradeDef.family}`);
+      }
+    });
+
+    return { valid: errors.length === 0, errors };
+  }
+
+  acd.increaseTowerStat = increaseTowerStat;
+  acd.unlockFamilyWithStat = unlockFamilyWithStat;
+  acd.levelFamilyWithStat = levelFamilyWithStat;
+  acd.addTurretMode = addTurretMode;
+  acd.validateContentDefinitions = validateContentDefinitions;
 })(typeof window !== 'undefined' ? window : globalThis);

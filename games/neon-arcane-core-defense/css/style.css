@@ -9,6 +9,8 @@
   --good: #5dff9f;
   --text: #eafcff;
   --muted: #8da7b8;
+  --hud-gap: 12px;
+  --side-panel-width: clamp(260px, 23vw, 360px);
 }
 
 * {
@@ -27,9 +29,12 @@ body {
   user-select: none;
 }
 
-canvas {
+.game-shell {
   position: fixed;
   inset: 0;
+}
+
+canvas {
   width: 100vw;
   height: 100vh;
   display: block;
@@ -41,9 +46,10 @@ canvas {
   left: 14px;
   right: 14px;
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) var(--side-panel-width);
+  gap: var(--hud-gap);
   pointer-events: none;
+  z-index: 4;
 }
 
 .panel {
@@ -53,6 +59,10 @@ canvas {
   border-radius: 14px;
   padding: 10px 12px;
   backdrop-filter: blur(7px);
+}
+
+.statusPanel {
+  min-width: 0;
 }
 
 .title {
@@ -66,10 +76,10 @@ canvas {
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(7, max-content);
-  gap: 8px 14px;
-  align-items: center;
-  font-size: 12px;
+  grid-template-columns: minmax(180px, 1.25fr) minmax(180px, 1.25fr) repeat(6, minmax(78px, .5fr));
+  gap: 10px;
+  align-items: stretch;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -78,12 +88,37 @@ canvas {
   font-weight: 700;
 }
 
+.statBar,
+.statPill {
+  min-width: 0;
+  min-height: 38px;
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  padding: 7px 9px;
+  border: 1px solid rgba(104, 245, 255, .18);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .045);
+}
+
+.statBar span,
+.statPill span {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: .08em;
+}
+
+.statPill b {
+  font-size: 17px;
+  line-height: 1;
+}
+
 .bar {
   position: relative;
-  width: 170px;
-  height: 9px;
+  width: 100%;
+  height: 12px;
   border: 1px solid rgba(104, 245, 255, .35);
-  border-radius: 999px;
+  border-radius: 8px;
   overflow: hidden;
   background: rgba(255, 255, 255, .05);
 }
@@ -102,8 +137,7 @@ canvas {
 }
 
 .rightHud {
-  min-width: 260px;
-  max-width: 360px;
+  min-width: 0;
   font-size: 12px;
   line-height: 1.45;
 }
@@ -119,6 +153,70 @@ canvas {
 .controlCopy {
   color: var(--muted);
   margin-top: 6px;
+}
+
+.towerStatsPanel {
+  position: fixed;
+  top: 126px;
+  right: 14px;
+  width: var(--side-panel-width);
+  max-height: calc(100vh - 156px);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.towerStatsList,
+.relicStatsList {
+  display: grid;
+  gap: 8px;
+}
+
+.relicStatsList {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(104, 245, 255, .18);
+}
+
+.towerSystem,
+.relicSystem,
+.towerEmpty {
+  border: 1px solid rgba(104, 245, 255, .18);
+  border-radius: 8px;
+  padding: 8px;
+  background: rgba(255, 255, 255, .045);
+}
+
+.towerSystem.locked {
+  opacity: .46;
+}
+
+.towerSystemHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.towerSystemHeader b,
+.relicSystem b {
+  color: var(--cyan);
+  font-size: 13px;
+}
+
+.towerSystemHeader span,
+.towerLine,
+.towerEmpty,
+.relicSystem span {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.towerLine strong {
+  color: var(--good);
+  font-weight: 700;
 }
 
 .hint {
@@ -327,7 +425,21 @@ button.secondary {
   }
 
   .stats {
-    grid-template-columns: repeat(2, max-content);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .towerStatsPanel {
+    left: 14px;
+    right: 14px;
+    top: auto;
+    bottom: 42px;
+    width: auto;
+    max-height: 26vh;
+    overflow: hidden;
+  }
+
+  .towerStatsList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .cards {

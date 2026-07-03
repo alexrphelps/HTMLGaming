@@ -15,9 +15,12 @@ const expectedScripts = [
   'js/core/rng.js',
   'js/config.js',
   'js/state.js',
+  'js/systems/formulas.js',
+  'js/systems/enemyBehaviors.js',
   'js/systems/enemies.js',
   'js/systems/upgrades.js',
   'js/systems/mutations.js',
+  'js/systems/weapons.js',
   'js/systems/combat.js',
   'js/renderer.js',
   'js/ui/hud.js',
@@ -75,6 +78,7 @@ function installDom() {
       <i id="xpBar"></i>
       <b id="levelText"></b>
       <b id="killsText"></b>
+      <b id="damageText"></b>
       <b id="timeText"></b>
       <b id="threatText"></b>
       <b id="pressureText"></b>
@@ -87,6 +91,12 @@ function installDom() {
       <p id="howText"></p>
     </div>
     <div id="upgradeOverlay" class="overlay"><div id="cards"></div></div>
+    <h2 id="upgradeTitle"></h2>
+    <p id="upgradeIntro"></p>
+    <aside id="towerStatsPanel">
+      <div id="towerStatsList"></div>
+      <div id="relicStatsList"></div>
+    </aside>
     <div id="gameOverOverlay" class="overlay">
       <p id="deathLine"></p>
       <b id="summaryTime"></b>
@@ -132,6 +142,8 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
 
     const html = fs.readFileSync(gamePath, 'utf8');
     expect(html).toContain('<link rel="stylesheet" href="css/style.css">');
+    expect(html).toContain('class="game-shell"');
+    expect(html).toContain('id="towerStatsPanel"');
     expect(html).not.toMatch(/<style[\s>]/);
     expect(html).not.toMatch(/<script>([\s\S]*?)<\/script>/);
     expect([...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(match => match[1])).toEqual(expectedScripts);
@@ -177,19 +189,65 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     expect(acd.UPGRADES.map(upgrade => upgrade.id)).not.toEqual(expect.arrayContaining(['bulletSpeed', 'magnet']));
     expect(acd.hasFamily(state, 'railgun')).toBe(true);
     expect(acd.hasFamily(state, 'laser')).toBe(false);
+    expect(Object.keys(acd.ENEMY_TYPES)).toEqual(expect.arrayContaining(['sparkcaster', 'sunSpitter', 'prismAcolyte']));
   });
 
   test('each weapon family has unlock, scaling, and evolution paths', () => {
     const acd = loadRuntime();
 
+    expect(Object.keys(acd.WEAPON_HANDLERS).sort()).toEqual(Object.keys(acd.WEAPON_FAMILIES).sort());
+    expect(acd.validateContentDefinitions()).toEqual({ valid: true, errors: [] });
+
     Object.keys(acd.WEAPON_FAMILIES).forEach(family => {
       const upgrades = acd.UPGRADES.filter(upgrade => upgrade.family === family);
       expect(upgrades.some(upgrade => upgrade.kind === 'scaling' || (family === 'railgun' && upgrade.kind === 'scaling'))).toBe(true);
       expect(upgrades.some(upgrade => upgrade.kind === 'evolution')).toBe(true);
+      expect(upgrades.some(upgrade => upgrade.role === 'turret')).toBe(true);
       if (!acd.WEAPON_FAMILIES[family].startsOwned) {
         expect(upgrades.some(upgrade => upgrade.kind === 'unlock')).toBe(true);
       }
     });
+  });
+
+  test('weapon output formulas are shared by handlers and HUD helpers', () => {
+    const acd = loadRuntime();
+    const state = acd.createRun(1919, { width: 960, height: 640 });
+
+    ['laserUnlock', 'droneUnlock', 'mineUnlock', 'auraUnlock', 'sniperUnlock', 'stormUnlock', 'chakramUnlock', 'mortarUnlock', 'aegisUnlock'].forEach(id => {
+      expect(acd.applyUpgrade(state, id, 'common')).toBe(true);
+    });
+    state.tower.level = 3;
+    state.weaponFamilies.railgun.level = 3;
+    expect(acd.applyUpgrade(state, 'overchargedRail', 'rare')).toBe(true);
+
+    Object.keys(acd.WEAPON_HANDLERS).forEach(family => {
+      expect(acd.familyOutputStats(state, family)).toBe(
+        acd.WEAPON_HANDLERS[family].getOutputStats(state, {
+          formatNumber: acd.formatNumber,
+          modeSuffix: state.tower.turretModes[family] ? ` / ${acd.TURRET_MODES[state.tower.turretModes[family]].name}` : ''
+        })
+      );
+    });
+    expect(acd.familyOutputStats(state, 'mines')).toContain(acd.formatNumber(acd.mineDamage(state), 1));
+    expect(acd.familyOutputStats(state, 'mortar')).toContain(acd.formatNumber(acd.mortarRadius(state), 0));
+    expect(acd.familyOutputStats(state, 'chakram')).toContain(String(acd.chakramRicochet(state)));
+  });
+
+  test('enemy and player palette roles stay visually separated', () => {
+    const acd = loadRuntime();
+    const enemyColors = new Set(Object.values(acd.PALETTE.enemy));
+    const playerColors = new Set(Object.values(acd.PALETTE.player));
+
+    Object.values(acd.ENEMY_TYPES).forEach(enemy => {
+      expect(enemyColors.has(enemy.color)).toBe(true);
+      expect(playerColors.has(enemy.color)).toBe(false);
+    });
+
+    const state = acd.createRun(5151, { width: 960, height: 640 });
+    const target = acd.spawnEnemy(state, 'basic', { x: 100, y: 0 });
+    acd.fireBullet(state, 0, 0, target, 10);
+    expect(playerColors.has(state.bullets[0].color)).toBe(true);
+    expect(enemyColors.has(state.bullets[0].color)).toBe(false);
   });
 
   test('drafts are deterministic and never include ineligible cards', () => {
@@ -212,6 +270,44 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
       expect(acd.applyUpgrade(first, choices[0].id, choices[0].rarityKey)).toBe(true);
       first.mode = 'playing';
     }
+  });
+
+  test('locked weapon families do not draft scaling, evolution, or turret upgrades', () => {
+    const acd = loadRuntime();
+    const state = acd.createRun(1212);
+
+    expect(acd.hasFamily(state, 'laser')).toBe(false);
+    ['laserFocus', 'laserPrism', 'latticeLaser'].forEach(id => {
+      const definition = acd.UPGRADES.find(upgrade => upgrade.id === id);
+      expect(acd.isUpgradeUseful(state, definition)).toBe(false);
+    });
+
+    expect(acd.applyUpgrade(state, 'laserUnlock', 'common')).toBe(true);
+    expect(acd.isUpgradeUseful(state, acd.UPGRADES.find(upgrade => upgrade.id === 'laserFocus'))).toBe(true);
+    state.tower.level = 3;
+    state.weaponFamilies.laser.level = 3;
+    expect(acd.isUpgradeUseful(state, acd.UPGRADES.find(upgrade => upgrade.id === 'laserPrism'))).toBe(true);
+    expect(acd.isUpgradeUseful(state, acd.UPGRADES.find(upgrade => upgrade.id === 'latticeLaser'))).toBe(true);
+  });
+
+  test('every fifth level uses a three-card rare relic draft', () => {
+    const acd = loadRuntime();
+    const relicState = acd.createRun(2323);
+    relicState.tower.level = 5;
+
+    expect(acd.isRelicLevel(relicState)).toBe(true);
+    const relicChoices = acd.generateUpgradeChoices(relicState);
+    expect(relicChoices).toHaveLength(3);
+    expect(relicChoices.every(choice => choice.kind === 'relic')).toBe(true);
+    expect(relicChoices.every(choice => choice.rarityKey === 'rare')).toBe(true);
+    expect(acd.applyUpgrade(relicState, relicChoices[0].id, relicChoices[0].rarityKey)).toBe(true);
+    expect(relicState.tower.relics).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: relicChoices[0].id })
+    ]));
+
+    const normalState = acd.createRun(2424);
+    normalState.tower.level = 6;
+    expect(acd.generateUpgradeChoices(normalState).every(choice => choice.kind !== 'relic')).toBe(true);
   });
 
   test('family upgrades create distinct combat output', () => {
@@ -238,10 +334,57 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     expect(acd.deriveBuildName(state)).not.toBe('Awakening Core');
   });
 
+  test('turret transformations change owned weapon behavior', () => {
+    const acd = loadRuntime();
+    const state = acd.createRun(6161, { width: 960, height: 640 });
+    state.time = acd.OPENING.protectedSeconds + 1;
+    state.tower.level = 3;
+    state.tower.fireTimer = 0;
+    state.weaponFamilies.railgun.level = 3;
+    acd.applyUpgrade(state, 'overchargedRail', 'rare');
+
+    acd.spawnEnemy(state, 'tank', { x: 180, y: 0 });
+    acd.updateCombat(state, 0.05);
+
+    expect(state.tower.turretModes.railgun).toBe('overchargedRail');
+    expect(state.bullets.some(bullet => bullet.family === 'railgun' && bullet.radius > 4.2 && bullet.color === acd.PALETTE.player.teal)).toBe(true);
+  });
+
+  test('tower visual profile grows with weapon ranks, turret modules, and relics', () => {
+    const context = loadBootstrapContext();
+    const acd = context.window.NeonArcaneCoreDefense;
+    const state = acd.createRun(6262, { width: 960, height: 640 });
+    const base = acd.towerVisualProfile(state);
+
+    state.tower.level = 5;
+    state.weaponFamilies.railgun.level = 6;
+    acd.applyUpgrade(state, 'laserUnlock', 'rare');
+    state.weaponFamilies.laser.level = 4;
+    acd.applyUpgrade(state, 'overchargedRail', 'rare');
+    acd.applyUpgrade(state, 'relicEmeraldHeart', 'rare');
+    const upgraded = acd.towerVisualProfile(state);
+
+    expect(upgraded.activeFamilies.map(family => family.id)).toEqual(expect.arrayContaining(['railgun', 'laser']));
+    expect(upgraded.activeFamilies.find(family => family.id === 'railgun').mode).toBe('overchargedRail');
+    expect(upgraded.coreRadius).toBeGreaterThan(base.coreRadius);
+    expect(upgraded.shellRadius).toBeGreaterThan(base.shellRadius);
+    expect(upgraded.relicCount).toBe(1);
+    expect(upgraded.totalRank).toBeGreaterThan(base.totalRank);
+  });
+
   test('new enemies expose their special behaviors', () => {
     const acd = loadRuntime();
     const state = acd.createRun(3333, { width: 960, height: 640 });
     state.time = acd.OPENING.protectedSeconds + 1;
+
+    expect(Object.keys(acd.ENEMY_BEHAVIORS)).toEqual(expect.arrayContaining([
+      'supportShield',
+      'healer',
+      'blink',
+      'leeching',
+      'rangedVolley',
+      'bossSpawner'
+    ]));
 
     const warden = acd.spawnEnemy(state, 'warden', { x: 90, y: 0 });
     const ally = acd.spawnEnemy(state, 'basic', { x: 105, y: 0 });
@@ -265,6 +408,29 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     acd.updateEnemies(state, 0.1);
     expect(state.enemyShots.length).toBeGreaterThan(0);
 
+    state.enemyShots = [];
+    const sparkcaster = acd.spawnEnemy(state, 'sparkcaster', { x: 260, y: 0 });
+    sparkcaster.shotTimer = 0;
+    acd.updateEnemies(state, 0.1);
+    expect(state.enemyShots).toEqual(expect.arrayContaining([
+      expect.objectContaining({ source: 'sparkcaster', color: acd.PALETTE.enemy.yellow })
+    ]));
+
+    state.enemyShots = [];
+    const sunSpitter = acd.spawnEnemy(state, 'sunSpitter', { x: 275, y: 0 });
+    sunSpitter.shotTimer = 0;
+    acd.updateEnemies(state, 0.1);
+    expect(state.enemyShots.filter(shot => shot.source === 'sunSpitter')).toHaveLength(3);
+
+    state.enemyShots = [];
+    const prismAcolyte = acd.spawnEnemy(state, 'prismAcolyte', { x: 300, y: 0 });
+    prismAcolyte.shotTimer = 0;
+    acd.updateEnemies(state, 0.1);
+    expect(state.enemyShots[0]).toEqual(expect.objectContaining({
+      source: 'prismAcolyte',
+      radius: acd.ENEMY_TYPES.prismAcolyte.shotRadius
+    }));
+
     acd.applyUpgrade(state, 'laserUnlock', 'common');
     const moth = acd.spawnEnemy(state, 'nullMoth', { x: 120, y: 0 });
     moth.suppressedFamily = 'laser';
@@ -275,6 +441,37 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     harbinger.counterFamily = 'railgun';
     acd.damageEnemy(state, harbinger, 20, { family: 'railgun' });
     expect(harbinger.counteredHits).toBe(1);
+  });
+
+  test('new ranged enemies enter the wave pool and make health matter from shots', () => {
+    const acd = loadRuntime();
+    const state = acd.createRun(5656, { width: 960, height: 640 });
+    state.time = 130;
+    state.tower.shield = 0;
+    const hpBefore = state.tower.hp;
+
+    const weightedTypes = new Set();
+    for (let i = 0; i < 300; i++) weightedTypes.add(acd.pickWeightedType(state));
+    expect([...weightedTypes]).toEqual(expect.arrayContaining(['sparkcaster', 'sunSpitter', 'prismAcolyte']));
+
+    const protectedState = acd.createRun(5757, { width: 960, height: 640 });
+    protectedState.time = 20;
+    expect(acd.spawnEnemy(protectedState, 'sparkcaster', { x: 120, y: 0 }).type).toBe('basic');
+
+    state.enemyShots.push({
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      radius: 5,
+      damage: 9,
+      color: acd.PALETTE.enemy.red,
+      life: 1,
+      source: 'test'
+    });
+    acd.updateEnemyShots(state, 0.05);
+
+    expect(state.tower.hp).toBeLessThan(hpBefore);
   });
 
   test('mutations alter combat state and write readable log entries', () => {
@@ -328,6 +525,23 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     expect(state.tower.xp).toBeGreaterThan(xpBefore);
   });
 
+  test('total damage dealt is tracked and displayed in the top HUD', () => {
+    const context = loadBootstrapContext();
+    const acd = context.window.NeonArcaneCoreDefense;
+    const app = acd.bootstrap(context.document, context.window);
+    app.startRun(4545);
+    app.state.time = acd.OPENING.protectedSeconds + 1;
+
+    const enemy = acd.spawnEnemy(app.state, 'tank', { x: 120, y: 0 });
+    enemy.shield = 5;
+    const expectedDamage = enemy.hp + enemy.shield;
+    acd.damageEnemy(app.state, enemy, 999, { family: 'test' });
+    acd.updateHud(app.state, app.hud);
+
+    expect(app.state.totalDamageDealt).toBeCloseTo(expectedDamage, 5);
+    expect(app.hud.damageText.textContent).toBe(String(Math.floor(expectedDamage)));
+  });
+
   test('renderer keeps logical core stable across browser zoom style resizes', () => {
     const context = loadBootstrapContext();
     const acd = context.window.NeonArcaneCoreDefense;
@@ -347,6 +561,59 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     expect(Math.hypot(enemy.x - app.state.core.x, enemy.y - app.state.core.y)).toBe(enemyDistanceBefore);
     expect(app.renderer.worldToScreen(app.state, app.state.core)).toEqual({ x: 360, y: 240 });
     expect(app.renderer.screenToWorld(app.state, { x: 360, y: 240 })).toEqual(app.state.core);
+    expect(app.canvas.style.width).toBe('');
+    expect(app.canvas.style.height).toBe('');
+    expect(app.canvas.width).toBe(1260);
+    expect(app.canvas.height).toBe(840);
+  });
+
+  test('tower side panel renders unlocked weapons, turret modes, and relics', () => {
+    const context = loadBootstrapContext();
+    const acd = context.window.NeonArcaneCoreDefense;
+    const app = acd.bootstrap(context.document, context.window);
+    app.startRun(9999);
+
+    app.state.tower.level = 3;
+    app.state.weaponFamilies.railgun.level = 3;
+    acd.applyUpgrade(app.state, 'overchargedRail', 'rare');
+    acd.applyUpgrade(app.state, 'relicEmeraldHeart', 'rare');
+    acd.updateHud(app.state, app.hud);
+
+    expect(app.hud.towerStatsList.textContent).toContain('Railgun');
+    expect(app.hud.towerStatsList.textContent).toContain(acd.familyOutputStats(app.state, 'railgun'));
+    expect(app.hud.towerStatsList.textContent).toContain('Overcharged Rail');
+    expect(app.hud.towerStatsList.querySelector('[data-family="laser"]').className).toContain('locked');
+    expect(app.hud.relicStatsList.textContent).toContain('Emerald Heart Relic');
+  });
+
+  test('upgrade card rendering treats card copy as text content', () => {
+    const context = loadBootstrapContext();
+    const acd = context.window.NeonArcaneCoreDefense;
+    const dom = acd.getOverlayDom(context.document);
+    const state = acd.createRun(7373, { width: 960, height: 640 });
+    state.pendingUpgrades = [{
+      id: 'unsafeTest',
+      family: '<img src=x onerror=alert(1)>',
+      role: 'power',
+      kind: 'scaling',
+      name: '<img src=x onerror=alert(1)>',
+      desc: '<strong>Not markup</strong>',
+      flavour: '<script>nope()</script>',
+      rarity: { label: '<Rare>' },
+      rarityKey: 'rare',
+      mult: 1.35,
+      tags: [],
+      statLines: []
+    }];
+
+    acd.renderUpgradeOverlay(state, dom, jest.fn());
+
+    expect(dom.cards.querySelector('img')).toBeNull();
+    expect(dom.cards.querySelector('strong')).toBeNull();
+    expect(dom.cards.querySelector('script')).toBeNull();
+    expect(dom.cards.textContent).toContain('<img src=x onerror=alert(1)>');
+    expect(dom.cards.textContent).toContain('<strong>Not markup</strong>');
+    expect(dom.cards.textContent).toContain('<script>nope()</script>');
   });
 
   test('bootstrap is idempotent and card selection resumes the loop', () => {

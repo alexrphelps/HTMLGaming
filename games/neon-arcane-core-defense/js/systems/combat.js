@@ -112,7 +112,7 @@
       vy: Math.sin(angle) * (options.speed || state.tower.bulletSpeed),
       radius: options.radius || 4,
       damage,
-      color: options.color || '#68f5ff',
+      color: options.color || acd.PALETTE.player.blue,
       life: options.life || 2.4,
       pierce: options.pierce || 0,
       ricochet: options.ricochet || 0,
@@ -122,36 +122,7 @@
   }
 
   function muzzleFlash(state, angle) {
-    burst(state, state.center.x + Math.cos(angle) * 34, state.center.y + Math.sin(angle) * 34, 3, '#68f5ff', 0.65);
-  }
-
-  function fireRailgun(state, target) {
-    if (!acd.isFamilyActive(state, 'railgun')) return;
-    if (acd.mutationLevel(state, 'jammedLeylines') && state.rng.random() < 0.18) return;
-
-    const tower = state.tower;
-    const baseAngle = Math.atan2(target.y - state.center.y, target.x - state.center.x);
-    const bonus = acd.hasEvolution(state, 'railgun', 'starSplitter') ? 1 : 0;
-    const count = tower.projectiles + bonus;
-    const spread = Math.min(0.95, 0.12 * (count - 1));
-
-    for (let i = 0; i < count; i++) {
-      const offset = count === 1 ? 0 : -spread / 2 + spread * (i / (count - 1));
-      const fakeTarget = {
-        x: state.center.x + Math.cos(baseAngle + offset) * 100,
-        y: state.center.y + Math.sin(baseAngle + offset) * 100
-      };
-      fireBullet(state, state.center.x, state.center.y, fakeTarget, tower.damage, {
-        speed: tower.bulletSpeed,
-        color: '#68f5ff',
-        radius: 4.2,
-        pierce: tower.pierce,
-        ricochet: tower.ricochet,
-        family: 'railgun'
-      });
-    }
-
-    muzzleFlash(state, baseAngle);
+    burst(state, state.center.x + Math.cos(angle) * 34, state.center.y + Math.sin(angle) * 34, 3, acd.PALETTE.player.blue, 0.65);
   }
 
   function updateTower(state, dt) {
@@ -173,141 +144,12 @@
     tower.mortarTimer -= dt;
     tower.aegisTimer -= dt;
 
-    if (acd.isFamilyActive(state, 'railgun') && tower.fireTimer <= 0) {
-      const target = findTarget(state, tower.range);
-      if (target) {
-        fireRailgun(state, target);
-        tower.fireTimer = 1 / tower.fireRate;
+    Object.keys(acd.WEAPON_HANDLERS || {}).forEach(familyId => {
+      const handler = acd.WEAPON_HANDLERS[familyId];
+      if (acd.isFamilyActive(state, familyId) && (!handler.canFire || handler.canFire(state))) {
+        handler.update(state, dt);
       }
-    }
-
-    if (acd.isFamilyActive(state, 'mines') && tower.mineLayer > 0 && tower.mineTimer <= 0) {
-      const count = Math.max(1, Math.round(tower.mineLayer));
-      for (let i = 0; i < count; i++) {
-        const angle = state.rng.range(acd.TAU);
-        const radius = state.rng.range(185, 78);
-        state.mines.push({
-          x: state.center.x + Math.cos(angle) * radius,
-          y: state.center.y + Math.sin(angle) * radius,
-          radius: 10,
-          arm: 0.5,
-          life: 16,
-          power: tower.damage * (1.5 + tower.mineLayer * 0.2),
-          pull: acd.hasEvolution(state, 'mines', 'singularityMines')
-        });
-      }
-      tower.mineTimer = Math.max(1.4, 4.2 - tower.mineLayer * 0.2);
-    }
-
-    if (acd.isFamilyActive(state, 'sniper') && tower.sniper > 0 && tower.sniperTimer <= 0) {
-      const target = strongestEnemy(state);
-      if (target) {
-        const damage = tower.damage * (7 + tower.sniper * 2);
-        state.beams.push({ x1: state.center.x, y1: state.center.y, x2: target.x, y2: target.y, life: 0.22, maxLife: 0.22, color: '#ffd166', width: 5 });
-        damageEnemy(state, target, damage, { crit: true, explosive: tower.explosiveRadius * 1.25, source: 'sniper', family: 'sniper' });
-        if (acd.hasEvolution(state, 'sniper', 'glassStar')) {
-          explode(state, target.x, target.y, 58, tower.damage * 1.2, '#ffd166', false, target.id);
-        }
-        addFloatText(state, target.x, target.y - 28, 'NINTH STAR', '#ffd166', 15);
-      }
-      tower.sniperTimer = Math.max(3.0, 8.2 - tower.sniper * 0.45);
-    }
-
-    if (acd.isFamilyActive(state, 'laser') && tower.laser > 0) {
-      const target = findTarget(state, tower.range * 0.78);
-      if (target) {
-        state.beams.push({ x1: state.center.x, y1: state.center.y, x2: target.x, y2: target.y, life: 0.08, maxLife: 0.08, color: '#b36cff', width: 2 + tower.laser * 0.12 });
-        damageEnemy(state, target, tower.laser * dt, { noText: true, source: 'laser', family: 'laser' });
-        if (acd.hasEvolution(state, 'laser', 'splitBeam')) {
-          const next = nearestEnemy(state, target, 220, new Set([target.id]));
-          if (next) {
-            state.beams.push({ x1: target.x, y1: target.y, x2: next.x, y2: next.y, life: 0.08, maxLife: 0.08, color: '#d9a6ff', width: 2 });
-            damageEnemy(state, next, tower.laser * 0.65 * dt, { noText: true, source: 'splitBeam', family: 'laser' });
-          }
-        }
-      }
-    }
-
-    if (acd.isFamilyActive(state, 'aura') && tower.flameRing > 0) {
-      const ringRadius = 88 + tower.flameRing * 2.2;
-      for (const enemy of state.enemies) {
-        const distance = Math.hypot(enemy.x - state.center.x, enemy.y - state.center.y);
-        if (distance < ringRadius + enemy.radius) {
-          damageEnemy(state, enemy, tower.flameRing * dt, { noText: true, source: 'flame', family: 'aura' });
-          if (state.rng.random() < 0.12) sparkle(state, enemy.x, enemy.y, '#ff9f4d');
-        }
-      }
-    }
-
-    if (acd.isFamilyActive(state, 'drones')) {
-      const cooldownScalar = state.droneStatic ? 1.5 : 1;
-      for (const drone of state.drones) {
-        drone.angle += dt * (1.3 + state.drones.length * 0.04);
-        drone.cooldown -= dt;
-        if (drone.cooldown <= 0) {
-          const position = dronePos(state, drone);
-          const target = findTarget(state, tower.range * 0.65, position);
-          if (target) {
-            fireBullet(state, position.x, position.y, target, tower.damage * 0.62, {
-              speed: tower.bulletSpeed * 0.95,
-              color: '#5dff9f',
-              radius: 3.5,
-              pierce: Math.max(0, tower.pierce - 1),
-              ricochet: tower.ricochet,
-              family: 'drones'
-            });
-          }
-          drone.cooldown = Math.max(0.22, 1.0 - tower.fireRate * 0.05) * cooldownScalar;
-        }
-      }
-    }
-
-    if (acd.isFamilyActive(state, 'storm') && tower.chain > 0 && tower.stormTimer <= 0) {
-      const target = findTarget(state, tower.range * 0.88);
-      if (target) {
-        chainLightning(state, target, tower.chain + (acd.hasEvolution(state, 'storm', 'thunderWeb') ? 2 : 0));
-      }
-      tower.stormTimer = acd.hasEvolution(state, 'storm', 'thunderWeb') ? 1.2 : 2.2;
-    }
-
-    if (acd.isFamilyActive(state, 'chakram') && tower.chakram > 0 && tower.chakramTimer <= 0) {
-      const target = findTarget(state, tower.range * 0.92);
-      if (target) {
-        fireBullet(state, state.center.x, state.center.y, target, tower.damage * (1.1 + tower.chakram * 0.25), {
-          speed: tower.bulletSpeed * 0.62,
-          color: '#c3d6de',
-          radius: 7,
-          pierce: acd.hasEvolution(state, 'chakram', 'blackMoon') ? 2 : 1,
-          ricochet: 2 + Math.floor(tower.chakram),
-          family: 'chakram',
-          life: acd.hasEvolution(state, 'chakram', 'blackMoon') ? 4 : 3
-        });
-      }
-      tower.chakramTimer = Math.max(1.1, 3.4 - tower.chakram * 0.3);
-    }
-
-    if (acd.isFamilyActive(state, 'mortar') && tower.mortar > 0 && tower.mortarTimer <= 0) {
-      const target = strongestEnemy(state);
-      if (target) {
-        state.beams.push({ x1: state.center.x, y1: state.center.y, x2: target.x, y2: target.y, life: 0.18, maxLife: 0.18, color: '#ff9f4d', width: 3 });
-        explode(state, target.x, target.y, tower.explosiveRadius + 22, tower.damage * (1.1 + tower.mortar * 0.3), '#ff9f4d', false);
-        if (acd.hasEvolution(state, 'mortar', 'prismCataclysm')) {
-          state.particles.push({ type: 'ring', x: target.x, y: target.y, r: 2, max: tower.explosiveRadius + 46, life: 0.8, maxLife: 0.8, color: '#ffd166' });
-        }
-      }
-      tower.mortarTimer = Math.max(2.4, 5.8 - tower.mortar * 0.55);
-    }
-
-    if (acd.isFamilyActive(state, 'aegis') && tower.aegisLance > 0 && tower.aegisTimer <= 0 && (state.pressure >= 6 || tower.shield > 20)) {
-      const target = findTarget(state, tower.range * 0.72);
-      if (target) {
-        const shieldSpend = Math.min(tower.shield, 6 + tower.aegisLance * 2);
-        tower.shield -= shieldSpend;
-        state.beams.push({ x1: state.center.x, y1: state.center.y, x2: target.x, y2: target.y, life: 0.16, maxLife: 0.16, color: '#68f5ff', width: 4 });
-        damageEnemy(state, target, tower.damage * tower.aegisLance + shieldSpend * 1.2, { noText: true, source: 'aegisLance', family: 'aegis' });
-      }
-      tower.aegisTimer = Math.max(1.4, 4.5 - tower.aegisLance * 0.35);
-    }
+    });
   }
 
   function triggerSafetyPulse(state, label) {
@@ -393,6 +235,7 @@
   function damageEnemy(state, enemy, amount, opts) {
     const options = opts || {};
     let remaining = amount;
+    let dealt = 0;
 
     if (!enemy || enemy.hp <= 0) return;
 
@@ -407,15 +250,25 @@
       const absorbed = Math.min(enemy.shield, remaining - pierceDamage);
       enemy.shield -= absorbed;
       remaining -= absorbed;
-      if (pierceDamage > 0) enemy.hp -= pierceDamage;
+      dealt += absorbed;
+      if (pierceDamage > 0) {
+        const hpBeforePierce = Math.max(0, enemy.hp);
+        enemy.hp -= pierceDamage;
+        dealt += Math.min(hpBeforePierce, pierceDamage);
+      }
       if (absorbed > 0) sparkle(state, enemy.x, enemy.y, '#68f5ff', 1.3);
     }
 
-    if (remaining > 0) enemy.hp -= remaining;
-    if (!options.noText && (options.crit || remaining > state.tower.damage * 2.2)) {
-      addFloatText(state, enemy.x, enemy.y - enemy.radius - 12, options.crit ? 'CRIT' : Math.round(remaining), options.crit ? '#ffd166' : '#eafcff', options.crit ? 15 : 11);
+    if (remaining > 0) {
+      const hpBefore = Math.max(0, enemy.hp);
+      enemy.hp -= remaining;
+      dealt += Math.min(hpBefore, remaining);
     }
-    if (options.explosive) explode(state, enemy.x, enemy.y, options.explosive, state.tower.damage * state.tower.explosive, '#ff9f4d', false, enemy.id);
+    state.totalDamageDealt = (state.totalDamageDealt || 0) + Math.max(0, dealt);
+    if (!options.noText && (options.crit || remaining > state.tower.damage * 2.2)) {
+      addFloatText(state, enemy.x, enemy.y - enemy.radius - 12, options.crit ? 'CRIT' : Math.round(remaining), options.crit ? '#d9a6ff' : '#eafcff', options.crit ? 15 : 11);
+    }
+    if (options.explosive) explode(state, enemy.x, enemy.y, options.explosive, state.tower.damage * state.tower.explosive, '#b36cff', false, enemy.id);
     if (options.chain) chainLightning(state, enemy, options.chain);
     if (enemy.hp <= 0) killEnemy(state, enemy, true);
   }
@@ -643,8 +496,10 @@
   acd.burst = burst;
   acd.dronePos = dronePos;
   acd.findTarget = findTarget;
+  acd.nearestEnemy = nearestEnemy;
   acd.strongestEnemy = strongestEnemy;
   acd.fireBullet = fireBullet;
+  acd.muzzleFlash = muzzleFlash;
   acd.damageEnemy = damageEnemy;
   acd.chainLightning = chainLightning;
   acd.explode = explode;

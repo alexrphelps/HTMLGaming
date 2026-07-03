@@ -97,6 +97,7 @@
       activeMutations: [],
       currentMutation: null,
       pressure: 0,
+      totalDamageDealt: 0,
       log: [],
       tower: {
         hp: 210,
@@ -119,26 +120,13 @@
         critChance: 0.05,
         critMult: 2,
         slowField: 0,
-        magnet: 0,
         droneCount: 0,
         laser: 0,
         flameRing: 0,
         mineLayer: 0,
         mineTimer: 0,
-        splinterMines: 0,
         sniper: 0,
         sniperTimer: 0,
-        prismBeam: 0,
-        overheat: 0,
-        overheatTimer: 0,
-        burnFields: 0,
-        stormMark: 0,
-        droneBeam: 0,
-        repairDrone: 0,
-        gravityPull: 0,
-        frostBolt: 0,
-        shieldHarvest: 0,
-        damagePerKill: 0,
         stormTimer: 0,
         chakram: 0,
         chakramTimer: 0,
@@ -148,9 +136,10 @@
         aegisTimer: 0,
         shield: 65,
         regen: 0.45,
-        damageTypes: {},
         upgradeCounts: {},
-        upgradesTaken: []
+        upgradesTaken: [],
+        turretModes: {},
+        relics: []
       }
     };
   }

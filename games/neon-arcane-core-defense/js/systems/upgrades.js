@@ -34,7 +34,7 @@
   }
 
   function choiceFromUpgrade(state, upgrade) {
-    const rarity = rollRarity(state);
+    const rarity = upgrade.kind === 'relic' ? findRarity('rare') : rollRarity(state);
     return {
       id: upgrade.id,
       family: upgrade.family,
@@ -43,6 +43,8 @@
       name: upgrade.name,
       desc: upgrade.desc,
       flavour: upgrade.flavour,
+      tags: upgrade.tags || [],
+      statLines: upgrade.statLines || [],
       rarity,
       rarityKey: rarity.key,
       mult: rarity.mult
@@ -55,25 +57,49 @@
       if (upgrade.kind === 'unlock') weight += state.tower.level <= 5 ? 16 : 6;
       if (upgrade.kind === 'scaling') weight += acd.hasFamily(state, upgrade.family) ? 10 : 0;
       if (upgrade.kind === 'evolution') weight += 18 + state.tower.level;
+      if (upgrade.kind === 'relic') weight += 60;
       if (upgrade.family === 'survival' && state.tower.hp < state.tower.maxHp * 0.72) weight += 12;
       if (upgrade.family === 'economy') weight += state.tower.level >= 3 ? 6 : 1;
       return Math.max(1, weight);
     });
   }
 
-  function generateUpgradeChoices(state) {
+  function isRelicLevel(state) {
+    return !!state && !!state.tower && state.tower.level > 1 && state.tower.level % 5 === 0;
+  }
+
+  function generateRelicChoices(state) {
     const choices = [];
     const used = new Set();
-    let pool = acd.UPGRADES.filter(upgrade => isUpgradeUseful(state, upgrade));
+    let pool = acd.RELICS.filter(upgrade => isUpgradeUseful(state, upgrade));
 
     while (choices.length < 3 && pool.length > 0) {
-      const directCount = choices.filter(choice => ['power', 'weapon', 'capstone'].includes(choice.role)).length;
+      const upgrade = weightedUpgradePick(state, pool);
+      if (!upgrade || used.has(upgrade.id)) break;
+      used.add(upgrade.id);
+      choices.push(choiceFromUpgrade(state, upgrade));
+      pool = pool.filter(next => !used.has(next.id));
+    }
+
+    state.pendingUpgrades = choices;
+    return choices;
+  }
+
+  function generateUpgradeChoices(state) {
+    if (isRelicLevel(state)) return generateRelicChoices(state);
+
+    const choices = [];
+    const used = new Set();
+    let pool = acd.UPGRADES.filter(upgrade => upgrade.kind !== 'relic' && isUpgradeUseful(state, upgrade));
+
+    while (choices.length < 3 && pool.length > 0) {
+      const directCount = choices.filter(choice => ['power', 'weapon', 'capstone', 'turret'].includes(choice.role)).length;
       const nonPowerCount = choices.filter(choice => ['defense', 'economy'].includes(choice.role)).length;
       const unlocksOwned = Object.values(state.weaponFamilies).filter(family => family.owned).length;
       const needsWeapon = choices.length < 2 && unlocksOwned < 4;
       const needsEarlyPower = state.tower.level <= 3 && directCount < 2;
       const unlockPool = pool.filter(upgrade => upgrade.kind === 'unlock');
-      const powerPool = pool.filter(upgrade => ['power', 'weapon'].includes(upgrade.role));
+      const powerPool = pool.filter(upgrade => ['power', 'weapon', 'turret'].includes(upgrade.role));
       const candidatePool = needsWeapon && unlockPool.length > 0
         ? unlockPool
         : needsEarlyPower && powerPool.length > 0
@@ -101,6 +127,13 @@
     upgrade.apply(state, rarity.mult);
     state.tower.upgradeCounts[upgrade.id] = (state.tower.upgradeCounts[upgrade.id] || 0) + 1;
     state.tower.upgradesTaken.push(`${upgrade.name} [${rarity.label}]`);
+    if (upgrade.kind === 'relic') {
+      state.tower.relics.push({
+        id: upgrade.id,
+        name: upgrade.name,
+        desc: upgrade.desc
+      });
+    }
     state.upgradeCount++;
     return true;
   }
@@ -142,7 +175,9 @@
 
   acd.rarityColor = rarityColor;
   acd.rollRarity = rollRarity;
+  acd.isRelicLevel = isRelicLevel;
   acd.isUpgradeUseful = isUpgradeUseful;
+  acd.generateRelicChoices = generateRelicChoices;
   acd.generateUsefulUpgradeChoices = generateUpgradeChoices;
   acd.generateUpgradeChoices = generateUpgradeChoices;
   acd.applyUpgrade = applyUpgrade;

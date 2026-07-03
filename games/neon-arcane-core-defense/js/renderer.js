@@ -3,6 +3,56 @@
 
   const acd = global.NeonArcaneCoreDefense;
 
+  const FAMILY_VISUALS = {
+    railgun: { color: '#68f5ff', angle: -Math.PI / 2, sides: 3 },
+    laser: { color: '#b36cff', angle: -Math.PI / 6, sides: 4 },
+    drones: { color: '#5dff9f', angle: Math.PI / 6, sides: 5 },
+    mines: { color: '#d9a6ff', angle: Math.PI / 2, sides: 4 },
+    aura: { color: '#9bf6ff', angle: 5 * Math.PI / 6, sides: 8 },
+    sniper: { color: '#68f5ff', angle: 7 * Math.PI / 6, sides: 3 },
+    storm: { color: '#5dff9f', angle: -5 * Math.PI / 6, sides: 6 },
+    chakram: { color: '#b36cff', angle: -Math.PI / 3, sides: 7 },
+    mortar: { color: '#9bf6ff', angle: Math.PI / 3, sides: 5 },
+    aegis: { color: '#68f5ff', angle: Math.PI, sides: 6 }
+  };
+
+  function towerVisualProfile(state) {
+    const tower = state && state.tower ? state.tower : {};
+    const families = state && state.weaponFamilies ? state.weaponFamilies : {};
+    const activeFamilies = Object.keys(acd.WEAPON_FAMILIES || {})
+      .filter(id => families[id] && families[id].owned)
+      .map(id => {
+        const family = families[id];
+        const rank = Math.max(1, family.level || 1);
+        const potency = acd.clamp(rank / 8, 0.14, 1.6);
+        const mode = tower.turretModes && tower.turretModes[id];
+        return {
+          id,
+          rank,
+          potency,
+          evolutions: family.evolutions || [],
+          mode,
+          color: FAMILY_VISUALS[id] ? FAMILY_VISUALS[id].color : '#68f5ff',
+          angle: FAMILY_VISUALS[id] ? FAMILY_VISUALS[id].angle : 0,
+          sides: FAMILY_VISUALS[id] ? FAMILY_VISUALS[id].sides : 5
+        };
+      });
+
+    const totalRank = activeFamilies.reduce((sum, family) => sum + family.rank, 0);
+    const relicCount = tower.relics ? tower.relics.length : 0;
+
+    return {
+      activeFamilies,
+      totalRank,
+      relicCount,
+      coreRadius: 14 + Math.min(10, totalRank * 0.45) + relicCount * 1.4,
+      shellRadius: 36 + Math.min(22, totalRank * 0.8) + relicCount * 2.2,
+      armorRadius: 48 + Math.min(28, totalRank * 0.92) + relicCount * 2.8,
+      ringCount: Math.min(5, 1 + relicCount + Math.floor(activeFamilies.length / 3)),
+      spokeCount: Math.max(8, 8 + activeFamilies.length * 2 + relicCount)
+    };
+  }
+
   function createRenderer(canvas, hostWindow) {
     const ctx = canvas.getContext('2d');
     const win = hostWindow || global;
@@ -36,8 +86,6 @@
       measureViewport();
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       if (state) {
@@ -121,7 +169,7 @@
 
     function drawPressureRings(state) {
       const rings = [210, 125, 62];
-      const colors = ['rgba(104,245,255,.26)', 'rgba(255,209,102,.28)', 'rgba(255,77,125,.34)'];
+      const colors = ['rgba(255,209,102,.24)', 'rgba(255,138,61,.28)', 'rgba(255,51,92,.34)'];
       ctx.save();
       if (acd.mutationLevel(state, 'rotatingPressure')) ctx.rotate(state.time * 0.16);
       rings.forEach((ring, index) => {
@@ -138,17 +186,21 @@
 
     function drawTower(state) {
       const tower = state.tower;
+      const profile = towerVisualProfile(state);
       const pulse = 1 + Math.sin(state.time * 4) * 0.04;
 
       ctx.save();
       ctx.translate(state.center.x, state.center.y);
 
+      drawTowerAuras(state, profile, pulse);
+      drawTowerFamilyMotifs(state, profile, pulse);
+
       if (tower.flameRing > 0) {
         ctx.beginPath();
         ctx.arc(0, 0, 88 + tower.flameRing * 2.2, 0, acd.TAU);
-        ctx.strokeStyle = 'rgba(255,159,77,.35)';
+        ctx.strokeStyle = 'rgba(179,108,255,.35)';
         ctx.lineWidth = 2;
-        ctx.shadowColor = '#ff9f4d';
+        ctx.shadowColor = '#b36cff';
         ctx.shadowBlur = 18;
         ctx.stroke();
       }
@@ -163,16 +215,18 @@
         if (ctx.setLineDash) ctx.setLineDash([]);
       }
 
-      ctx.rotate(state.time * 0.35);
-      drawPolygon(0, 0, 42 * pulse, 8, '#101a36', 'rgba(104,245,255,.85)', 2);
-      ctx.rotate(-state.time * 0.85);
-      drawPolygon(0, 0, 27 * pulse, 4, '#23103a', 'rgba(179,108,255,.9)', 2);
+      ctx.rotate(state.time * 0.24);
+      drawPolygon(0, 0, profile.armorRadius * pulse, profile.spokeCount, '#101a36', 'rgba(104,245,255,.65)', 1.6 + profile.activeFamilies.length * 0.12);
+      ctx.rotate(-state.time * 0.58);
+      drawPolygon(0, 0, profile.shellRadius * pulse, Math.max(4, 4 + profile.relicCount), '#23103a', 'rgba(179,108,255,.9)', 2 + profile.relicCount * 0.2);
       ctx.beginPath();
-      ctx.arc(0, 0, 14 * pulse, 0, acd.TAU);
+      ctx.arc(0, 0, profile.coreRadius * pulse, 0, acd.TAU);
       ctx.fillStyle = '#68f5ff';
       ctx.shadowColor = '#68f5ff';
-      ctx.shadowBlur = 26;
+      ctx.shadowBlur = 26 + profile.totalRank * 1.2 + profile.relicCount * 5;
       ctx.fill();
+
+      drawTowerRelics(state, profile, pulse);
 
       if (state.time < acd.OPENING.protectedSeconds) {
         ctx.beginPath();
@@ -210,6 +264,105 @@
       ctx.restore();
     }
 
+    function drawTowerAuras(state, profile, pulse) {
+      if (profile.relicCount <= 0 && profile.activeFamilies.length <= 1) return;
+
+      ctx.save();
+      for (let i = 0; i < profile.ringCount; i++) {
+        const radius = profile.armorRadius + 12 + i * 13 + Math.sin(state.time * 2.2 + i) * 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * pulse, 0, acd.TAU);
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(93,255,159,.18)' : 'rgba(179,108,255,.18)';
+        ctx.lineWidth = 1.4 + profile.relicCount * 0.25;
+        ctx.shadowColor = i % 2 === 0 ? '#5dff9f' : '#b36cff';
+        ctx.shadowBlur = 10 + profile.relicCount * 3;
+        if (ctx.setLineDash) ctx.setLineDash(i % 2 === 0 ? [8, 10] : [3, 9]);
+        ctx.stroke();
+      }
+      if (ctx.setLineDash) ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    function drawTowerFamilyMotifs(state, profile, pulse) {
+      ctx.save();
+      for (const family of profile.activeFamilies) {
+        const rankScale = 1 + family.potency * 0.55;
+        const mountRadius = profile.shellRadius + 11 + family.potency * 8;
+        const x = Math.cos(family.angle) * mountRadius;
+        const y = Math.sin(family.angle) * mountRadius;
+        const nodeRadius = 5 + family.potency * 5;
+        const barrelLength = 18 + family.rank * 2.1 + (family.mode ? 10 : 0);
+        const barrelWidth = 2 + family.potency * 2.8 + (family.mode ? 1.5 : 0);
+
+        ctx.save();
+        ctx.rotate(family.angle);
+        ctx.beginPath();
+        ctx.moveTo(profile.coreRadius + 8, 0);
+        ctx.lineTo(mountRadius + barrelLength, 0);
+        ctx.strokeStyle = family.color;
+        ctx.lineWidth = barrelWidth;
+        ctx.shadowColor = family.color;
+        ctx.shadowBlur = 10 + family.rank * 1.4 + (family.mode ? 8 : 0);
+        ctx.stroke();
+
+        if (family.rank >= 4) {
+          ctx.beginPath();
+          ctx.moveTo(mountRadius - 4, -barrelWidth * 2);
+          ctx.lineTo(mountRadius + barrelLength * 0.72, -barrelWidth * 1.1);
+          ctx.moveTo(mountRadius - 4, barrelWidth * 2);
+          ctx.lineTo(mountRadius + barrelLength * 0.72, barrelWidth * 1.1);
+          ctx.strokeStyle = family.color;
+          ctx.lineWidth = 1.2 + family.potency;
+          ctx.stroke();
+        }
+
+        if (family.mode) {
+          ctx.beginPath();
+          ctx.arc(mountRadius + barrelLength + 3, 0, 4 + family.potency * 3, 0, acd.TAU);
+          ctx.fillStyle = family.color;
+          ctx.shadowBlur += 8;
+          ctx.fill();
+        }
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(state.time * (0.32 + family.potency * 0.08));
+        drawPolygon(0, 0, nodeRadius * rankScale, family.sides, 'rgba(8,14,35,.86)', family.color, 1.6 + family.potency);
+        if (family.evolutions.length) {
+          ctx.beginPath();
+          ctx.arc(0, 0, nodeRadius * rankScale + 5, 0, acd.TAU);
+          ctx.strokeStyle = family.color;
+          ctx.lineWidth = 1.2 + Math.min(2.5, family.evolutions.length * 0.6);
+          ctx.shadowColor = family.color;
+          ctx.shadowBlur = 13 + family.evolutions.length * 4;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    function drawTowerRelics(state, profile, pulse) {
+      if (profile.relicCount <= 0) return;
+
+      ctx.save();
+      for (let i = 0; i < profile.relicCount; i++) {
+        const angle = state.time * 0.42 + i * acd.TAU / profile.relicCount;
+        const radius = profile.armorRadius + 28 + Math.sin(state.time * 2 + i) * 3;
+        const x = Math.cos(angle) * radius;
+        const y = Math.sin(angle) * radius;
+        const color = i % 3 === 0 ? '#5dff9f' : i % 3 === 1 ? '#68f5ff' : '#b36cff';
+        ctx.beginPath();
+        ctx.arc(x, y, (5 + profile.relicCount) * pulse, 0, acd.TAU);
+        ctx.fillStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 18;
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     function drawPolygon(x, y, radius, sides, fill, stroke, lineWidth, rotation) {
       ctx.beginPath();
       for (let i = 0; i < sides; i++) {
@@ -239,7 +392,7 @@
         if (enemy.shield > 0) {
           ctx.beginPath();
           ctx.arc(0, 0, enemy.radius + 5, 0, acd.TAU);
-          ctx.strokeStyle = 'rgba(104,245,255,.62)';
+          ctx.strokeStyle = 'rgba(255,241,118,.62)';
           ctx.lineWidth = 2;
           ctx.stroke();
         }
@@ -249,7 +402,7 @@
         if (pct < 0.96 || enemy.type === 'boss' || enemy.type === 'harbinger') {
           ctx.fillStyle = 'rgba(0,0,0,.45)';
           ctx.fillRect(enemy.x - enemy.radius, enemy.y - enemy.radius - 10, enemy.radius * 2, 4);
-          ctx.fillStyle = enemy.type === 'boss' ? '#ffd166' : '#ff4d7d';
+          ctx.fillStyle = enemy.type === 'boss' ? '#ffffff' : '#ff335c';
           ctx.fillRect(enemy.x - enemy.radius, enemy.y - enemy.radius - 10, enemy.radius * 2 * pct, 4);
         }
       }
@@ -273,8 +426,8 @@
         ctx.save();
         ctx.beginPath();
         ctx.arc(shot.x, shot.y, shot.radius || 5, 0, acd.TAU);
-        ctx.fillStyle = shot.color || '#ff9f4d';
-        ctx.shadowColor = shot.color || '#ff9f4d';
+        ctx.fillStyle = shot.color || '#ff8a3d';
+        ctx.shadowColor = shot.color || '#ff8a3d';
         ctx.shadowBlur = 14;
         ctx.fill();
         ctx.restore();
@@ -362,5 +515,6 @@
     return { measureViewport, resize, draw, worldToScreen, screenToWorld };
   }
 
+  acd.towerVisualProfile = towerVisualProfile;
   acd.createRenderer = createRenderer;
 })(typeof window !== 'undefined' ? window : globalThis);

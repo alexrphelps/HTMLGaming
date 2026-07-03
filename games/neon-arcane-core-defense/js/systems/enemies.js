@@ -40,9 +40,12 @@
     if (time > 76) weights.push(['warden', Math.max(0, (time - 70) / 32)]);
     if (time > 82) weights.push(['splitter', Math.max(0, (time - 72) / 30)]);
     if (time > 88 || mutationLevel(state, 'blinkFever')) weights.push(['phaser', Math.max(2, (time - 80) / 34)]);
+    if (time > 92) weights.push(['sparkcaster', Math.max(0, (time - 82) / 28)]);
     if (time > 96) weights.push(['leecher', Math.max(0, (time - 88) / 36)]);
+    if (time > 104) weights.push(['sunSpitter', Math.max(0, (time - 94) / 38)]);
     if (time > 108) weights.push(['artillery', Math.max(0, (time - 98) / 40)]);
     if (time > 116) weights.push(['nullMoth', Math.max(0, (time - 108) / 45)]);
+    if (time > 124) weights.push(['prismAcolyte', Math.max(0, (time - 114) / 48)]);
     if (time > 135) weights.push(['harbinger', Math.max(0, (time - 126) / 90)]);
     if (time > 102 && mutationLevel(state, 'shields')) weights.push(['shieldbearer', 10]);
     if (time > 108 && mutationLevel(state, 'regen')) weights.push(['healer', 9]);
@@ -123,6 +126,15 @@
       orbit: Boolean(base.orbit),
       healer: Boolean(base.healer),
       carrier: Boolean(base.carrier),
+      ranged: Boolean(base.ranged),
+      shotRange: base.shotRange || 0,
+      shotSpeed: base.shotSpeed || 145,
+      shotCooldown: base.shotCooldown || 3.2,
+      shotRadius: base.shotRadius || 5,
+      shotLife: base.shotLife || 4.2,
+      shotDamageMult: base.shotDamageMult || 1,
+      shotCount: base.shotCount || 1,
+      shotSpread: base.shotSpread || 0,
       elite: state.time > acd.OPENING.protectedSeconds && (options.elite || (mutationLevel(state, 'eliteGeometry') && state.rng.random() < 0.1)),
       adaptiveResist: mutationLevel(state, 'adaptive') ? 0.08 : 0,
       touchTimer: 0,
@@ -140,7 +152,7 @@
       enemy.maxHp *= 1.7;
       enemy.damage *= 1.25;
       enemy.xp *= 1.7;
-      enemy.color = '#ffffff';
+      enemy.color = acd.PALETTE.enemy.white;
     }
 
     if (spawnType === 'boss' || spawnType === 'harbinger') {
@@ -200,7 +212,7 @@
 
       if (Math.hypot(shot.x - state.center.x, shot.y - state.center.y) < 42 || shot.life <= 0) {
         damageTower(state, shot.damage);
-        acd.addFloatText(state, state.center.x, state.center.y - 44, `-${Math.round(shot.damage)}`, '#ff9f4d', 12);
+        acd.addFloatText(state, state.center.x, state.center.y - 44, `-${Math.round(shot.damage)}`, acd.PALETTE.enemy.orange, 12);
         state.enemyShots.splice(i, 1);
       }
     }
@@ -211,25 +223,14 @@
     let pressure = 0;
     state.suppressedFamilies = new Set();
 
-    for (const enemy of state.enemies) {
-      if (enemy.type === 'nullMoth' && enemy.suppressedFamily) {
-        state.suppressedFamilies.add(enemy.suppressedFamily);
-      }
-    }
-    if (mutationLevel(state, 'jammedLeylines')) {
-      state.suppressedFamilies.add('laser');
-    }
-    if (mutationLevel(state, 'droneStatic')) {
-      state.droneStatic = true;
-    } else {
-      state.droneStatic = false;
-    }
+    acd.addSuppressionSources(state);
 
     for (let i = state.enemies.length - 1; i >= 0; i--) {
       const enemy = state.enemies[i];
       const dx = center.x - enemy.x;
       const dy = center.y - enemy.y;
       const distance = Math.hypot(dx, dy) || 1;
+      const behaviorContext = { center, dx, dy, distance };
       let slow = 1;
 
       enemy.slowTimer = Math.max(0, (enemy.slowTimer || 0) - dt);
@@ -242,78 +243,15 @@
         enemy.y += (dx / distance) * enemy.speed * 0.55 * dt;
       }
 
-      if (enemy.type === 'warden' || enemy.type === 'shieldbearer') {
-        enemy.supportTimer -= dt;
-        if (enemy.supportTimer <= 0) {
-          for (const ally of state.enemies) {
-            if (ally.id !== enemy.id && Math.hypot(ally.x - enemy.x, ally.y - enemy.y) < 145) {
-              ally.shield = Math.max(ally.shield || 0, ally.maxHp * 0.2);
-            }
-          }
-          enemy.supportTimer = 2.2;
-        }
-      }
+      acd.updateEnemyBehaviors(state, enemy, dt, behaviorContext);
 
-      if (enemy.type === 'healer' || enemy.healer) {
-        const wounded = state.enemies
-          .filter(ally => ally.id !== enemy.id && ally.hp < ally.maxHp && Math.hypot(ally.x - enemy.x, ally.y - enemy.y) < 150)
-          .sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0];
-        if (wounded) wounded.hp = Math.min(wounded.maxHp, wounded.hp + (7 + state.threat) * dt);
-      }
-
-      if (enemy.type === 'phaser' || enemy.type === 'blink') {
-        enemy.blinkTimer -= dt;
-        if (enemy.blinkTimer <= 0 && distance > 120) {
-          const jump = Math.min(120, distance - 95);
-          enemy.x += (dx / distance) * jump;
-          enemy.y += (dy / distance) * jump;
-          acd.addFloatText(state, enemy.x, enemy.y - 18, 'BLINK', '#d78bff', 11);
-          enemy.blinkTimer = mutationLevel(state, 'blinkFever') ? 2.1 : 3.6;
-        }
-      }
-
-      if (enemy.type === 'leecher' && distance < 118 && state.tower.shield > 0) {
-        const drained = Math.min(state.tower.shield, (4 + state.threat * 0.25) * dt);
-        state.tower.shield -= drained;
-        enemy.shield = Math.min(enemy.maxHp * 0.35, (enemy.shield || 0) + drained);
-      }
-
-      if (enemy.type === 'artillery' && distance < 330) {
-        enemy.shotTimer -= dt;
-        if (enemy.shotTimer <= 0) {
-          const angle = Math.atan2(center.y - enemy.y, center.x - enemy.x);
-          state.enemyShots.push({
-            x: enemy.x,
-            y: enemy.y,
-            vx: Math.cos(angle) * 145,
-            vy: Math.sin(angle) * 145,
-            radius: 5,
-            damage: enemy.damage * 1.1,
-            color: '#ff9f4d',
-            life: 4.2
-          });
-          enemy.shotTimer = 3.2;
-        }
-      } else {
+      if (acd.enemyMovementAllowed(state, enemy, behaviorContext)) {
         enemy.x += (dx / distance) * enemy.speed * slow * dt;
         enemy.y += (dy / distance) * enemy.speed * slow * dt;
       }
 
       if (enemy.regen > 0 && enemy.hp > 0) {
         enemy.hp = Math.min(enemy.maxHp, enemy.hp + enemy.regen * dt);
-      }
-
-      if (enemy.type === 'boss' || enemy.type === 'harbinger') {
-        enemy.spawnTimer -= dt;
-        if (enemy.spawnTimer <= 0) {
-          for (let s = 0; s < 2 + Math.floor(state.threat / 4); s++) {
-            spawnEnemy(state, state.rng.random() < 0.6 ? 'swarm' : 'basic', {
-              x: enemy.x + state.rng.range(26, -26),
-              y: enemy.y + state.rng.range(26, -26)
-            });
-          }
-          enemy.spawnTimer = enemy.type === 'harbinger' ? 3.7 : 4.4;
-        }
       }
 
       if (distance < 210) pressure += 1;
@@ -325,10 +263,10 @@
         if (enemy.touchTimer <= 0) {
           damageTower(state, enemy.damage);
           enemy.touchTimer = 0.55;
-          acd.addFloatText(state, center.x + state.rng.range(38, -38), center.y + state.rng.range(38, -38), `-${Math.round(enemy.damage)}`, '#ff4d7d', 13);
+          acd.addFloatText(state, center.x + state.rng.range(38, -38), center.y + state.rng.range(38, -38), `-${Math.round(enemy.damage)}`, acd.PALETTE.enemy.red, 13);
 
           if (mutationLevel(state, 'exploders') && !acd.ENEMY_TYPES[enemy.type].boss && state.rng.random() < 0.15) {
-            acd.explode(state, enemy.x, enemy.y, 46, enemy.damage * 1.4, '#ff4d7d', true);
+            acd.explode(state, enemy.x, enemy.y, 46, enemy.damage * 1.4, acd.PALETTE.enemy.red, true);
             acd.killEnemy(state, enemy, false);
           }
         }
