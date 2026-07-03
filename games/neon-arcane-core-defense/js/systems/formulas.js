@@ -69,6 +69,44 @@
     return tower.explosiveRadius + (tower.turretModes.mortar === 'nebulaMortar' ? 36 : 22);
   }
 
+  function cameraProgressionTargets(state) {
+    if (!state) return { progress: 0, zoom: 1, enemyVisualScale: 1 };
+
+    const timeProgress = acd.clamp((state.time - 72) / 118, 0, 1);
+    const levelProgress = acd.clamp(((state.tower && state.tower.level) || 1) - 5, 0, 14) / 14;
+    const threatProgress = acd.clamp(((state.threat || 1) - 4) / 12, 0, 1);
+    const progress = Math.max(timeProgress, levelProgress, threatProgress);
+
+    return {
+      progress,
+      zoom: 1 - progress * 0.26,
+      enemyVisualScale: 1 + progress * 0.18
+    };
+  }
+
+  function updateCameraProgression(state, dt) {
+    if (!state) return null;
+    const targets = cameraProgressionTargets(state);
+    if (!state.camera) {
+      state.camera = {
+        zoom: targets.zoom,
+        targetZoom: targets.zoom,
+        enemyVisualScale: targets.enemyVisualScale,
+        targetEnemyVisualScale: targets.enemyVisualScale,
+        progression: targets.progress
+      };
+      return state.camera;
+    }
+
+    const ease = dt === undefined ? 1 : acd.clamp(dt * 1.8, 0, 1);
+    state.camera.targetZoom = targets.zoom;
+    state.camera.targetEnemyVisualScale = targets.enemyVisualScale;
+    state.camera.progression = targets.progress;
+    state.camera.zoom += (targets.zoom - state.camera.zoom) * ease;
+    state.camera.enemyVisualScale += (targets.enemyVisualScale - state.camera.enemyVisualScale) * ease;
+    return state.camera;
+  }
+
   function openingProtectionState(state) {
     if (!state) return 'none';
     if (state.time < acd.OPENING.invulnerableSeconds) return 'invulnerable';
@@ -121,6 +159,8 @@
   acd.bladeDamage = bladeDamage;
   acd.mortarDamage = mortarDamage;
   acd.mortarRadius = mortarRadius;
+  acd.cameraProgressionTargets = cameraProgressionTargets;
+  acd.updateCameraProgression = updateCameraProgression;
   acd.openingProtectionState = openingProtectionState;
   acd.pressureDisplay = pressureDisplay;
   acd.familyOutputStats = familyOutputStats;

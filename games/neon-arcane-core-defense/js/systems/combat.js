@@ -365,12 +365,20 @@
     const xpValue = acd.mutationLevel(state, 'unstableXp') ? value * 1.3 : value;
     const chunks = Math.min(6, Math.max(1, Math.round(xpValue / 6)));
     for (let i = 0; i < chunks; i++) {
+      const orbX = x + state.rng.range(14, -14);
+      const orbY = y + state.rng.range(14, -14);
+      const dx = state.center.x - orbX;
+      const dy = state.center.y - orbY;
+      const distance = Math.hypot(dx, dy) || 1;
+      const tangent = state.rng.range(22, -22);
+      const inwardSpeed = state.rng.range(125, 85);
+
       state.xpOrbs.push({
-        x: x + state.rng.range(14, -14),
-        y: y + state.rng.range(14, -14),
+        x: orbX,
+        y: orbY,
         value: xpValue / chunks,
-        vx: state.rng.range(60, -60),
-        vy: state.rng.range(60, -60),
+        vx: (dx / distance) * inwardSpeed + (-dy / distance) * tangent,
+        vy: (dy / distance) * inwardSpeed + (dx / distance) * tangent,
         life: acd.mutationLevel(state, 'unstableXp') ? 8 : 12
       });
     }
@@ -397,11 +405,9 @@
       const dy = state.center.y - orb.y;
       const distance = Math.hypot(dx, dy) || 1;
 
-      if (distance < 70 || orb.life < 3) {
-        const pull = 300;
-        orb.vx += (dx / distance) * pull * dt;
-        orb.vy += (dy / distance) * pull * dt;
-      }
+      const pull = distance < 70 || orb.life < 3 ? 300 : 190;
+      orb.vx += (dx / distance) * pull * dt;
+      orb.vy += (dy / distance) * pull * dt;
 
       orb.vx *= 0.98;
       orb.vy *= 0.98;
@@ -462,6 +468,7 @@
     }
 
     state.time += step;
+    acd.updateCameraProgression(state, step);
     state.spawnTimer -= step;
     state.bossTimer -= step;
 

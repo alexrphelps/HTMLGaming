@@ -82,6 +82,13 @@
       suppressedFamilies: new Set(),
       enemyShots: [],
       threat: 1,
+      camera: {
+        zoom: 1,
+        targetZoom: 1,
+        enemyVisualScale: 1,
+        targetEnemyVisualScale: 1,
+        progression: 0
+      },
       safetyPulseTimer: acd.OPENING.safetyPulseCooldown,
       kills: 0,
       pendingUpgrades: [],

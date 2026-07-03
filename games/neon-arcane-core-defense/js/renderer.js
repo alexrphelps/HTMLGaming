@@ -70,16 +70,18 @@
     }
 
     function worldToScreen(state, point) {
+      const zoom = state && state.camera ? state.camera.zoom || 1 : 1;
       return {
-        x: width / 2 + point.x,
-        y: height / 2 + point.y
+        x: width / 2 + point.x * zoom,
+        y: height / 2 + point.y * zoom
       };
     }
 
     function screenToWorld(state, point) {
+      const zoom = state && state.camera ? state.camera.zoom || 1 : 1;
       return {
-        x: point.x - width / 2,
-        y: point.y - height / 2
+        x: (point.x - width / 2) / zoom,
+        y: (point.y - height / 2) / zoom
       };
     }
 
@@ -107,9 +109,12 @@
       state.shakePower = shakePower * 0.86;
       if (state.shakePower < 0.1) state.shakePower = 0;
 
+      const zoom = state.camera ? state.camera.zoom || 1 : 1;
+
       drawBackground(state, state.time);
       ctx.save();
       ctx.translate(width / 2 + dx, height / 2 + dy);
+      ctx.scale(zoom, zoom);
       drawPressureRings(state);
       drawMines(state);
       drawXpOrbs(state);
@@ -386,14 +391,16 @@
     }
 
     function drawEnemies(state) {
+      const visualScale = state.camera ? state.camera.enemyVisualScale || 1 : 1;
       for (const enemy of state.enemies) {
+        const visualRadius = enemy.radius * visualScale;
         ctx.save();
         ctx.translate(enemy.x, enemy.y);
         ctx.rotate(state.time * 0.8 + enemy.radius);
-        drawPolygon(0, 0, enemy.radius, enemy.shape, 'rgba(9, 12, 24, .9)', enemy.color, 2);
+        drawPolygon(0, 0, visualRadius, enemy.shape, 'rgba(9, 12, 24, .9)', enemy.color, 2);
         if (enemy.shield > 0) {
           ctx.beginPath();
-          ctx.arc(0, 0, enemy.radius + 5, 0, acd.TAU);
+          ctx.arc(0, 0, visualRadius + 5, 0, acd.TAU);
           ctx.strokeStyle = 'rgba(255,241,118,.62)';
           ctx.lineWidth = 2;
           ctx.stroke();
@@ -403,9 +410,9 @@
         const pct = acd.clamp(enemy.hp / enemy.maxHp, 0, 1);
         if (pct < 0.96 || enemy.type === 'boss' || enemy.type === 'harbinger') {
           ctx.fillStyle = 'rgba(0,0,0,.45)';
-          ctx.fillRect(enemy.x - enemy.radius, enemy.y - enemy.radius - 10, enemy.radius * 2, 4);
+          ctx.fillRect(enemy.x - visualRadius, enemy.y - visualRadius - 10, visualRadius * 2, 4);
           ctx.fillStyle = enemy.type === 'boss' ? '#ffffff' : '#ff335c';
-          ctx.fillRect(enemy.x - enemy.radius, enemy.y - enemy.radius - 10, enemy.radius * 2 * pct, 4);
+          ctx.fillRect(enemy.x - visualRadius, enemy.y - visualRadius - 10, visualRadius * 2 * pct, 4);
         }
       }
     }

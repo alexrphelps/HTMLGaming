@@ -19,8 +19,9 @@
 
   function visibleWorldBounds(state, margin) {
     const pad = margin || 0;
-    const halfWidth = state.bounds.width / 2;
-    const halfHeight = state.bounds.height / 2;
+    const zoom = state && state.camera ? state.camera.zoom || 1 : 1;
+    const halfWidth = state.bounds.width / (2 * zoom);
+    const halfHeight = state.bounds.height / (2 * zoom);
     return {
       left: -halfWidth - pad,
       right: halfWidth + pad,

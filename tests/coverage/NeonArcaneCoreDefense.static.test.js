@@ -63,6 +63,7 @@ function createCanvasContext() {
     save: noop,
     restore: noop,
     translate: noop,
+    scale: noop,
     rotate: noop,
     setLineDash: noop,
     fillText: noop,
@@ -540,6 +541,15 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     expect(state.bossesDefeated).toBe(1);
     expect(state.xpOrbs.some(orb => orb.value >= acd.ENEMY_TYPES.boss.xp / 6)).toBe(true);
 
+    state.xpOrbs = [];
+    acd.dropXp(state, 220, 0, 6);
+    const droppedOrb = state.xpOrbs[0];
+    const distanceBefore = Math.hypot(droppedOrb.x - state.center.x, droppedOrb.y - state.center.y);
+    const inwardVelocity = (state.center.x - droppedOrb.x) * droppedOrb.vx + (state.center.y - droppedOrb.y) * droppedOrb.vy;
+    expect(inwardVelocity).toBeGreaterThan(0);
+    acd.updateCombat(state, 0.05);
+    expect(Math.hypot(droppedOrb.x - state.center.x, droppedOrb.y - state.center.y)).toBeLessThan(distanceBefore);
+
     const hpBefore = state.tower.hp;
     state.tower.shield = 10;
     acd.damageTower(state, 8);
@@ -597,6 +607,38 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     expect(app.canvas.style.height).toBe('');
     expect(app.canvas.width).toBe(1260);
     expect(app.canvas.height).toBe(840);
+  });
+
+  test('mid and late game camera progression expands visible world while enemies remain readable', () => {
+    const context = loadBootstrapContext();
+    const acd = context.window.NeonArcaneCoreDefense;
+    const app = acd.bootstrap(context.document, context.window);
+    app.startRun(7878);
+
+    expect(acd.cameraProgressionTargets(app.state)).toEqual({
+      progress: 0,
+      zoom: 1,
+      enemyVisualScale: 1
+    });
+    expect(acd.visibleWorldBounds(app.state, 0)).toEqual({
+      left: -480,
+      right: 480,
+      top: -320,
+      bottom: 320
+    });
+
+    app.state.time = 190;
+    app.state.tower.level = 16;
+    app.state.threat = 13;
+    const targets = acd.cameraProgressionTargets(app.state);
+    acd.updateCameraProgression(app.state);
+
+    expect(targets.progress).toBe(1);
+    expect(app.state.camera.zoom).toBeCloseTo(0.74, 5);
+    expect(app.state.camera.enemyVisualScale).toBeCloseTo(1.18, 5);
+    expect(acd.visibleWorldBounds(app.state, 0).right).toBeGreaterThan(640);
+    expect(app.renderer.worldToScreen(app.state, { x: 100, y: 0 })).toEqual({ x: 554, y: 320 });
+    expect(app.renderer.screenToWorld(app.state, { x: 554, y: 320 })).toEqual({ x: 100, y: 0 });
   });
 
   test('tower side panel renders unlocked weapons, turret modes, and relics', () => {
