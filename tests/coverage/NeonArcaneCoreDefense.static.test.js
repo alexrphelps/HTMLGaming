@@ -75,7 +75,6 @@ function installDom() {
   document.body.innerHTML = `
     <canvas id="game"></canvas>
     <div class="hud">
-      <i id="hpBar"></i>
       <i id="xpBar"></i>
       <b id="levelText"></b>
       <b id="killsText"></b>
@@ -85,6 +84,11 @@ function installDom() {
       <b id="pressureText"></b>
       <span id="buildText"></span>
       <span id="mutationText"></span>
+    </div>
+    <div class="vitalityPanel">
+      <i id="hpBar"></i>
+      <b id="hpText"></b>
+      <div id="shieldRow"><i id="shieldBar"></i><b id="shieldText"></b></div>
     </div>
     <div id="startOverlay" class="overlay show">
       <button id="startBtn"></button>
@@ -144,6 +148,8 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     const html = fs.readFileSync(gamePath, 'utf8');
     expect(html).toContain('<link rel="stylesheet" href="css/style.css">');
     expect(html).toContain('class="game-shell"');
+    expect(html).toContain('class="panel vitalityPanel"');
+    expect(html).toContain('id="shieldBar"');
     expect(html).toContain('id="towerStatsPanel"');
     expect(html).not.toMatch(/<style[\s>]/);
     expect(html).not.toMatch(/<script>([\s\S]*?)<\/script>/);
@@ -346,6 +352,8 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     state.bossTimer = 999;
 
     expect(acd.applyUpgrade(state, 'bladeUnlock', 'rare')).toBe(true);
+    expect(acd.bladeCount(state)).toBe(1);
+    expect(acd.bladeOrbitRadius(state)).toBeGreaterThan(150);
     state.tower.level = 3;
     state.weaponFamilies.blades.level = 3;
     expect(acd.applyUpgrade(state, 'cryoSerrations', 'rare')).toBe(true);
@@ -582,6 +590,13 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
 
     expect(app.state.totalDamageDealt).toBeCloseTo(expectedDamage, 5);
     expect(app.hud.damageText.textContent).toBe(String(Math.floor(expectedDamage)));
+    expect(app.hud.hpText.textContent).toBe(`${Math.ceil(app.state.tower.hp)} / ${Math.ceil(app.state.tower.maxHp)}`);
+    expect(app.hud.shieldText.textContent).toBe(`${Math.ceil(app.state.tower.shield)} / ${Math.ceil(Math.max(65, app.state.tower.shield, app.state.tower.maxHp * 0.35))}`);
+    expect(app.hud.vitalityPanel.classList.contains('shield-active')).toBe(true);
+
+    app.state.tower.shield = 0;
+    acd.updateHud(app.state, app.hud);
+    expect(app.hud.vitalityPanel.classList.contains('shield-active')).toBe(false);
   });
 
   test('renderer keeps logical core stable across browser zoom style resizes', () => {

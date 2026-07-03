@@ -6,6 +6,11 @@
   function getHudDom(documentRef) {
     return {
       hpBar: documentRef.getElementById('hpBar'),
+      hpText: documentRef.getElementById('hpText'),
+      shieldRow: documentRef.getElementById('shieldRow'),
+      shieldBar: documentRef.getElementById('shieldBar'),
+      shieldText: documentRef.getElementById('shieldText'),
+      vitalityPanel: documentRef.querySelector('.vitalityPanel'),
       xpBar: documentRef.getElementById('xpBar'),
       levelText: documentRef.getElementById('levelText'),
       killsText: documentRef.getElementById('killsText'),
@@ -88,6 +93,14 @@
 
     const tower = state.tower;
     dom.hpBar.style.width = `${acd.clamp(tower.hp / tower.maxHp, 0, 1) * 100}%`;
+    if (dom.hpText) dom.hpText.textContent = `${Math.ceil(Math.max(0, tower.hp))} / ${Math.ceil(tower.maxHp)}`;
+    if (dom.shieldBar && dom.shieldText && dom.vitalityPanel) {
+      const shield = Math.max(0, tower.shield || 0);
+      const shieldReference = Math.max(65, shield, tower.maxHp * 0.35);
+      dom.shieldBar.style.width = `${acd.clamp(shield / shieldReference, 0, 1) * 100}%`;
+      dom.shieldText.textContent = `${Math.ceil(shield)} / ${Math.ceil(shieldReference)}`;
+      dom.vitalityPanel.classList.toggle('shield-active', shield > 0.5);
+    }
     dom.xpBar.style.width = `${acd.clamp(tower.xp / tower.xpNext, 0, 1) * 100}%`;
     dom.levelText.textContent = tower.level;
     dom.killsText.textContent = state.kills;

@@ -41,12 +41,12 @@
 
   function bladeCount(state) {
     const tower = state.tower;
-    return Math.max(2, 2 + Math.floor(tower.blades * 0.85) + (tower.turretModes.blades === 'razorHalo' ? 1 : 0));
+    return Math.max(1, 1 + Math.floor(Math.max(0, tower.blades - 1) * 0.85) + (tower.turretModes.blades === 'razorHalo' ? 1 : 0));
   }
 
   function bladeOrbitRadius(state) {
     const tower = state.tower;
-    return 138 + Math.min(52, tower.blades * 8) + (tower.turretModes.blades === 'razorHalo' ? 28 : 0);
+    return 150 + Math.min(52, tower.blades * 8) + (tower.turretModes.blades === 'razorHalo' ? 28 : 0);
   }
 
   function bladeHitRadius(state) {

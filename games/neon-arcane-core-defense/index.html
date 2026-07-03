@@ -15,7 +15,6 @@
     <div class="panel statusPanel">
       <div class="title">Neon Arcane Core Defense</div>
       <div class="stats">
-        <div class="statBar"><span>HP</span><span class="bar hp"><i id="hpBar"></i></span></div>
         <div class="statBar"><span>XP</span><span class="bar"><i id="xpBar"></i></span></div>
         <div class="statPill"><span>LVL</span><b id="levelText">1</b></div>
         <div class="statPill"><span>KILLS</span><b id="killsText">0</b></div>
@@ -29,6 +28,19 @@
       <div><span class="build">Build:</span> <span id="buildText">Awakening Core</span></div>
       <div><span class="mutations">Mutations:</span> <span id="mutationText">None yet</span></div>
       <div class="controlCopy">Choose upgrades with mouse or keys 1/2/3. Press P to pause. Press R after defeat.</div>
+    </div>
+  </div>
+
+  <div class="panel vitalityPanel" aria-label="Tower vitality">
+    <div class="vitalRow">
+      <span>HP</span>
+      <span class="bar hp"><i id="hpBar"></i></span>
+      <b id="hpText">210 / 210</b>
+    </div>
+    <div id="shieldRow" class="vitalRow shieldRow">
+      <span>SHIELD</span>
+      <span class="bar shield"><i id="shieldBar"></i></span>
+      <b id="shieldText">65 / 74</b>
     </div>
   </div>
 

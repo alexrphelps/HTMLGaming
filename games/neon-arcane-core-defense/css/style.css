@@ -46,7 +46,7 @@ canvas {
   left: 14px;
   right: 14px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(280px, .46fr);
   gap: var(--hud-gap);
   pointer-events: none;
   z-index: 4;
@@ -76,7 +76,7 @@ canvas {
 
 .stats {
   display: grid;
-  grid-template-columns: minmax(180px, 1.25fr) minmax(180px, 1.25fr) repeat(6, minmax(78px, .5fr));
+  grid-template-columns: minmax(190px, 1.35fr) repeat(6, minmax(78px, .62fr)) minmax(112px, .76fr);
   gap: 10px;
   align-items: stretch;
   font-size: 13px;
@@ -136,12 +136,16 @@ canvas {
   background: linear-gradient(90deg, var(--danger), var(--gold), var(--good));
 }
 
+.bar.shield > i {
+  background: linear-gradient(90deg, #1d8dff, var(--cyan), #ffffff);
+  box-shadow: 0 0 14px rgba(104, 245, 255, .95);
+}
+
 .rightHud {
-  position: fixed;
-  left: 14px;
-  bottom: 14px;
-  width: var(--side-panel-width);
   min-width: 0;
+  display: grid;
+  align-content: center;
+  gap: 7px;
   font-size: 12px;
   line-height: 1.45;
 }
@@ -156,7 +160,46 @@ canvas {
 
 .controlCopy {
   color: var(--muted);
-  margin-top: 6px;
+}
+
+.vitalityPanel {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  width: min(520px, calc(100vw - 28px));
+  transform: translateX(-50%);
+  display: grid;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.vitalRow {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 92px;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+}
+
+.vitalRow > span:first-child {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: .1em;
+}
+
+.vitalRow b {
+  color: var(--text);
+  font-size: 12px;
+  text-align: right;
+}
+
+.shieldRow {
+  display: none;
+}
+
+.vitalityPanel.shield-active .shieldRow {
+  display: grid;
 }
 
 .towerStatsPanel {
@@ -421,11 +464,19 @@ button.secondary {
   }
 
   .rightHud {
-    display: none;
+    font-size: 11px;
   }
 
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vitalityPanel {
+    bottom: 10px;
+  }
+
+  .vitalRow {
+    grid-template-columns: 62px minmax(0, 1fr) 78px;
   }
 
   .towerStatsPanel {
