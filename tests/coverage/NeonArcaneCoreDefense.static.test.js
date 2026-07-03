@@ -15,6 +15,7 @@ const expectedScripts = [
   'js/core/rng.js',
   'js/config.js',
   'js/state.js',
+  'js/audio.js',
   'js/systems/formulas.js',
   'js/systems/enemyBehaviors.js',
   'js/systems/enemies.js',
@@ -84,6 +85,7 @@ function installDom() {
       <b id="pressureText"></b>
       <span id="buildText"></span>
       <span id="mutationText"></span>
+      <input id="volumeSlider" type="range" value="55">
     </div>
     <div class="vitalityPanel">
       <i id="hpBar"></i>
@@ -151,6 +153,7 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     expect(html).toContain('class="panel vitalityPanel"');
     expect(html).toContain('id="shieldBar"');
     expect(html).toContain('id="towerStatsPanel"');
+    expect(html).toContain('id="volumeSlider"');
     expect(html).not.toMatch(/<style[\s>]/);
     expect(html).not.toMatch(/<script>([\s\S]*?)<\/script>/);
     expect([...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(match => match[1])).toEqual(expectedScripts);

@@ -11,6 +11,7 @@
       this.renderer = acd.createRenderer(this.canvas, this.window);
       this.hud = acd.getHudDom(this.document);
       this.dom = acd.getOverlayDom(this.document);
+      this.audio = acd.createAudio(this.window);
       this.state = null;
       this.rafId = null;
       this.lastFrame = 0;
@@ -32,6 +33,9 @@
         width: this.window.innerWidth || 960,
         height: this.window.innerHeight || 640
       });
+      this.state.audio = this.audio;
+      this.audio.ensureContext();
+      this.audio.play('start');
       acd.syncDrones(this.state);
       acd.hideAllOverlays(this.dom);
       this.lastFrame = this.window.performance && this.window.performance.now ? this.window.performance.now() : 0;
@@ -42,6 +46,7 @@
 
     chooseUpgrade(upgradeId) {
       if (!this.state || !acd.chooseUpgrade(this.state, upgradeId)) return false;
+      this.audio.play('upgrade');
       this.dom.upgradeOverlay.classList.remove('show');
       acd.updateHud(this.state, this.hud);
       this.lastMode = this.state.mode;

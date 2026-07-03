@@ -119,6 +119,7 @@
       family: options.family || 'railgun',
       hit: new Set()
     });
+    acd.playSound(state, 'shot', options.family === 'chakram' ? 1.35 : 1);
   }
 
   function muzzleFlash(state, angle) {
@@ -167,6 +168,7 @@
     addFloatText(state, state.center.x, state.center.y - 112, label || 'AEGIS PULSE', '#68f5ff', 16);
     state.beams.push({ x1: state.center.x - 85, y1: state.center.y, x2: state.center.x + 85, y2: state.center.y, life: 0.22, maxLife: 0.22, color: '#68f5ff', width: 5 });
     burst(state, state.center.x, state.center.y, 32, '#68f5ff', 1.2);
+    acd.playSound(state, 'pulse', 1.7);
     state.safetyPulseTimer = acd.OPENING.safetyPulseCooldown;
   }
 
@@ -282,6 +284,7 @@
       if (!next) break;
       used.add(next.id);
       state.beams.push({ x1: current.x, y1: current.y, x2: next.x, y2: next.y, life: 0.14, maxLife: 0.14, color: '#68f5ff', width: 2 });
+      acd.playSound(state, 'beam', 0.75);
       damageEnemy(state, next, state.tower.damage * 0.42, { noText: true, source: 'chain', family: 'storm' });
       current = next;
     }
@@ -290,6 +293,7 @@
   function explode(state, x, y, radius, damage, color, harmsTower, ignoreId) {
     state.particles.push({ type: 'ring', x, y, r: 2, max: radius, life: 0.35, maxLife: 0.35, color });
     burst(state, x, y, 18, color, 1.8);
+    acd.playSound(state, 'blast', radius > 58 ? 1.45 : 1);
 
     for (const enemy of [...state.enemies]) {
       if (enemy.id === ignoreId) continue;
@@ -357,6 +361,7 @@
     if (shouldReward) {
       state.kills++;
       if (acd.ENEMY_TYPES[enemy.type] && acd.ENEMY_TYPES[enemy.type].boss) state.bossesDefeated = (state.bossesDefeated || 0) + 1;
+      acd.playSound(state, 'enemyDestroyed', acd.ENEMY_TYPES[enemy.type] && acd.ENEMY_TYPES[enemy.type].boss ? 2.2 : 1);
       dropXp(state, enemy.x, enemy.y, enemy.xp * state.tower.xpGain);
     }
   }
@@ -393,6 +398,7 @@
       tower.level++;
       tower.xpNext = Math.floor(tower.xpNext * 1.18 + 8);
       acd.generateUpgradeChoices(state);
+      acd.playSound(state, 'levelUp', 1.8);
       state.mode = 'levelUp';
     }
   }
@@ -416,6 +422,7 @@
 
       if (distance < 34 || orb.life <= 0) {
         collectXP(state, orb.value);
+        acd.playSound(state, 'xp', Math.min(1.4, 0.75 + orb.value / 14));
         sparkle(state, state.center.x + state.rng.range(28, -28), state.center.y + state.rng.range(28, -28), '#5dff9f', 1.1);
         state.xpOrbs.splice(i, 1);
       }

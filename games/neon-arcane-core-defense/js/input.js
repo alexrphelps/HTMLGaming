@@ -11,6 +11,13 @@
       listeners.push(() => target.removeEventListener(type, handler));
     }
 
+    if (app.hud.volumeSlider && app.audio) {
+      app.hud.volumeSlider.value = Math.round(app.audio.volume * 100);
+      listen(app.hud.volumeSlider, 'input', event => {
+        app.audio.setVolume(Number(event.target.value) / 100);
+      });
+    }
+
     listen(app.dom.startBtn, 'click', () => app.startRun());
     listen(app.dom.restartBtn, 'click', () => app.startRun());
     listen(app.dom.howBtn, 'click', () => {

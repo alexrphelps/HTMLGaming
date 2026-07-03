@@ -27,6 +27,10 @@
     <div class="panel rightHud">
       <div><span class="build">Build:</span> <span id="buildText">Awakening Core</span></div>
       <div><span class="mutations">Mutations:</span> <span id="mutationText">None yet</span></div>
+      <label class="volumeControl" for="volumeSlider">
+        <span>Volume</span>
+        <input id="volumeSlider" type="range" min="0" max="100" value="55" aria-label="Sound volume">
+      </label>
       <div class="controlCopy">Choose upgrades with mouse or keys 1/2/3. Press P to pause. Press R after defeat.</div>
     </div>
   </div>
@@ -102,6 +106,7 @@
   <script src="js/core/rng.js"></script>
   <script src="js/config.js"></script>
   <script src="js/state.js"></script>
+  <script src="js/audio.js"></script>
   <script src="js/systems/formulas.js"></script>
   <script src="js/systems/enemyBehaviors.js"></script>
   <script src="js/systems/enemies.js"></script>

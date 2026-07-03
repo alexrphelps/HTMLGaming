@@ -86,6 +86,7 @@
       if (target) {
         const sniperMode = tower.turretModes.sniper === 'oracleSniper';
         state.beams.push({ x1: state.center.x, y1: state.center.y, x2: target.x, y2: target.y, life: 0.22, maxLife: 0.22, color: sniperMode ? acd.PALETTE.player.violet : acd.PALETTE.player.teal, width: sniperMode ? 6 : 5 });
+        acd.playSound(state, 'beam', sniperMode ? 1.45 : 1.2);
         acd.damageEnemy(state, target, acd.sniperDamage(state), { crit: true, explosive: tower.explosiveRadius * 1.25, source: 'sniper', family: 'sniper' });
         if (acd.hasEvolution(state, 'sniper', 'glassStar')) {
           acd.explode(state, target.x, target.y, 58, tower.damage * 1.2, acd.PALETTE.player.purple, false, target.id);
@@ -106,6 +107,7 @@
       const target = acd.findTarget(state, tower.range * 0.78);
       if (!target) return;
       state.beams.push({ x1: state.center.x, y1: state.center.y, x2: target.x, y2: target.y, life: 0.08, maxLife: 0.08, color: acd.PALETTE.player.purple, width: 2 + tower.laser * 0.12 });
+      acd.playSound(state, 'beam', 0.55);
       acd.damageEnemy(state, target, tower.laser * dt, { noText: true, source: 'laser', family: 'laser' });
       if (acd.hasEvolution(state, 'laser', 'splitBeam') || tower.turretModes.laser === 'latticeLaser') {
         const next = acd.nearestEnemy(state, target, 220, new Set([target.id]));
@@ -281,6 +283,7 @@
       if (target) {
         const mortarMode = tower.turretModes.mortar === 'nebulaMortar';
         state.beams.push({ x1: state.center.x, y1: state.center.y, x2: target.x, y2: target.y, life: 0.18, maxLife: 0.18, color: mortarMode ? acd.PALETTE.player.violet : acd.PALETTE.player.blue, width: 3 });
+        acd.playSound(state, 'beam', mortarMode ? 1.25 : 1);
         acd.explode(state, target.x, target.y, acd.mortarRadius(state), acd.mortarDamage(state), mortarMode ? acd.PALETTE.player.purple : acd.PALETTE.player.blue, false);
         if (acd.hasEvolution(state, 'mortar', 'prismCataclysm')) {
           state.particles.push({ type: 'ring', x: target.x, y: target.y, r: 2, max: tower.explosiveRadius + 46, life: 0.8, maxLife: 0.8, color: acd.PALETTE.player.teal });
@@ -302,6 +305,7 @@
         const shieldSpend = Math.min(tower.shield, 6 + tower.aegisLance * 2);
         tower.shield -= shieldSpend;
         state.beams.push({ x1: state.center.x, y1: state.center.y, x2: target.x, y2: target.y, life: 0.16, maxLife: 0.16, color: acd.PALETTE.player.blue, width: 4 });
+        acd.playSound(state, 'pulse', 0.9);
         acd.damageEnemy(state, target, (tower.damage * tower.aegisLance + shieldSpend * 1.2) * (tower.turretModes.aegis === 'mirrorAegis' ? 1.25 : 1), { noText: true, source: 'aegisLance', family: 'aegis' });
       }
       tower.aegisTimer = Math.max(1.4, 4.5 - tower.aegisLance * 0.35);

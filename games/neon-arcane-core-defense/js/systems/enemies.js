@@ -196,7 +196,10 @@
       }
     }
 
-    if (remaining > 0) tower.hp -= remaining;
+    if (remaining > 0) {
+      tower.hp -= remaining;
+      acd.playSound(state, 'hit', 1 + remaining / 18);
+    }
     if (state.time < acd.OPENING.protectedSeconds && tower.hp < acd.OPENING.safeHpFloor) {
       tower.hp = acd.OPENING.safeHpFloor;
       if (acd.triggerSafetyPulse) acd.triggerSafetyPulse(state, 'OPENING AEGIS');

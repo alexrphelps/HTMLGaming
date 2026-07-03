@@ -162,6 +162,27 @@ canvas {
   color: var(--muted);
 }
 
+.volumeControl {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  pointer-events: auto;
+}
+
+.volumeControl span {
+  color: var(--cyan);
+  font-size: 11px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.volumeControl input {
+  width: 100%;
+  accent-color: var(--cyan);
+}
+
 .vitalityPanel {
   position: fixed;
   left: 50%;

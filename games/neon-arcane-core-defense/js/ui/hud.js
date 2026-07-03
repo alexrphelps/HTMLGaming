@@ -20,6 +20,7 @@
       pressureText: documentRef.getElementById('pressureText'),
       buildText: documentRef.getElementById('buildText'),
       mutationText: documentRef.getElementById('mutationText'),
+      volumeSlider: documentRef.getElementById('volumeSlider'),
       towerStatsPanel: documentRef.getElementById('towerStatsPanel'),
       towerStatsList: documentRef.getElementById('towerStatsList'),
       relicStatsList: documentRef.getElementById('relicStatsList')
