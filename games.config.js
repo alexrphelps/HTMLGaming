@@ -69,6 +69,24 @@ window.GAMEHUB_GAMES = [
         libraryList: 'polished'
     },
     {
+        folder: 'arcane-core-defence',
+        name: 'Arcane Core Defense',
+        description: 'Draft upgrades for an auto-firing neon arcane reactor as mutating geometric hordes close in from every edge.',
+        category: 'Strategy',
+        difficulty: 'Medium',
+        icon: 'ACD',
+        tags: ['2d', 'tower-defense', 'roguelite', 'survival', 'upgrades', 'neon', 'canvas'],
+        version: '1.0.0',
+        author: 'GameHub',
+        estimatedPlayTime: 18,
+        aiEffortRating: 4,
+        defaultRating: 3,
+        input: 'Keyboard + Mouse',
+        rendering: 'Canvas',
+        saveSupport: 'None',
+        libraryList: 'ai-slope'
+    },
+    {
         folder: 'Cellvive',
         name: 'Cellvive',
         description: 'Survive as a blob-like cell. Eat smaller cells to grow while avoiding bigger ones.',

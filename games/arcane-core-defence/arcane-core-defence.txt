@@ -1,0 +1,786 @@
+# Arcane Core Defense
+
+## Game Design Document
+
+## 1. Core Concept
+
+**Arcane Core Defense** is a single-screen roguelite tower defence survival game where the player protects a central magical-technological core from endless waves of enemies.
+
+The player does not directly move or manually aim. Instead, the tower automatically attacks enemies while the player shapes the run through upgrade choices. Each level-up offers three random upgrades, allowing the tower to evolve into a unique build every run.
+
+The fantasy is simple:
+
+> A lone arcane energy core stands in the middle of a dark neon void, defending reality against corrupted geometric invaders.
+
+The game blends:
+
+* Idle tower defence
+* Roguelite upgrade drafting
+* Bullet-hell spectacle
+* Sci-fi neon visuals
+* Fantasy magic effects
+* Endless survival pressure
+
+The goal is to survive as long as possible while creating an increasingly powerful and visually chaotic defensive tower. Ensuring choices matter and make a difference for the enemy mutations that occur.
+---
+
+## 2. Game Identity
+
+### Genre
+
+Idle roguelite tower defence survival.
+
+### Theme
+
+Sci-fi neon mixed with fantasy magic.
+
+The world should feel like ancient magic has been fused with advanced alien technology. The tower is not just a gun turret; it is a glowing arcane machine, powered by runes, plasma, crystals, and unstable cosmic energy.
+
+### Tone
+
+Fast, readable, stylish, escalating, slightly chaotic.
+
+The early game should feel safe and empowering. The mid-game should feel like the player is building a unique machine. The late game should feel overwhelming but spectacular.
+
+---
+
+## 3. Player Fantasy
+
+The player fantasy is:
+
+> “I am not controlling a soldier. I am designing an impossible magical war machine.”
+
+The player should feel clever when upgrade combinations work together. A run should feel satisfying because the tower becomes something unqiuely specific:
+
+* A machine-gun plasma core
+* A lightning storm tower
+* A flaming magical fortress
+* A sniper-like death beam
+* A drone-commanding command spire
+* A greedy XP-scaling engine
+* A close-range arcane blender
+
+The tower starts humble, but by the end of a good run it should look and feel absurdly powerful.
+
+---
+
+## 4. Core Gameplay Loop
+
+The main loop is:
+
+1. Enemies spawn from the outer edges of the arena.
+2. Enemies move toward the central tower.
+3. The tower automatically fires at enemies.
+4. Killed enemies drop XP orbs, which slowly fly towards the player tower.
+5. XP fills the level bar.
+6. When the player levels up, the game pauses.
+7. The player chooses one of three random upgrades.
+8. The tower gains new power or new behaviour.
+9. Enemy pressure increases over time.
+10. The player survives until the tower is destroyed.
+
+The player’s main decision is not moment-to-moment movement. The main decision is build direction.
+
+Every upgrade choice should make the player ask:
+
+> “What kind of tower am I becoming?”
+
+---
+
+## 5. Start-of-Game Design
+
+The opening should be intentionally forgiving.
+
+The first minute is not meant to test the player harshly. It is meant to teach the fantasy:
+
+* The tower shoots automatically.
+* Enemies approach from the edges.
+* Kills produce XP.
+* Level-ups offer upgrade cards.
+* The player starts forming a build.
+
+The player should almost never die in the first minute unless they intentionally ignore the game.
+
+### Early Game Feel
+
+The start should feel like:
+
+> “I am safe, but I can see the danger growing.”
+
+Early enemies should be weak enough that the starting weapon reliably kills them before they reach the tower. The first upgrades should arrive quickly so the player feels the roguelite hook immediately.
+
+---
+
+## 6. Tower Design
+
+The tower is the heart of the game.
+
+It should visually combine:
+
+* A sci-fi energy reactor
+* A magical crystal
+* A defensive turret
+* A rune-inscribed arcane core
+* A neon command beacon
+
+
+### Tower Feel
+
+At the start, the tower should feel modest:
+
+* One slow automatic weapon
+* Basic damage
+* A vulnerable but stable core
+
+Over time, it should become visually layered:
+
+* More projectiles
+* Orbiting drones
+* Aura rings
+* Lightning effects
+* Explosions
+* Magic pulses
+* Defensive shields
+* Glowing runes
+* Chaotic projectile patterns
+
+The tower’s visual complexity should reflect the player’s build progress.
+
+---
+
+## 7. Enemy Design
+
+Enemies represent corrupted entities invading from outside the arena.
+
+They should be visually simple but distinct. Readability matters more than detail.
+
+Enemy types should feel like different pressures on the tower.
+
+### Basic Enemy
+
+The standard invader.
+
+Purpose:
+
+* Teaches the core loop
+* Provides XP
+* Creates baseline pressure
+
+Feel:
+
+* Simple
+* Predictable
+* Easy to kill early
+
+### Fast Enemy
+
+A weaker but quicker enemy.
+
+Purpose:
+
+* Tests range and fire rate
+* Punishes slow heavy builds
+* Creates sudden panic
+
+Feel:
+
+* Light
+* Sharp
+* Annoying but fragile
+
+### Tank Enemy
+
+A slow, durable enemy.
+
+Purpose:
+
+* Tests damage scaling
+* Encourages piercing, explosions, or heavy weapons
+
+Feel:
+
+* Heavy
+* Ominous
+* Hard to stop once close
+
+### Swarm Enemy
+
+A tiny enemy that appears in groups.
+
+Purpose:
+
+* Tests multi-shot, AoE, aura, and chain effects
+* Makes the screen feel alive
+
+Feel:
+
+* Fragile
+* Numerous
+* Overwhelming in groups
+
+### Splitter Enemy
+
+An enemy that breaks into smaller enemies when defeated.
+
+Purpose:
+
+* Creates surprise pressure
+* Makes AoE and target priority matter
+
+Feel:
+
+* Tricksy
+* Magical
+* Dangerous when mishandled
+
+### Boss Enemy
+
+A large periodic threat.
+
+Purpose:
+
+* Acts as a build check
+* Creates milestone moments
+* Breaks up the endless flow
+
+Feel:
+
+* Slow but terrifying
+* Visually dominant
+* Worth a large reward
+
+---
+
+## 8. Enemy Mutation System
+
+As time passes, the enemy horde evolves.
+
+Mutations are global changes that make new enemies more dangerous. They should appear occasionally, not constantly, so the player can understand each new threat.
+
+Possible mutations:
+
+* Enemies move faster.
+* Enemies gain more health.
+* Some enemies become shielded.
+* Some enemies split on death.
+* Some enemies regenerate.
+* Some enemies explode near the tower.
+* More enemies spawn in groups.
+* Bosses arrive with escorts.
+
+Mutations should feel like the enemy force is adapting to the player.
+
+The best mutation design creates tension without feeling unfair.
+
+---
+
+## 9. Upgrade System
+
+The upgrade system is the main source of player agency.
+
+On level-up, the player chooses one of three upgrades. These choices should pause the action and give the player a moment to think.
+
+Each upgrade should feel like one of three things:
+
+1. A direct improvement.
+2. A new weapon behaviour.
+3. A build-defining transformation.
+
+A good upgrade choice should feel exciting even when it is simple.
+
+---
+
+## 11. Upgrade Categories
+
+### Stat Upgrades
+
+These are reliable and easy to understand.
+
+Examples:
+
+* Increased damage
+* Faster fire rate
+* Better XP gain
+* Higher critical chance
+* More projectiles
+
+These upgrades are important because they keep the game accessible.
+
+### Weapon Behaviour Upgrades
+
+These change how the tower fights.
+
+Examples:
+
+* Bullets pierce enemies.
+* Bullets explode on impact.
+* Shots bounce between targets.
+* Every few shots fire a beam.
+* Projectiles split.
+* Shots apply burning.
+* Shots apply slowing.
+* Critical hits trigger lightning.
+
+These upgrades make runs feel different.
+
+### Defensive Upgrades
+
+These help the tower survive pressure.
+
+Examples:
+
+* Larger shield
+* Emergency pulse when surrounded
+* Damage reduction
+* Regeneration
+* Close-range flame ring
+* Close-range Slowing field
+
+These are important because not every build should be pure damage.
+
+### Companion Upgrades
+
+These add independent defensive tools.
+
+Examples:
+
+* Orbiting drones
+* Arcane satellites
+* Magic familiars
+* Plasma sentries
+* Rune spirits
+* Defensive crystals
+
+Companions should make the tower feel more alive and more magical.
+
+---
+
+## 12. Upgrade Rarity
+
+Upgrades can have rarity tiers to create excitement.
+
+### Common
+
+Small, reliable improvements.
+
+Example:
+
+> +10% damage
+
+### Rare
+
+Stronger upgrades or useful behaviours.
+
+Example:
+
+> Bullets pierce one enemy.
+
+### Epic
+
+Build-shaping effects.
+
+Example:
+
+> Shots explode and damage nearby enemies.
+
+### Legendary
+
+Run-defining powers.
+
+Example:
+
+> Every tenth shot becomes a massive arcane beam.
+
+Rarity helps create emotional spikes. The player should feel lucky when a powerful upgrade appears.
+
+---
+
+## 13. Level-Up Card Design
+
+Upgrade choices should be presented as cards.
+
+Each card should clearly communicate:
+
+* Upgrade name
+* Upgrade rarity
+* What it does
+* What kind of build it supports
+
+Card names should feel thematic.
+
+Examples:
+
+### Plasma Rifling
+
+Increases projectile speed and range.
+
+### Rune-Fed Barrel
+
+Increases fire rate.
+
+### Astral Fragmentation
+
+Projectiles split or create additional shots.
+
+### Thunder Sigil
+
+Shots have a chance to chain lightning.
+
+### Starfire Payload
+
+Bullets explode on impact.
+
+### Aegis Reformation
+
+Improves shield strength.
+
+### Familiar Circuit
+
+Adds an orbiting drone.
+
+### Gravity Hex
+
+Enemies near the tower are slowed.
+
+---
+
+## 15. Visual Design
+
+The visual style should be clean, high contrast, and readable.
+
+### Background
+
+The arena should feel like a dark void:
+
+* Deep black or dark blue
+* Subtle stars
+* Faint grid lines
+* Occasional magical particles
+* Soft glowing nebula traces
+
+### Tower
+
+The tower should be the brightest and most detailed object.
+
+Visual elements:
+
+* Central crystal
+* Neon rings
+* Rotating runes
+* Mechanical plates
+* Energy pulses
+* Shield aura
+
+### Enemies
+
+Enemies should be geometric and colour-coded.
+
+Examples:
+
+* Basic enemies: simple glowing shapes
+* Fast enemies: sharp triangles
+* Tanks: larger heavy polygons
+* Swarms: tiny sparks
+* Splitters: unstable cracked shapes
+* Bosses: large corrupted sigils
+
+### Projectiles
+
+Projectiles should be bright and satisfying.
+
+Examples:
+
+* Plasma bolts
+* Arcane missiles
+* Lightning arcs
+* Explosive bursts
+* Magic shards
+* Beam lances
+* Drone shots
+
+### UI
+
+The UI should look like a mix of:
+
+* Sci-fi HUD
+* Arcane spell interface
+* Neon arcade overlay
+
+Important UI elements:
+
+* Tower health
+* Shield state
+* XP bar
+* Level
+* Kills
+* Time survived
+* Current mutations
+* Upgrade cards
+* Game over summary
+
+---
+
+## 16. Audio Direction
+
+The game should sound energetic but not overwhelming.
+
+### Music
+
+Recommended style:
+
+* Dark synthwave
+* Magical ambient pads
+* Pulsing sci-fi bass
+* Increasing intensity over time
+
+### Sound Effects
+
+Important sound moments:
+
+* Tower firing
+* Enemy death
+* XP collection
+* Level-up
+* Upgrade chosen
+* Shield pulse
+* Boss arrival
+* Tower taking damage
+* Game over
+
+Magic and technology should blend together:
+
+* Plasma zaps
+* Rune hums
+* Electric crackles
+* Deep shield pulses
+* Crystal chimes
+
+---
+
+## 17. Difficulty Curve
+
+The difficulty curve should be smooth.
+
+### First Minute
+
+Purpose:
+
+* Teach
+* Empower
+* Let the player level up
+* Make the game feel fair
+
+Danger level:
+
+* Low
+
+### Early Game
+
+Purpose:
+
+* Let player form a build
+* Introduce enemy variety
+* Start creating pressure
+
+Danger level:
+
+* Mild to moderate
+
+### Mid Game
+
+Purpose:
+
+* Test build choices
+* Introduce mutations
+* Add bosses
+* Increase enemy density
+
+Danger level:
+
+* Moderate to high
+
+### Late Game
+
+Purpose:
+
+* Create chaos
+* Overwhelm weak builds
+* Reward strong synergies
+* Push survival limits
+
+Danger level:
+
+* High to extreme
+
+The game should not become unfair instantly. The player should usually understand why they died.
+
+---
+
+## 18. Game Over Design
+
+Game over should feel like the end of a run, not a failure screen.
+
+The player should see:
+
+* Time survived
+* Level reached
+* Total kills
+* Bosses defeated
+* Upgrade count
+* Final build identity
+* Retry option
+
+The game could assign a final title based on upgrade choices.
+
+Examples:
+
+* “Plasma Saint”
+* “Arcane Gatling Core”
+* “Storm-Forged Spire”
+* “The Last Neon Fortress”
+* “Doomed Crystal Engine”
+* “Orbital Rune Machine”
+
+This makes each run feel memorable.
+
+---
+
+## 19. Replayability Goals
+
+The game should encourage replay through:
+
+* Random upgrade choices
+* Different build paths
+* Enemy mutation variety
+* Boss timing
+* Upgrade rarity surprises
+* Run summaries
+* High score chasing
+
+The player should often think:
+
+> “Next run, I want to try a lightning build.”
+
+or:
+
+> “What happens if I stack drones and aura damage?”
+
+Replayability comes from experimentation, not just difficulty.
+
+---
+
+## 20. Long-Term Expansion Ideas
+
+### Permanent Progression
+
+Between runs, the player could unlock small permanent bonuses.
+
+Examples:
+
+* Start with slightly more range
+* Unlock new upgrade cards
+* Unlock new tower skins
+* Unlock new enemy types
+* Unlock new starting relics
+
+Permanent progression should not remove the roguelite tension. It should create variety and long-term goals.
+
+### Tower Origins
+
+The player could choose a starting origin.
+
+Examples:
+
+* Plasma Core
+* Rune Spire
+* Crystal Heart
+* Storm Engine
+* Void Beacon
+
+Each origin gives a small starting identity.
+
+### Relics
+
+Rare relics could dramatically change the run.
+
+Examples:
+
+* Cannot gain shield, but doubles damage.
+* Enemies spawn faster, but XP gain is increased.
+* Drones are stronger, but tower fire rate is slower.
+* Bosses appear more often, but drop legendary upgrades.
+
+### Elite Enemies
+
+Special enemies could force adaptation.
+
+Examples:
+
+* Shieldbearers
+* Blinkers
+* Healers
+* Curse carriers
+* Projectile-resistant enemies
+* Aura-resistant enemies
+
+### Arena Events
+
+Occasional events could change the battlefield.
+
+Examples:
+
+* Meteor shower
+* Arcane eclipse
+* Void storm
+* XP bloom
+* Boss invasion
+* Shield overload
+* Corrupted portal surge
+
+---
+
+## 21. Design Pillars
+
+### 1. Simple to Understand
+
+The player should understand the game within seconds.
+
+Enemies come in. Tower shoots. XP goes up. Pick upgrades.
+
+### 2. Build Variety
+
+Every run should feel like it can become something different.
+
+### 3. Visual Escalation
+
+The tower should become more visually impressive as it grows stronger.
+
+### 4. Fair Early Game
+
+The opening should be generous and readable. The player should not die before understanding the game.
+
+### 5. Meaningful Upgrade Choices
+
+Upgrades should create identity, not just increase numbers.
+
+### 6. Satisfying Chaos
+
+The late game should feel wild, bright, and powerful without becoming unreadable.
+
+### 7. Fast Restart
+
+After death, the player should immediately want another run.
+
+---
+
+## 22. Final Game Summary
+
+**Neon Arcane Core Defense** is an idle roguelite tower defence game about building a magical sci-fi tower that defends itself against endless waves of corrupted enemies.
+
+The player’s job is not to aim or move, but to guide the tower’s evolution through upgrade choices. Each run begins safely, grows in complexity, and eventually becomes a chaotic neon battlefield filled with plasma, lightning, drones, shields, explosions, and magical pressure rings.
+
+The game should feel easy to start, hard to master, visually satisfying, and highly replayable.
+
+At its best, the player should finish a run thinking:
+
+> “That build was ridiculous. I want to try another one.”

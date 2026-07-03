@@ -15,6 +15,7 @@
             galaxyCharts: {},
             stationControl: { schema: 1, galaxies: {}, pressure: {}, recentEvents: [], travelTicks: 0, activeBattle: null },
             stationServices: { schema: 1, galaxies: {} },
+            stationLayouts: { schema: 1, galaxies: {} },
             lastStargateTravelAt: 0,
             playTime: 0,
             pilot: { level: 1, xp: 0, traitPoints: 0, traits: {}, achievements: {}, wallet: { banked: { aetherium: 250, sunshards: 0, helionite: 0 }, unbanked: { aetherium: 0, sunshards: 0, helionite: 0 } }, allegiance: null },

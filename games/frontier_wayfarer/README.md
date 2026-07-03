@@ -133,16 +133,16 @@ If future progression changes are made, update the unlock evaluator and the mile
 
 - Docking enters a playable top-down station interior instead of auto-opening the old Station panel.
 - The pilot spawns in a large hangar bay beside the parked current ship. Hangars are oversized role-play spaces with docking pads, service gantries, cargo stacks, and other parked ships; the ship is the only Undock interaction, so launching back to space is physical and deliberate.
-- `stationInterior.js` owns the canonical `STATION_LAYOUT_V2` geometry, pilot walking, service proximity, locked-service explanations, and terminal dispatch.
-- Station ambience is drawn from one generated full-station top-down background in `assets/station-layout-grand-v2.png`, stretched to the exact 2400x1600 planned circular layout. The same `STATION_LAYOUT_V2` manifest defines room bounds, ring/circle/rect walk zones, explicit service points, spawn, and the ship berth so movement aligns with the image instead of approximate rectangles.
+- `stationLayouts.js` exposes the seven generated station layout manifests, while `stationInterior.js` owns deterministic per-station layout assignment, pilot walking, service proximity, locked-service explanations, and terminal dispatch.
+- Station ambience is drawn from the station's assigned generated full-station top-down background (`assets/station-layout-grand-v2.png` through `assets/station-layout-grand-v2.6.png`), stretched to the exact 2400x1600 planned layout. Each station keeps one save-backed variation for the whole playthrough, with matching manifest zones and service points so movement aligns with the selected image.
 - Add `?stationDebug=1` to the URL, or set `state.settings.stationDebug`, to render the walk-zone/service alignment overlay over the station image during tuning.
-- Major station services exist as physical interactables: Hangar Services, Ship Console, Contract Board, Commodities, Module Market, Owned Fittings, Training Lounge, Faction Office, Sector Chartroom, and Stargate Chamber.
+- Major station services exist as physical interactables: Ship Console, Contract Board, Commodities, Module Market, Owned Fittings, Training Lounge, Faction Office, Sector Chartroom, and Stargate Chamber.
 - Station interactables open `stationTerminalPanel`, a separate service terminal surface from the cockpit OS panel. Closing a terminal returns to walking inside the station.
-- Station service terminals use clean focused panels without redundant tab strips. Hangar Services and Ship Console are separate physical terminals, and Commodities, Module Market, and Owned Fittings are separate physical market terminals instead of one crowded tabbed trade screen.
+- Station service terminals use clean focused panels without redundant tab strips. Ship Console owns dockside ship management, and Commodities, Module Market, and Owned Fittings are separate physical market terminals instead of one crowded tabbed trade screen.
 - Docking records station-service visits. The Sector Chartroom can sell deterministic intel leads for unknown stations, unknown points of interest, local campaign pressure, market specialties, and cache rumors; purchased intel reveals or annotates existing world content rather than spawning new content.
 - The Sector Chartroom terminal is local-map only with no tab strip, no panel scrollbar, and a fitted responsive local chart. The Stargate Chamber terminal is stargate-travel only with no tab strip, no panel scrollbar, and a fitted responsive gate chart. These are separate physical rooms and separate terminal panels even when the stargate system is fully online.
 - The Stargate Chamber is a side chamber, never the station center. Station interiors use a pilot-following camera so the large concourse, market wings, offices, and hangar footprint feel explorable instead of compressed into a tiny whole-map view.
-- Station layout identity uses the shared grand concourse floor plan, while effective faction control changes signage, color accents, and control messaging without changing the base geometry.
+- Station layout identity is assigned from the shared grand concourse variation pool, while effective faction control changes signage, color accents, and control messaging without changing the station's chosen base geometry.
 - The Stargate Chamber can be visible before it is usable. Its interaction reports the missing hull/reactor/engine requirements rather than silently hiding the system.
 
 ### Ship Progression
@@ -308,12 +308,13 @@ Current script order:
 25. `js/runtime.js`
 26. `js/commands.js`
 27. `js/input.js`
-28. `js/stationInterior.js`
-29. `js/renderer.js`
-30. `js/game.js`
-31. `js/components.js`
-32. `js/ui.js`
-33. `js/main.js`
+28. `js/stationLayouts.js`
+29. `js/stationInterior.js`
+30. `js/renderer.js`
+31. `js/game.js`
+32. `js/components.js`
+33. `js/ui.js`
+34. `js/main.js`
 
 High-level ownership map:
 
@@ -337,6 +338,7 @@ High-level ownership map:
 - `abilities.js`: active-module behavior and cooldowns
 - `lightSpeed.js`: Asterion charge, shifted travel, steering, boundary exit, and rematerialization state
 - `input.js`: keyboard and mouse state
+- `stationLayouts.js`: generated station-interior image, boundary-zone, and service-point manifests
 - `stationInterior.js`: deterministic docked station layouts, pilot walking, physical service prompts, locked station-service explanations, and terminal dispatch
 - `renderer.js`: canvas rendering and HUD-space drawing support
 - `game.js`: main runtime loop and cross-system orchestration
@@ -366,6 +368,7 @@ Important save domains:
 - consumed procedural signal and salvage ids, preventing regenerated pickups after reload
 - discoveries and visited regions
 - station-service visits, purchased intel, and intel notes
+- station layout variation assignments per galaxy/station
 - station-control ownership overrides, campaign pressure, recent campaign events, and active invasion battle state
 - economy state
 - world seed and location
@@ -395,7 +398,7 @@ Get-ChildItem games\frontier_wayfarer\js\*.js | node --check
 npx jest --coverage=false tests/coverage/FrontierWayfarer.systems.test.js
 ```
 
-If a change touches launcher registration or risks original-game regressions, also run the relevant original Mini Invaders coverage.
+If a change touches launcher registration or risks a neighboring game regression, also run the relevant launcher or game-specific coverage.
 
 ## Near-Term Expansion Areas
 

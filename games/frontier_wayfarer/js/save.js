@@ -10,7 +10,7 @@
                 contract.escort = { phase: 'rendezvous', grace: 8, ambushes: 0, start: { x: ns.MathUtil.clamp(landmark.x + Math.cos(angle) * 1800, bounds.minX + 400, bounds.maxX - 400), y: ns.MathUtil.clamp(landmark.y + Math.sin(angle) * 1800, bounds.minY + 400, bounds.maxY - 400) }, end: { x: landmark.x, y: landmark.y }, convoy: null };
             }
             if (contract.type === 'escort' && contract.escort) {
-                contract.escort.end = { x: landmark?.x ?? contract.escort.end?.x ?? contract.target.x, y: landmark?.y ?? contract.escort.end?.y ?? contract.target.y };
+                contract.escort.end = { x: landmark?.x ?? contract.escort.end?.x ?? contract.target?.x ?? 0, y: landmark?.y ?? contract.escort.end?.y ?? contract.target?.y ?? 0 };
                 const tracked = contract.escort.convoy || contract.escort.start;
                 if (tracked) contract.target = { x: tracked.x, y: tracked.y };
             }
@@ -31,7 +31,10 @@
         Object.keys(ns.Data.FACTIONS).forEach(id => { data.reputations[id] = ns.MathUtil.clamp(Number(data.reputations[id]) || 0, -100, 100); data.quests[id] = Math.max(0, Math.round(Number(data.quests[id]) || 0)); });
     }
     function ensureContracts(data) {
-        data.contracts = Object.assign({ board: [], active: null, completed: 0, history: [], boardRevision: 0, boardStationId: null, lastManualRefreshAt: 0 }, data.contracts);
+        data.contracts = Object.assign({ board: [], active: null, completed: 0, history: [], boardRevision: 0, boardStationId: null, lastManualRefreshAt: 0 }, record(data.contracts));
+        data.contracts.board = Array.isArray(data.contracts.board) ? data.contracts.board : [];
+        data.contracts.history = Array.isArray(data.contracts.history) ? data.contracts.history : [];
+        data.contracts.active = data.contracts.active && typeof data.contracts.active === 'object' ? data.contracts.active : null;
         data.contracts.boardStationId = typeof data.contracts.boardStationId === 'string' ? data.contracts.boardStationId : null;
         return data.contracts;
     }
@@ -63,6 +66,133 @@
             });
         });
         return data.stationServices;
+    }
+    function normalizeStationLayouts(data) {
+        const valid = new Set((ns.StationLayouts?.variants || []).map(variant => variant.id));
+        data.stationLayouts = data.stationLayouts && typeof data.stationLayouts === 'object' ? data.stationLayouts : {};
+        data.stationLayouts.schema = 1;
+        data.stationLayouts.galaxies = data.stationLayouts.galaxies && typeof data.stationLayouts.galaxies === 'object' ? data.stationLayouts.galaxies : {};
+        Object.entries(data.stationLayouts.galaxies).forEach(([galaxyId, records]) => {
+            const bucket = data.stationLayouts.galaxies[galaxyId] = records && typeof records === 'object' ? records : {};
+            Object.entries(bucket).forEach(([stationId, variantId]) => {
+                if (typeof variantId !== 'string' || !valid.has(variantId)) delete bucket[stationId];
+            });
+        });
+        return data.stationLayouts;
+    }
+    function record(value) { return value && typeof value === 'object' && !Array.isArray(value) ? value : {}; }
+    function stringList(value) { return Array.isArray(value) ? value.filter(id => typeof id === 'string') : []; }
+    function finite(value, fallback) { const number = Number(value); return Number.isFinite(number) ? number : fallback; }
+    function point(value, fallback) {
+        value = record(value); fallback = fallback || { x: 0, y: 0 };
+        return { x: finite(value.x, fallback.x), y: finite(value.y, fallback.y) };
+    }
+    function normalizeProgression(data) {
+        const defaults = ns.State.createState(0).progression;
+        data.progression = Object.assign({}, defaults, record(data.progression));
+        data.progression.bossesDefeated = record(data.progression.bossesDefeated);
+        data.progression.serviceDiscount = data.progression.serviceDiscount && typeof data.progression.serviceDiscount === 'object' ? data.progression.serviceDiscount : null;
+        data.progression.pendingDebrief = typeof data.progression.pendingDebrief === 'string' ? data.progression.pendingDebrief : null;
+    }
+    function normalizeShip(data) {
+        const defaults = ns.State.createState(0).ship;
+        data.ship = Object.assign({}, defaults, record(data.ship));
+        data.ship.x = finite(data.ship.x, defaults.x); data.ship.y = finite(data.ship.y, defaults.y);
+        data.ship.vx = finite(data.ship.vx, 0); data.ship.vy = finite(data.ship.vy, 0); data.ship.angle = finite(data.ship.angle, defaults.angle);
+        data.ship.hull = Math.max(0, finite(data.ship.hull, defaults.hull)); data.ship.shield = Math.max(0, finite(data.ship.shield, defaults.shield)); data.ship.overshield = Math.max(0, finite(data.ship.overshield, 0));
+        data.ship.energy = Math.max(0, finite(data.ship.energy, defaults.energy)); data.ship.heat = ns.MathUtil.clamp(finite(data.ship.heat, 0), 0, 100);
+        data.ship.damageSerial = Math.max(0, Math.round(finite(data.ship.damageSerial, 0)));
+        data.ship.activeHullId = ns.Data.HULLS[data.ship.activeHullId] ? data.ship.activeHullId : 'wayfarer';
+        data.ship.ownedHullIds = stringList(data.ship.ownedHullIds).filter(id => ns.Data.HULLS[id]);
+        if (!data.ship.ownedHullIds.length) data.ship.ownedHullIds = ['wayfarer'];
+        if (!data.ship.ownedHullIds.includes(data.ship.activeHullId)) data.ship.ownedHullIds.push(data.ship.activeHullId);
+        data.ship.name = ns.Data.HULLS[data.ship.activeHullId].name;
+        data.ship.chassis = Object.assign({}, defaults.chassis, record(data.ship.chassis));
+        data.ship.chassis.level = ns.MathUtil.clamp(Math.round(finite(data.ship.chassis.level, 1)), 1, 7);
+        data.ship.chassis.integrity = Math.max(0, finite(data.ship.chassis.integrity, defaults.chassis.integrity));
+        data.ship.chassis.reactorBonus = Math.max(0, finite(data.ship.chassis.reactorBonus, 0));
+        data.ship.chassis.cargoBonus = Math.max(0, finite(data.ship.chassis.cargoBonus, 0));
+        data.ship.chassis.massLimit = Math.max(1, finite(data.ship.chassis.massLimit, defaults.chassis.massLimit));
+        data.ship.ownedModules = stringList(data.ship.ownedModules).filter(id => ns.Data.MODULES[id]).filter((id, index, all) => all.indexOf(id) === index);
+        if (!data.ship.ownedModules.length) data.ship.ownedModules = defaults.ownedModules.slice();
+        data.ship.slots = Object.assign({}, defaults.slots, record(data.ship.slots));
+        Object.keys(defaults.slots).forEach(slot => { if (!ns.Data.MODULES[data.ship.slots[slot]]) data.ship.slots[slot] = null; else if (!data.ship.ownedModules.includes(data.ship.slots[slot])) data.ship.ownedModules.push(data.ship.slots[slot]); });
+        Object.keys(data.ship.slots).forEach(slot => { if (!(slot in defaults.slots)) delete data.ship.slots[slot]; });
+        data.ship.moduleDamage = record(data.ship.moduleDamage);
+        data.ship.abilityCooldowns = record(data.ship.abilityCooldowns);
+        data.ship.abilityEffects = record(data.ship.abilityEffects);
+        data.ship.cargo = record(data.ship.cargo);
+        data.ship.insured = Boolean(data.ship.insured);
+        delete data.ship.lightSpeed;
+    }
+    function normalizeContract(contract) {
+        if (!contract || typeof contract !== 'object') return null;
+        contract.id = String(contract.id || 'contract:recovered');
+        contract.type = String(contract.type || 'haul');
+        contract.name = String(contract.name || 'Contract');
+        contract.description = String(contract.description || '');
+        contract.issuer = ns.Data.FACTIONS[contract.issuer] ? contract.issuer : 'independents';
+        contract.status = ['offered', 'active', 'complete', 'failed'].includes(contract.status) ? contract.status : 'offered';
+        contract.progress = Math.max(0, Math.round(finite(contract.progress, 0)));
+        contract.required = Math.max(1, Math.round(finite(contract.required, 1)));
+        contract.risk = ns.MathUtil.clamp(Math.round(finite(contract.risk, 1)), 0, 6);
+        contract.xp = Math.max(0, Math.round(finite(contract.xp, 0)));
+        contract.reward = ns.Wallet.normalize(contract.reward);
+        contract.target = contract.target ? point(contract.target, contract.target) : null;
+        contract.stages = Array.isArray(contract.stages) ? contract.stages.filter(stage => stage && typeof stage === 'object') : [];
+        contract.stages.forEach(stage => {
+            stage.id = String(stage.id || `${contract.id}:stage`);
+            stage.name = String(stage.name || contract.name);
+            stage.event = String(stage.event || contract.type);
+            stage.progress = Math.max(0, Math.round(finite(stage.progress, 0)));
+            stage.required = Math.max(1, Math.round(finite(stage.required, 1)));
+            if (stage.target) stage.target = point(stage.target, stage.target);
+            if (Array.isArray(stage.choices)) stage.choices = stage.choices.filter(choice => choice && typeof choice === 'object');
+        });
+        return contract;
+    }
+    function normalizeCurrentState(data) {
+        const defaults = ns.State.createState(0);
+        data.worldSeed = Math.max(0, Math.round(finite(data.worldSeed, defaults.worldSeed)));
+        data.galaxyId = ns.Data.GALAXIES.some(galaxy => galaxy.id === data.galaxyId) ? data.galaxyId : 'galaxy_a';
+        data.playTime = Math.max(0, finite(data.playTime, 0));
+        data.lastStargateTravelAt = Math.max(0, finite(data.lastStargateTravelAt, 0));
+        data.pilot = Object.assign({}, defaults.pilot, record(data.pilot));
+        data.pilot.level = ns.MathUtil.clamp(Math.round(finite(data.pilot.level, 1)), 1, 30);
+        data.pilot.xp = Math.max(0, Math.round(finite(data.pilot.xp, 0)));
+        data.pilot.traitPoints = Math.max(0, Math.round(finite(data.pilot.traitPoints, 0)));
+        data.pilot.traits = record(data.pilot.traits); data.pilot.achievements = record(data.pilot.achievements);
+        data.pilot.allegiance = ns.Data.FACTIONS[data.pilot.allegiance] ? data.pilot.allegiance : null;
+        normalizeShip(data); ns.Wallet.ensure(data); normalizeFactionState(data); normalizeProgression(data);
+        data.economy = record(data.economy); data.marketInventories = record(data.marketInventories);
+        ensureContracts(data);
+        data.contracts.board = data.contracts.board.map(normalizeContract).filter(Boolean);
+        data.contracts.active = normalizeContract(data.contracts.active);
+        data.contracts.history = data.contracts.history.map(normalizeContract).filter(Boolean).slice(0, 20);
+        data.contracts.completed = Math.max(0, Math.round(finite(data.contracts.completed, 0)));
+        data.contracts.boardRevision = Math.max(0, Math.round(finite(data.contracts.boardRevision, 0)));
+        data.contracts.lastManualRefreshAt = Math.max(0, finite(data.contracts.lastManualRefreshAt, 0));
+        data.discoveries = stringList(data.discoveries);
+        if (!data.discoveries.includes('waypoint_zero')) data.discoveries.push('waypoint_zero');
+        data.consumedEntityIds = stringList(data.consumedEntityIds);
+        data.visitedRegions = stringList(data.visitedRegions);
+        if (!data.visitedRegions.length) data.visitedRegions = defaults.visitedRegions.slice();
+        data.visitedGalaxies = stringList(data.visitedGalaxies);
+        if (!data.visitedGalaxies.includes(data.galaxyId)) data.visitedGalaxies.push(data.galaxyId);
+        data.customWaypoint = data.customWaypoint && Number.isFinite(Number(data.customWaypoint.x)) && Number.isFinite(Number(data.customWaypoint.y)) ? point(data.customWaypoint, data.ship) : null;
+        data.dockedAt = typeof data.dockedAt === 'string' ? data.dockedAt : null;
+        data.stats = Object.assign({}, defaults.stats, record(data.stats));
+        Object.keys(defaults.stats).forEach(key => { data.stats[key] = Math.max(0, Math.round(finite(data.stats[key], defaults.stats[key]))); });
+        data.settings = Object.assign({}, defaults.settings, record(data.settings));
+        data.settings.volume = ns.MathUtil.clamp(finite(data.settings.volume, defaults.settings.volume), 0, 1);
+        data.settings.screenShake = data.settings.screenShake !== false;
+        data.settings.radarScale = Math.max(.25, finite(data.settings.radarScale, defaults.settings.radarScale));
+        data.mapObjectives = record(data.mapObjectives);
+        data.stationControl = record(data.stationControl);
+        data.stationServices = record(data.stationServices);
+        data.stationLayouts = record(data.stationLayouts);
+        data.galaxyCharts = record(data.galaxyCharts);
+        return data;
     }
     function serialize(state) {
         const clean = JSON.parse(JSON.stringify(state)); delete clean.ship?.lightSpeed; clean.lastSaveAt = Date.now(); return JSON.stringify(clean);
@@ -214,10 +344,11 @@
             normalizeRoamingThreats(data);
             ensureContracts(data);
             data.contracts.board = data.contracts.board.filter(contract => contract?.status !== 'complete').map(contract => { if (contract.status === 'active' || contract.status === 'failed') contract.status = 'offered'; return contract; });
-            refreshContractTargets(data); normalizeStationServices(data); data.schemaVersion = 13;
+            refreshContractTargets(data); normalizeStationServices(data); normalizeStationLayouts(data); data.schemaVersion = 13;
         }
         if (data.schemaVersion === 13) {
-            ns.Wallet.ensure(data); delete data.ship.lightSpeed; ns.Galaxies.ensureState(data); normalizeFactionState(data); ns.Objectives.ensure(data); ns.StationWar.ensure(data); normalizeStationServices(data);
+            normalizeCurrentState(data);
+            ns.Wallet.ensure(data); delete data.ship.lightSpeed; ns.Galaxies.ensureState(data); normalizeFactionState(data); ns.Objectives.ensure(data); ns.StationWar.ensure(data); normalizeStationServices(data); normalizeStationLayouts(data);
             normalizeRoamingThreats(data);
             ensureContracts(data);
             data.contracts.board = data.contracts.board.filter(contract => contract?.status !== 'complete').map(contract => { if (contract.status === 'active' || contract.status === 'failed') contract.status = 'offered'; return contract; });
@@ -226,7 +357,10 @@
         return null;
     }
     function validate(data) {
-        return Boolean(data && data.schemaVersion === 13 && data.pilot?.wallet && data.ship && data.reputations && data.mapObjectives && data.stationControl && data.stationServices && ns.Data.GALAXIES.some(galaxy => galaxy.id === data.galaxyId) && Number.isFinite(data.ship.x) && Number.isFinite(data.ship.y));
+        const isRecord = value => value && typeof value === 'object' && !Array.isArray(value);
+        const wallet = data?.pilot?.wallet, contracts = data?.contracts;
+        const validWallet = isRecord(wallet?.banked) && isRecord(wallet?.unbanked) && ns.Wallet.KEYS.every(key => Number.isFinite(Number(wallet.banked[key])) && Number.isFinite(Number(wallet.unbanked[key])));
+        return Boolean(data && data.schemaVersion === 13 && validWallet && isRecord(data.ship?.slots) && isRecord(data.reputations) && isRecord(data.mapObjectives) && isRecord(data.stationControl) && isRecord(data.stationServices) && isRecord(data.stationServices.galaxies) && isRecord(data.stationLayouts) && isRecord(data.stationLayouts.galaxies) && Array.isArray(data.visitedGalaxies) && Array.isArray(data.discoveries) && Array.isArray(data.visitedRegions) && Array.isArray(data.consumedEntityIds) && isRecord(contracts) && Array.isArray(contracts.board) && Array.isArray(contracts.history) && (!contracts.active || isRecord(contracts.active)) && ns.Data.GALAXIES.some(galaxy => galaxy.id === data.galaxyId) && Number.isFinite(data.ship.x) && Number.isFinite(data.ship.y) && isRecord(data.settings) && Number.isFinite(Number(data.settings.volume)));
     }
     function save(state, storage) {
         try { (storage || localStorage).setItem(ns.SAVE_KEY, serialize(state)); state.lastSaveAt = Date.now(); return true; }

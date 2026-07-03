@@ -3,7 +3,6 @@
 
     const SERVICE_DEFS = {
         ship: { id: 'ship', label: 'Board Ship / Undock', room: 'Hangar', kind: 'ship' },
-        hangar: { id: 'hangar', label: 'Open Hangar Services', room: 'Module Bay', tab: 'station' },
         shipConsole: { id: 'shipConsole', label: 'Open Ship Console', room: 'Module Bay', tab: 'ship' },
         contracts: { id: 'contracts', label: 'Open Contract Board', room: 'Contract Board', tab: 'contracts' },
         commodities: { id: 'commodities', label: 'Browse Commodities', room: 'Trade Market', tab: 'trade' },
@@ -137,31 +136,60 @@
             { id: 'shipConsole', x: 1481, y: 1419, radius: 42 },
             { id: 'commodities', x: 200, y: 516, radius: 42 },
             { id: 'ship', x: 1181, y: 1249, radius: 42 },
-            { id: 'hangar', x: 1185, y: 1176, radius: 42 },
             { id: 'modules', x: 375, y: 760, radius: 42 }
         ]
     };
 
+    function cloneDeep(item) { return JSON.parse(JSON.stringify(item)); }
     function cloneRect(item) { return Object.assign({}, item); }
-    function layoutPieces() {
+    function layoutVariants() {
+        return (ns.StationLayouts?.variants || []).filter(variant => variant?.id && variant?.image && Array.isArray(variant.zones) && Array.isArray(variant.services));
+    }
+    function stringHash(value) {
+        return String(value || '').split('').reduce((total, char) => ((total * 31 + char.charCodeAt(0)) >>> 0), 0);
+    }
+    function stationLayoutRecord(state, galaxyId) {
+        state.stationLayouts = state.stationLayouts && typeof state.stationLayouts === 'object' ? state.stationLayouts : {};
+        state.stationLayouts.schema = 1;
+        state.stationLayouts.galaxies = state.stationLayouts.galaxies && typeof state.stationLayouts.galaxies === 'object' ? state.stationLayouts.galaxies : {};
+        return state.stationLayouts.galaxies[galaxyId] = state.stationLayouts.galaxies[galaxyId] && typeof state.stationLayouts.galaxies[galaxyId] === 'object' ? state.stationLayouts.galaxies[galaxyId] : {};
+    }
+    function variantFor(state, station) {
+        const variants = layoutVariants();
+        if (!variants.length) return null;
+        const galaxyId = state?.galaxyId || 'galaxy_a', stationId = station?.id || 'station';
+        const bucket = state ? stationLayoutRecord(state, galaxyId) : null;
+        const existing = bucket?.[stationId], matched = variants.find(variant => variant.id === existing);
+        if (matched) return matched;
+        const seed = Number(state?.worldSeed) || 0, stationSalt = stringHash(`${galaxyId}:${stationId}`), index = Math.floor(ns.MathUtil.hash(seed, stationSalt, stationSalt >>> 8, 7103) * variants.length) % variants.length;
+        const selected = variants[index] || variants[0];
+        if (bucket) bucket[stationId] = selected.id;
+        return selected;
+    }
+    function layoutPieces(variant) {
         const rooms = STATION_LAYOUT_V2.rooms.map(cloneRect), corridors = STATION_LAYOUT_V2.corridors.map(cloneRect);
-        const boundaryZones = STATION_LAYOUT_V2.boundaryZones.map(zone => JSON.parse(JSON.stringify(zone)));
+        const boundaryZones = (variant?.zones || STATION_LAYOUT_V2.boundaryZones).map(cloneDeep);
         const walkZones = boundaryZones.filter(zone => zone.kind !== 'blocked');
         const blockedZones = boundaryZones.filter(zone => zone.kind === 'blocked');
-        return { width: STATION_LAYOUT_V2.width, height: STATION_LAYOUT_V2.height, spawn: Object.assign({}, STATION_LAYOUT_V2.spawn), ship: Object.assign({}, STATION_LAYOUT_V2.ship), rooms, corridors, walkZones, blockedZones, servicePoints: STATION_LAYOUT_V2.servicePoints.map(item => Object.assign({}, item)) };
+        const servicePoints = (variant?.services || STATION_LAYOUT_V2.servicePoints).map(item => Object.assign({}, item));
+        const shipPoint = servicePoints.find(point => point.id === 'ship') || STATION_LAYOUT_V2.ship;
+        return { width: variant?.width || STATION_LAYOUT_V2.width, height: variant?.height || STATION_LAYOUT_V2.height, image: variant?.image || 'assets/station-layout-grand-v2.png', variantId: variant?.id || STATION_LAYOUT_V2.id, source: variant?.source || null, spawn: { x: shipPoint.x, y: shipPoint.y }, ship: { x: shipPoint.x, y: shipPoint.y }, rooms, corridors, walkZones, blockedZones, servicePoints };
     }
 
     function servicePositions(archetype, pieces) {
-        return pieces.servicePoints.map(point => service(point.id, point.x, point.y, { radius: point.radius }));
+        return pieces.servicePoints.filter(point => SERVICE_DEFS[point.id]).map(point => service(point.id, point.x, point.y, { radius: point.radius }));
     }
 
     function layoutFor(state, station) {
         const effective = ns.StationWar?.effectiveStation ? ns.StationWar.effectiveStation(state, station) : station;
-        const archetype = 'grand_concourse';
-        const pieces = layoutPieces();
+        const variant = variantFor(state, station), archetype = variant?.id || 'grand_concourse';
+        const pieces = layoutPieces(variant);
         return {
             id: `${state?.galaxyId || 'galaxy_a'}:${station?.id}`,
             archetype,
+            variantId: pieces.variantId,
+            image: pieces.image,
+            source: pieces.source,
             width: pieces.width,
             height: pieces.height,
             stationId: station?.id,
@@ -280,5 +308,5 @@
         interior.lastPrompt = nearestService(game);
     }
 
-    ns.StationInterior = { SERVICE_DEFS, STATION_LAYOUT_V2, layoutFor, create, ensure, enter, exit, update, interact, availableInteraction, openStationTerminal, gateLockReason, canWalk, serviceReachable, pointInZone };
+    ns.StationInterior = { SERVICE_DEFS, STATION_LAYOUT_V2, layoutVariants, variantFor, layoutFor, create, ensure, enter, exit, update, interact, availableInteraction, openStationTerminal, gateLockReason, canWalk, serviceReachable, pointInZone };
 })(window.FrontierWayfarer);

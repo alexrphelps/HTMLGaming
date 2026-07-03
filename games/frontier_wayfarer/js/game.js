@@ -6,14 +6,28 @@
         constructor(canvas, ui) {
             this.canvas = canvas; this.ui = ui; this.input = new ns.Input(window); this.renderer = new ns.Renderer(canvas);
             this.state = null; this.world = null; this.region = ns.Data.REGIONS[0]; this.camera = { x: 0, y: 0, zoom: 1 }; this.lightSpeed = ns.LightSpeed.createState();
-            this.bullets = []; this.enemies = []; this.effects = []; this.time = 0; this.running = false; this.paused = false; this.last = 0; this.accumulator = 0;
+            this.bullets = []; this.enemies = []; this.effects = []; this.time = 0; this.running = false; this.paused = false; this.last = 0; this.accumulator = 0; this.rafId = 0;
             this.weaponCooldowns = { primary1: 0, primary2: 0 }; this.enemySpawnedFor = null; this.autosaveTimer = 0; this.uiTimer = 0; this.messageTimer = 0; this.encounterTimer = 18; this.collisionGuards = new Map(); this.impactShake = 0;
             this.interactionCast = null; this.weaponCharges = {}; this.weaponLocks = {}; this.weaponRamps = {}; this.lastWeaponShot = null; this.bulkheadsUsed = false; this.contractWarningTimer = 0; this.blinkEffect = null;
             this.random = new ns.Runtime.SimulationRandom(1); this.runtime = new ns.Runtime.RuntimePipeline(ns.Runtime.defaultSystems()); this.entitySerial = 0; this.deathCinematic = null; this.defeatPromptTimer = 0; this.stationInterior = null;
             this.loop = this.loop.bind(this); this.onResize = () => this.renderer.resize(); window.addEventListener('resize', this.onResize);
         }
-        newCareer() { ns.Save.remove(); this.useState(ns.State.createState()); this.save(); this.ui.hideStart(); this.running = true; this.paused = Boolean(this.state.dockedAt); this.last = performance.now(); requestAnimationFrame(this.loop); this.notify('WAYFARER ONLINE // FREE PILOT LICENSE ISSUED'); }
-        continueCareer() { const state = ns.Save.load(); if (!state) return this.newCareer(); this.useState(state); this.save(); this.ui.hideStart(); this.running = true; this.paused = Boolean(this.state.dockedAt); this.last = performance.now(); requestAnimationFrame(this.loop); this.notify('CAREER RESTORED'); }
+        newCareer() { ns.Save.remove(); this.useState(ns.State.createState()); this.save(); this.ui.hideStart(); this.running = true; this.paused = Boolean(this.state.dockedAt); this.startLoop(); this.notify('WAYFARER ONLINE // FREE PILOT LICENSE ISSUED'); }
+        continueCareer() { const state = ns.Save.load(); if (!state) return this.newCareer(); this.useState(state); this.save(); this.ui.hideStart(); this.running = true; this.paused = Boolean(this.state.dockedAt); this.startLoop(); this.notify('CAREER RESTORED'); }
+        animationFrame() { return window.requestAnimationFrame || (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : null); }
+        startLoop() {
+            if (this.rafId) return;
+            this.last = performance.now();
+            const schedule = this.animationFrame();
+            this.rafId = schedule ? schedule.call(window, this.loop) : 0;
+        }
+        stopLoop() {
+            if (this.rafId) {
+                const cancel = window.cancelAnimationFrame || (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : null);
+                if (cancel) cancel.call(window, this.rafId);
+            }
+            this.rafId = 0;
+        }
         useState(state) {
             if (!('customWaypoint' in state)) state.customWaypoint = null;
             ns.Galaxies.ensureState(state); ns.StationWar.ensure(state); ns.Objectives.ensure(state); ns.Objectives.definitionsFor(state, state.galaxyId); const galaxySeed = ns.Galaxies.worldSeed(state);
@@ -26,13 +40,15 @@
             this.ui.renderAll(this);
         }
         loop(now) {
-            if (!this.running) return;
+            if (!this.running) { this.rafId = 0; return; }
             const elapsed = Math.min(.1, (now - this.last) / 1000 || 0); this.last = now; this.accumulator += elapsed;
             const interfaceHandled = this.processInterfaceInput();
             if (this.deathCinematic && !this.deathCinematic.promptOpen) this.deathCinematic.elapsed = Math.min(this.deathCinematic.duration, this.deathCinematic.elapsed + elapsed);
             const step = 1 / 60; let stepped = false;
             while (this.accumulator >= step) { if (this.deathCinematic && !this.deathCinematic.promptOpen) this.updateDeathCinematic(step); else if (this.state?.dockedAt) this.updateDocked(step); else if (!this.paused) this.update(step); this.accumulator -= step; stepped = true; }
-            this.renderer.render(this); this.ui.updateHud(this); if ((stepped && !this.paused) || interfaceHandled || (stepped && this.paused)) this.input.endFrame(); requestAnimationFrame(this.loop);
+            this.renderer.render(this); this.ui.updateHud(this); if ((stepped && !this.paused) || interfaceHandled || (stepped && this.paused)) this.input.endFrame();
+            const schedule = this.animationFrame();
+            this.rafId = schedule ? schedule.call(window, this.loop) : 0;
         }
         processInterfaceInput() {
             if (!this.state) return false;
@@ -176,24 +192,31 @@
             return ns.MathUtil.weaponHardpoint(this.state.ship, slot, module);
         }
         updateBullets(dt) {
+            let asteroids = this.world.loadedEntities('asteroid');
+            const liveEnemies = () => this.enemies.filter(enemy => enemy.hull > 0);
+            const playerTarget = { x: this.state.ship.x, y: this.state.ship.y, radius: ns.Progression.calculateShipStats(this.state).radius };
+            const nearSegment = (target, from, to, padding) => {
+                const radius = (target.radius || 0) + (padding || 0);
+                return target.x >= Math.min(from.x, to.x) - radius && target.x <= Math.max(from.x, to.x) + radius && target.y >= Math.min(from.y, to.y) - radius && target.y <= Math.max(from.y, to.y) + radius;
+            };
+            const refreshAsteroids = () => { asteroids = this.world.loadedEntities('asteroid'); };
             for (const b of this.bullets) {
                 ns.Weapons.updateProjectile(this, b, dt);
                 const from = { x: b.x, y: b.y }, to = { x: b.x + b.vx * dt, y: b.y + b.vy * dt }; b.life -= dt;
-                const candidates = this.world.loadedEntities().filter(entity => entity.kind === 'asteroid').map(target => ({ kind: 'asteroid', target, t: ns.MathUtil.segmentCircleHit(from, to, target, b.radius) })).filter(hit => hit.t !== null);
+                const candidates = asteroids.filter(target => target.hull > 0 && nearSegment(target, from, to, b.radius)).map(target => ({ kind: 'asteroid', target, t: ns.MathUtil.segmentCircleHit(from, to, target, b.radius) })).filter(hit => hit.t !== null);
                 if (b.enemy) {
-                    const player = { x: this.state.ship.x, y: this.state.ship.y, radius: ns.Progression.calculateShipStats(this.state).radius };
-                    if (b.targetPlayer !== false && (!b.ownerTeam || b.ownerTeam === 'bandits' || ns.Expansion.patrolStatus(this.state, b.ownerTeam) === 'HOSTILE')) candidates.push({ kind: 'player', target: player, t: ns.MathUtil.segmentCircleHit(from, to, player, b.radius) });
-                    const convoy = this.state.contracts.active?.escort?.convoy; if (convoy?.hull > 0 && ns.Encounters.opposing(b.ownerTeam || 'bandits', convoy.faction || 'independents')) candidates.push({ kind: 'convoy', target: convoy, t: ns.MathUtil.segmentCircleHit(from, to, convoy, b.radius) });
-                    this.enemies.filter(enemy => enemy.hull > 0 && ns.Encounters.opposing(b.ownerTeam, enemy.team)).forEach(target => candidates.push({ kind: 'npc', target, t: ns.MathUtil.segmentCircleHit(from, to, target, b.radius) }));
-                } else this.enemies.filter(enemy => enemy.hull > 0 && !ns.StationWar.isPlayerAlly(this.state, enemy) && !(b.hitIds || []).includes(enemy.id)).forEach(target => {
+                    if (b.targetPlayer !== false && nearSegment(playerTarget, from, to, b.radius) && (!b.ownerTeam || b.ownerTeam === 'bandits' || ns.Expansion.patrolStatus(this.state, b.ownerTeam) === 'HOSTILE')) candidates.push({ kind: 'player', target: playerTarget, t: ns.MathUtil.segmentCircleHit(from, to, playerTarget, b.radius) });
+                    const convoy = this.state.contracts.active?.escort?.convoy; if (convoy?.hull > 0 && nearSegment(convoy, from, to, b.radius) && ns.Encounters.opposing(b.ownerTeam || 'bandits', convoy.faction || 'independents')) candidates.push({ kind: 'convoy', target: convoy, t: ns.MathUtil.segmentCircleHit(from, to, convoy, b.radius) });
+                    liveEnemies().filter(enemy => nearSegment(enemy, from, to, b.radius) && ns.Encounters.opposing(b.ownerTeam, enemy.team)).forEach(target => candidates.push({ kind: 'npc', target, t: ns.MathUtil.segmentCircleHit(from, to, target, b.radius) }));
+                } else liveEnemies().filter(enemy => nearSegment(enemy, from, to, b.radius) && !ns.StationWar.isPlayerAlly(this.state, enemy) && !(b.hitIds || []).includes(enemy.id)).forEach(target => {
                     const components = ns.Data.BOSSES[target.bossType]?.components || [];
                     candidates.push({ kind: 'enemy', target, t: ns.Geometry.segmentPolygonHit(from, to, target, b.radius) });
-                    components.filter(component => (target.components?.[component.id] || 0) > 0).forEach(component => { const componentPoint = ns.Geometry.componentPoint(target, component); candidates.push({ kind: 'component', target, component, t: ns.MathUtil.segmentCircleHit(from, to, componentPoint, b.radius) }); });
+                    components.filter(component => (target.components?.[component.id] || 0) > 0).forEach(component => { const componentPoint = ns.Geometry.componentPoint(target, component); if (nearSegment(componentPoint, from, to, b.radius)) candidates.push({ kind: 'component', target, component, t: ns.MathUtil.segmentCircleHit(from, to, componentPoint, b.radius) }); });
                 });
                 const hit = candidates.filter(item => item.t !== null).sort((a, b2) => a.t - b2.t)[0];
                 if (!hit) { b.x = to.x; b.y = to.y; continue; }
                 b.x = from.x + (to.x - from.x) * hit.t; b.y = from.y + (to.y - from.y) * hit.t; const piercing = hit.kind === 'enemy' && b.pierce > 0; if (!piercing) b.life = 0; else { b.pierce--; b.hitIds.push(hit.target.id); }
-                if (hit.kind === 'asteroid') { const result = this.world.damageAsteroid(hit.target, b.damage); this.handleAsteroidResult?.(result); this.spawnImpact(hit.target, result.destroyed ? 10 : 4); }
+                if (hit.kind === 'asteroid') { const result = this.world.damageAsteroid(hit.target, b.damage); if (result.destroyed) refreshAsteroids(); this.handleAsteroidResult?.(result); this.spawnImpact(hit.target, result.destroyed ? 10 : 4); }
                 else if (hit.kind === 'player') { if (ns.Combat.applyDamage(this.state, b.damage)) this.onDefeat(); }
                 else if (hit.kind === 'convoy') hit.target.hull = Math.max(0, hit.target.hull - b.damage);
                 else if (hit.kind === 'npc') { hit.target.hull -= b.damage; if (hit.target.hull <= 0) this.onEnemyKilled(hit.target, false); }
@@ -415,7 +438,7 @@
         }
         save(message) { ns.Objectives?.evaluate(this.state, this.state.galaxyId); ns.Save.save(this.state); if (message) this.notify(message); }
         notify(message) { this.ui.showMessage(message); this.messageTimer = 3; }
-        destroy() { this.running = false; if (this.defeatPromptTimer) clearTimeout(this.defeatPromptTimer); this.runtime.destroy(this); this.input.destroy(); this.ui.destroy?.(); window.removeEventListener('resize', this.onResize); }
+        destroy() { this.running = false; this.stopLoop(); if (this.defeatPromptTimer) clearTimeout(this.defeatPromptTimer); this.runtime.destroy(this); this.input.destroy(); this.ui.destroy?.(); window.removeEventListener('resize', this.onResize); }
     }
     ns.Game = Game;
 })(window.FrontierWayfarer);

@@ -54,6 +54,12 @@
     <h1>Station Boundary Editor</h1>
     <p>Draw directly over the V2 station image in the same 2400x1600 coordinate space used by the game.</p>
 
+    <h2>Map Image</h2>
+    <div class="field">
+      <label for="mapImage">Station layout</label>
+      <select id="mapImage"></select>
+    </div>
+
     <h2>Draw</h2>
     <div class="row">
       <button data-tool="polygon" class="active">Polygon</button>
@@ -145,11 +151,19 @@
   </aside>
 
   <script>
-    const WORLD = { width: 2400, height: 1600, image: 'assets/station-layout-grand-v2.png' };
+    const STATION_IMAGES = [
+      { label: 'station-layout-grand-v2.png', value: 'assets/station-layout-grand-v2.png' },
+      { label: 'station-layout-grand-v2.1.png', value: 'assets/station-layout-grand-v2.1.png' },
+      { label: 'station-layout-grand-v2.2.png', value: 'assets/station-layout-grand-v2.2.png' },
+      { label: 'station-layout-grand-v2.3.png', value: 'assets/station-layout-grand-v2.3.png' },
+      { label: 'station-layout-grand-v2.4.png', value: 'assets/station-layout-grand-v2.4.png' },
+      { label: 'station-layout-grand-v2.5.png', value: 'assets/station-layout-grand-v2.5.png' },
+      { label: 'station-layout-grand-v2.6.png', value: 'assets/station-layout-grand-v2.6.png' }
+    ];
+    const WORLD = { width: 2400, height: 1600, image: STATION_IMAGES[0].value };
     const canvas = document.getElementById('stage');
     const ctx = canvas.getContext('2d');
     const img = new Image();
-    img.src = WORLD.image;
 
     const state = {
       tool: 'polygon',
@@ -167,6 +181,35 @@
 
     const el = id => document.getElementById(id);
     const colorByKind = { walk: '#55f0ad', room: '#ffbd59', corridor: '#55d7ff', blocked: '#ff597f', service: '#d9f7ff' };
+
+    function setMapImage(src, options = {}) {
+      const fallback = STATION_IMAGES[0].value;
+      const nextImage = STATION_IMAGES.some(image => image.value === src) ? src : fallback;
+      WORLD.image = nextImage;
+      el('mapImage').value = nextImage;
+      el('status').textContent = `Image: ${nextImage.replace('assets/', '')}`;
+      if (options.fit !== false) {
+        img.onload = fit;
+      } else {
+        img.onload = draw;
+      }
+      img.src = nextImage;
+      exportJson();
+      if (img.complete) {
+        options.fit === false ? draw() : fit();
+      }
+    }
+
+    function populateMapSelector() {
+      const select = el('mapImage');
+      STATION_IMAGES.forEach(image => {
+        const option = document.createElement('option');
+        option.value = image.value;
+        option.textContent = image.label;
+        select.append(option);
+      });
+      select.onchange = () => setMapImage(select.value, { fit: false });
+    }
 
     function fit() {
       const box = canvas.getBoundingClientRect();
@@ -413,9 +456,11 @@
     };
     el('importJson').onclick = () => {
       const data = JSON.parse(el('jsonOut').value);
+      setMapImage(data.image, { fit: false });
       state.shapes = (data.zones || []).concat((data.services || []).map(s => ({ shape: 'service', kind: 'service', serviceId: s.id, x: s.x, y: s.y, radius: s.radius || 42 })));
       state.selected = null;
       renderList();
+      exportJson();
       draw();
     };
     el('zoomIn').onclick = () => { state.view.scale = Math.min(3, state.view.scale * 1.15); draw(); };
@@ -431,7 +476,8 @@
     });
     window.addEventListener('keyup', evt => { if (evt.code === 'Space') state.space = false; });
     window.addEventListener('resize', draw);
-    img.onload = fit;
+    populateMapSelector();
+    setMapImage(WORLD.image);
     fit();
     exportJson();
   </script>

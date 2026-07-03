@@ -1,0 +1,327 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #050511;
+  color: #ecfeff;
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+}
+
+button {
+  font: inherit;
+}
+
+#game {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+}
+
+#hud {
+  position: fixed;
+  top: 18px;
+  left: 18px;
+  right: 18px;
+  display: grid;
+  grid-template-columns: minmax(210px, 320px) minmax(280px, 1fr) minmax(220px, 360px);
+  gap: 14px;
+  align-items: start;
+  pointer-events: none;
+}
+
+.hud-brand h1 {
+  margin: 0;
+  color: #f8ffff;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.hud-brand p {
+  margin: 4px 0 0;
+  color: #ffe66b;
+  font-size: 0.88rem;
+}
+
+.meter-row {
+  display: grid;
+  gap: 8px;
+  padding-top: 3px;
+}
+
+.meter {
+  height: 12px;
+  border: 1px solid rgba(236, 254, 255, 0.24);
+  background: rgba(2, 6, 23, 0.72);
+  overflow: hidden;
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  width: 0;
+  transition: width 120ms linear;
+}
+
+.integrity span {
+  background: linear-gradient(90deg, #ff314f, #ff8f70);
+}
+
+.shield span {
+  background: linear-gradient(90deg, #4fd1ff, #7dffcf);
+}
+
+.xp span {
+  background: linear-gradient(90deg, #ffe66b, #c8f26a);
+}
+
+.run-stats {
+  justify-self: end;
+  padding: 8px 10px;
+  border: 1px solid rgba(124, 246, 255, 0.22);
+  background: rgba(5, 10, 22, 0.68);
+  color: #d7fbff;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  text-align: right;
+}
+
+.mutation-strip {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-height: 25px;
+}
+
+.mutation-strip span {
+  padding: 4px 8px;
+  border: 1px solid rgba(255, 143, 112, 0.35);
+  background: rgba(92, 17, 38, 0.48);
+  color: #ffd7c7;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+}
+
+#controlsDock {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  display: flex;
+  gap: 10px;
+  color: #bcebf0;
+  font-size: 0.78rem;
+  pointer-events: none;
+}
+
+#controlsDock span {
+  padding: 6px 8px;
+  border: 1px solid rgba(236, 254, 255, 0.16);
+  background: rgba(5, 10, 22, 0.72);
+}
+
+kbd {
+  display: inline-block;
+  min-width: 22px;
+  margin-left: 4px;
+  padding: 1px 5px 2px;
+  border: 1px solid rgba(236, 254, 255, 0.28);
+  background: rgba(236, 254, 255, 0.1);
+  color: #ffffff;
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+#overlay {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 22px;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(61, 217, 255, 0.12), transparent 38%),
+    rgba(1, 4, 12, 0.68);
+}
+
+#overlay.visible {
+  display: flex;
+}
+
+.overlay-panel {
+  width: min(920px, 100%);
+  max-height: min(720px, calc(100vh - 44px));
+  overflow: auto;
+  border: 1px solid rgba(136, 247, 255, 0.32);
+  background: rgba(5, 10, 22, 0.92);
+  box-shadow: 0 0 36px rgba(91, 224, 255, 0.22);
+  padding: 24px;
+}
+
+.overlay-panel h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: clamp(1.6rem, 5vw, 3.4rem);
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+.overlay-panel p {
+  max-width: 720px;
+  margin: 12px 0 0;
+  color: #bff6fa;
+  line-height: 1.55;
+}
+
+#overlayStats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+
+#overlayStats div {
+  min-height: 58px;
+  padding: 10px;
+  border: 1px solid rgba(236, 254, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+#overlayStats strong,
+#overlayStats span {
+  display: block;
+}
+
+#overlayStats strong {
+  color: #ffe66b;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+#overlayStats span {
+  margin-top: 4px;
+  color: #f4ffff;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.button-row button,
+.upgrade-card {
+  border: 1px solid rgba(236, 254, 255, 0.24);
+  background: rgba(124, 246, 255, 0.1);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.button-row button {
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.button-row button:hover,
+.upgrade-card:hover {
+  border-color: rgba(255, 230, 107, 0.82);
+  background: rgba(255, 230, 107, 0.14);
+}
+
+.upgrade-cards {
+  display: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.upgrade-cards.visible {
+  display: grid;
+}
+
+.upgrade-card {
+  min-height: 190px;
+  padding: 14px;
+  text-align: left;
+}
+
+.upgrade-card .rarity {
+  display: inline-block;
+  margin-bottom: 12px;
+  color: #111827;
+  background: #7dffcf;
+  padding: 3px 7px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.upgrade-card strong {
+  display: block;
+  font-size: 1.12rem;
+  line-height: 1.2;
+}
+
+.upgrade-card p {
+  margin: 10px 0;
+  color: #d9fbff;
+  font-size: 0.92rem;
+}
+
+.upgrade-card small {
+  color: #ffe66b;
+  text-transform: uppercase;
+}
+
+.rarity-common {
+  box-shadow: inset 0 0 0 1px rgba(236, 254, 255, 0.08);
+}
+
+.rarity-rare {
+  box-shadow: inset 0 0 0 1px rgba(91, 224, 255, 0.42);
+}
+
+.rarity-epic {
+  box-shadow: inset 0 0 0 1px rgba(199, 139, 255, 0.56);
+}
+
+.rarity-legendary {
+  box-shadow: inset 0 0 0 1px rgba(255, 230, 107, 0.7), 0 0 22px rgba(255, 230, 107, 0.15);
+}
+
+@media (max-width: 760px) {
+  #hud {
+    grid-template-columns: 1fr;
+    right: 12px;
+    left: 12px;
+    top: 12px;
+  }
+
+  .run-stats {
+    justify-self: stretch;
+    text-align: left;
+  }
+
+  .upgrade-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .overlay-panel {
+    padding: 18px;
+  }
+
+  #controlsDock {
+    left: 12px;
+    right: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+}

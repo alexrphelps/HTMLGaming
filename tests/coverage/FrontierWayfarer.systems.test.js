@@ -12,7 +12,7 @@ const configPath = path.join(root, 'games.config.js');
 const expectedScripts = [
   'js/namespace.js', 'js/data.js', 'js/math.js', 'js/expansion.js', 'js/geometry.js', 'js/galaxies.js', 'js/stationWar.js', 'js/registry.js', 'js/state.js', 'js/wallet.js', 'js/objectives.js',
   'js/unlocks.js', 'js/progression.js', 'js/interactions.js', 'js/world.js', 'js/economy.js', 'js/contracts.js',
-  'js/save.js', 'js/combat.js', 'js/abilities.js', 'js/weapons.js', 'js/encounters.js', 'js/worldEvents.js', 'js/lightSpeed.js', 'js/runtime.js', 'js/commands.js', 'js/input.js', 'js/stationInterior.js', 'js/renderer.js',
+  'js/save.js', 'js/combat.js', 'js/abilities.js', 'js/weapons.js', 'js/encounters.js', 'js/worldEvents.js', 'js/lightSpeed.js', 'js/runtime.js', 'js/commands.js', 'js/input.js', 'js/stationLayouts.js', 'js/stationInterior.js', 'js/renderer.js',
   'js/game.js', 'js/components.js', 'js/ui.js', 'js/main.js'
 ];
 const coreScripts = expectedScripts.slice(0, expectedScripts.indexOf('js/game.js'));
@@ -28,7 +28,7 @@ function runtime(overrides = {}) {
 }
 
 function bootDom() {
-  const dom = new JSDOM(read('index.html'), { runScripts: 'outside-only', url: 'https://mini-invaders-v2.test/' });
+  const dom = new JSDOM(read('index.html'), { runScripts: 'outside-only', url: 'https://frontier-wayfarer.test/' });
   const gradient = { addColorStop() {} };
   const context = { setTransform() {}, fillRect() {}, strokeRect() {}, clearRect() {}, beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, stroke() {}, fill() {}, save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, setLineDash() {}, fillText() {}, createRadialGradient: () => gradient };
   dom.window.HTMLCanvasElement.prototype.getContext = () => context;
@@ -71,47 +71,58 @@ describe('Frontier Wayfarer integration contract', () => {
     expect(fs.existsSync(path.join(gameDir, 'assets/station-stargate-galaxies.png'))).toBe(true);
     expect(read('css/style.css')).toContain("url('../assets/station-stargate-galaxies.png')");
     expect(fs.existsSync(path.join(gameDir, 'assets/station-layout-grand-v2.png'))).toBe(true);
+    expect(fs.existsSync(path.join(gameDir, 'js/stationLayouts.js'))).toBe(true);
+    ['station-layout-grand-v2.1.png', 'station-layout-grand-v2.2.png', 'station-layout-grand-v2.3.png', 'station-layout-grand-v2.4.png', 'station-layout-grand-v2.5.png', 'station-layout-grand-v2.6.png'].forEach(file => expect(fs.existsSync(path.join(gameDir, 'assets', file))).toBe(true));
+    ['station-layout-boundaries.json', 'station-layout-boundariesV2.1.json', 'station-layout-boundariesV2.2.json', 'station-layout-boundariesV2.3.json', 'station-layout-boundariesV2.4.json', 'station-layout-boundariesV2.5.json', 'station-layout-boundariesV2.6.json'].forEach(file => expect(fs.existsSync(path.join(gameDir, file))).toBe(true));
     expect(fs.existsSync(path.join(gameDir, 'assets/station-layout-grand.png'))).toBe(true);
   });
 
-  test('registers V2 separately while retaining the original game', () => {
+  test('registers Frontier Wayfarer in the launcher config', () => {
     const sandbox = { window: {} }; vm.createContext(sandbox); vm.runInContext(fs.readFileSync(configPath, 'utf8'), sandbox);
     const games = JSON.parse(JSON.stringify(sandbox.window.GAMEHUB_GAMES));
     expect(games).toEqual(expect.arrayContaining([
-      expect.objectContaining({ folder: 'miniinvaders', name: 'Mini Invaders' }),
       expect.objectContaining({ folder: 'frontier_wayfarer', name: 'Frontier Wayfarer', category: 'Action RPG', saveSupport: 'Campaign' })
     ]));
   });
 
   test('boots the real entrypoint through main.js', () => {
-    const dom = new JSDOM(read('index.html'), { runScripts: 'outside-only', url: 'https://mini-invaders-v2.test/' });
+    const dom = new JSDOM(read('index.html'), { runScripts: 'outside-only', url: 'https://frontier-wayfarer.test/' });
     const gradient = { addColorStop() {} };
     const context = { setTransform() {}, fillRect() {}, strokeRect() {}, clearRect() {}, beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, stroke() {}, fill() {}, save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, setLineDash() {}, fillText() {}, createRadialGradient: () => gradient };
     dom.window.HTMLCanvasElement.prototype.getContext = () => context;
     dom.window.HTMLCanvasElement.prototype.getBoundingClientRect = () => ({ width: 1280, height: 720 });
-    dom.window.requestAnimationFrame = () => 1;
+    let rafCount = 0; const cancelledFrames = [];
+    dom.window.requestAnimationFrame = () => ++rafCount;
+    dom.window.cancelAnimationFrame = id => cancelledFrames.push(id);
     expectedScripts.forEach(file => dom.window.eval(read(file)));
     expect(dom.window.frontierWayfarerGame).toBeInstanceOf(dom.window.FrontierWayfarer.Game);
-    dom.window.miniInvadersV2Game.newCareer();
-    expect(dom.window.miniInvadersV2Game.running).toBe(true);
+    dom.window.frontierWayfarerGame.newCareer();
+    expect(dom.window.frontierWayfarerGame.running).toBe(true);
+    expect(rafCount).toBe(1);
+    dom.window.frontierWayfarerGame.newCareer();
+    expect(rafCount).toBe(1);
     expect(dom.window.document.getElementById('startScreen').classList.contains('active')).toBe(false);
     expect(dom.window.document.getElementById('worldWallet').textContent).toContain('AE');
     expect(dom.window.document.getElementById('menuWallet').textContent).toContain('SS');
     expect(dom.window.document.getElementById('abilityHud').children).toHaveLength(4);
     expect(dom.window.document.getElementById('lightDriveHud').textContent).toContain('LIGHT SPEED');
     expect(dom.window.document.getElementById('lightDriveHud').hidden).toBe(true);
-    expect(() => dom.window.miniInvadersV2Game.renderer.render(dom.window.miniInvadersV2Game)).not.toThrow();
-    dom.window.miniInvadersV2Game.lightSpeed.phase = 'cruising';
-    expect(() => dom.window.miniInvadersV2Game.renderer.render(dom.window.miniInvadersV2Game)).not.toThrow();
-    dom.window.miniInvadersV2Game.ui.updateHud(dom.window.miniInvadersV2Game);
+    expect(() => dom.window.frontierWayfarerGame.renderer.render(dom.window.frontierWayfarerGame)).not.toThrow();
+    dom.window.frontierWayfarerGame.lightSpeed.phase = 'cruising';
+    expect(() => dom.window.frontierWayfarerGame.renderer.render(dom.window.frontierWayfarerGame)).not.toThrow();
+    dom.window.frontierWayfarerGame.ui.updateHud(dom.window.frontierWayfarerGame);
     expect(dom.window.document.getElementById('lightSpeedMap').classList.contains('active')).toBe(true);
-    expect(dom.window.document.querySelectorAll('#lightSpeedMap .map-region')).toHaveLength(dom.window.miniInvadersV2Game.world.config.regions.length);
-    dom.window.miniInvadersV2Game.lightSpeed.phase = 'idle';
-    dom.window.miniInvadersV2Game.ui.updateHud(dom.window.miniInvadersV2Game);
+    expect(dom.window.document.querySelectorAll('#lightSpeedMap .map-region')).toHaveLength(dom.window.frontierWayfarerGame.world.config.regions.length);
+    const mapPlayer = dom.window.document.querySelector('#lightSpeedMap .map-player');
+    dom.window.frontierWayfarerGame.state.ship.x += 250;
+    dom.window.frontierWayfarerGame.ui.updateHud(dom.window.frontierWayfarerGame);
+    expect(dom.window.document.querySelector('#lightSpeedMap .map-player')).toBe(mapPlayer);
+    dom.window.frontierWayfarerGame.lightSpeed.phase = 'idle';
+    dom.window.frontierWayfarerGame.ui.updateHud(dom.window.frontierWayfarerGame);
     expect(dom.window.document.getElementById('lightSpeedMap').classList.contains('active')).toBe(false);
-    dom.window.miniInvadersV2Game.ui.openPanel(dom.window.miniInvadersV2Game, 'navigation');
+    dom.window.frontierWayfarerGame.ui.openPanel(dom.window.frontierWayfarerGame, 'navigation');
     expect(dom.window.document.querySelector('.galaxy-map')).not.toBeNull();
-    expect(dom.window.document.querySelectorAll('.galaxy-map .map-region')).toHaveLength(dom.window.miniInvadersV2Game.world.config.regions.length);
+    expect(dom.window.document.querySelectorAll('.galaxy-map .map-region')).toHaveLength(dom.window.frontierWayfarerGame.world.config.regions.length);
     expect(dom.window.document.querySelector('.map-hazard').textContent).toContain('SECTOR ENVELOPE');
     expect(dom.window.document.getElementById('headerUndock').hidden).toBe(false);
     expect(dom.window.document.querySelectorAll('[data-action="undock"]')).toHaveLength(1);
@@ -122,7 +133,7 @@ describe('Frontier Wayfarer integration contract', () => {
     const style = dom.window.document.createElement('style'); style.textContent = driveHudStyle; dom.window.document.head.append(style);
     expect(dom.window.getComputedStyle(dom.window.document.getElementById('lightDriveHud')).display).toBe('none');
     expect(dom.window.document.getElementById('lightDriveHud').textContent).toContain('5 SS + 5 HE');
-    dom.window.miniInvadersV2Game.destroy(); dom.window.close();
+    dom.window.frontierWayfarerGame.destroy(); expect(cancelledFrames).toEqual([1]); dom.window.close();
   });
 
   test('keeps a five-entry system log, distinct map icons, and current-galaxy Stargate selection', () => {
@@ -159,14 +170,14 @@ describe('Frontier Wayfarer integration contract', () => {
   });
 
   test('menu keybinds close the same panel and switch to a different requested panel', () => {
-    const dom = new JSDOM(read('index.html'), { runScripts: 'outside-only', url: 'https://mini-invaders-v2.test/' });
+    const dom = new JSDOM(read('index.html'), { runScripts: 'outside-only', url: 'https://frontier-wayfarer.test/' });
     const gradient = { addColorStop() {} };
     const context = { setTransform() {}, fillRect() {}, strokeRect() {}, clearRect() {}, beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, stroke() {}, fill() {}, save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, setLineDash() {}, fillText() {}, createRadialGradient: () => gradient };
     dom.window.HTMLCanvasElement.prototype.getContext = () => context;
     dom.window.HTMLCanvasElement.prototype.getBoundingClientRect = () => ({ width: 1280, height: 720 });
     dom.window.requestAnimationFrame = () => 1;
     expectedScripts.forEach(file => dom.window.eval(read(file)));
-    const game = dom.window.miniInvadersV2Game;
+    const game = dom.window.frontierWayfarerGame;
     game.newCareer();
     game.state.dockedAt = null;
     game.ui.openPanel(game, 'navigation');
@@ -198,22 +209,19 @@ describe('Frontier Wayfarer integration contract', () => {
     expect(read('js/renderer.js')).not.toContain('lineTo(17, 0)');
     expect(read('js/renderer.js')).not.toContain('fillRect(-22');
     expect(read('js/renderer.js')).not.toContain("c.strokeStyle = '#ffbd59'; c.lineWidth = 1.5;");
-    expect(game.stationInterior.layout.services.map(service => service.id)).toEqual(expect.arrayContaining(['ship', 'hangar', 'shipConsole', 'contracts', 'commodities', 'modules', 'ownedFittings', 'traits', 'factions', 'chartroom', 'stargate']));
+    expect(game.stationInterior.layout.services.map(service => service.id)).toEqual(expect.arrayContaining(['ship', 'shipConsole', 'contracts', 'commodities', 'modules', 'ownedFittings', 'traits', 'factions', 'chartroom', 'stargate']));
+    expect(game.stationInterior.layout.services.map(service => service.id)).not.toContain('hangar');
     expect(game.stationInterior.layout.width).toBe(2400);
     expect(game.stationInterior.layout.height).toBe(1600);
     expect(game.stationInterior.layout.rooms.find(room => room.id === 'atrium')).toBeTruthy();
-    expect(game.stationInterior.layout.walkZones.map(zone => zone.shape)).toEqual(expect.arrayContaining(['polygon', 'circle', 'rect']));
-    expect(game.stationInterior.layout.blockedZones.map(zone => zone.shape)).toEqual(expect.arrayContaining(['circle']));
+    expect(game.stationInterior.layout.variantId).toEqual(expect.any(String));
+    expect(game.stationInterior.layout.image).toMatch(/^assets\/station-layout-grand-v2(\.\d)?\.png$/);
+    expect(game.stationInterior.layout.walkZones.length).toBeGreaterThan(0);
+    expect(game.stationInterior.layout.blockedZones.length).toBeGreaterThan(0);
+    expect(game.stationInterior.layout.walkZones.map(zone => zone.shape)).toContain('polygon');
     expect(ns.StationInterior.canWalk(game.stationInterior.layout, game.stationInterior.layout.spawn)).toBe(true);
     expect(ns.StationInterior.canWalk(game.stationInterior.layout, game.stationInterior.layout.ship)).toBe(true);
     game.stationInterior.layout.services.forEach(service => expect(ns.StationInterior.serviceReachable(game.stationInterior.layout, service)).toBe(true));
-    [
-      { x: 1185, y: 760 }, { x: 1660, y: 835 }, { x: 740, y: 835 }, { x: 1200, y: 1120 },
-      { x: 1185, y: 1176 }, { x: 1200, y: 1040 }, { x: 1135, y: 1085 }, { x: 2020, y: 1236 }
-    ].forEach(point => expect(ns.StationInterior.canWalk(game.stationInterior.layout, point)).toBe(true));
-    [
-      { x: 120, y: 120 }, { x: 1200, y: 30 }, { x: 1188, y: 655 }, { x: 1983, y: 445 }, { x: 2320, y: 980 }
-    ].forEach(point => expect(ns.StationInterior.canWalk(game.stationInterior.layout, point)).toBe(false));
     const hangarRoom = game.stationInterior.layout.rooms.find(room => room.id === 'hangar'), gateRoom = game.stationInterior.layout.rooms.find(room => room.id === 'gate');
     expect(hangarRoom.w).toBeGreaterThanOrEqual(680);
     expect(hangarRoom.h).toBeGreaterThanOrEqual(500);
@@ -224,17 +232,10 @@ describe('Frontier Wayfarer integration contract', () => {
     game.stationInterior.layout.rooms.forEach(room => expect(game.stationInterior.layout.corridors.some(corridor => touches(room, corridor))).toBe(true));
     expect(game.ui.panel.classList.contains('active')).toBe(false);
     expect(() => game.renderer.render(game)).not.toThrow();
+    expect(game.renderer.lastStationLayoutImageSrc).toBe(game.stationInterior.layout.image);
     game.state.settings.stationDebug = true;
     expect(() => game.renderer.render(game)).not.toThrow();
     game.state.settings.stationDebug = false;
-    const hangar = game.stationInterior.layout.services.find(service => service.id === 'hangar');
-    game.stationInterior.pilot.x = hangar.x; game.stationInterior.pilot.y = hangar.y; game.input.pressed.add('f'); game.updateDocked(1 / 60);
-    expect(game.ui.stationTerminalTitle.textContent).toBe('HANGAR SERVICES');
-    expect([...game.ui.stationTerminalTabs.querySelectorAll('button')].map(button => button.textContent.trim())).toEqual([]);
-    expect(game.ui.stationTerminal.classList.contains('no-terminal-tabs')).toBe(true);
-    expect(game.ui.stationTerminalBody.querySelector('.station-hero')).not.toBeNull();
-    expect(game.ui.stationTerminalBody.querySelector('.ship-console')).toBeNull();
-    game.ui.closeStationTerminal();
     const shipConsole = game.stationInterior.layout.services.find(service => service.id === 'shipConsole');
     game.stationInterior.pilot.x = shipConsole.x; game.stationInterior.pilot.y = shipConsole.y; game.input.pressed.add('f'); game.updateDocked(1 / 60);
     expect(game.ui.stationTerminalTitle.textContent).toBe('SHIP CONSOLE');
@@ -303,6 +304,11 @@ describe('Frontier Wayfarer integration contract', () => {
     expect(game.ui.stationTerminalBody.classList.contains('terminal-local')).toBe(true);
     expect(game.ui.stationTerminalBody.classList.contains('navigation-local-view')).toBe(true);
     expect(game.ui.stationTerminalBody.querySelector('.galaxy-map')).not.toBeNull();
+    const chartroomLayout = game.ui.stationTerminalBody.querySelector('.map-layout');
+    expect(chartroomLayout.classList.contains('has-station-intel')).toBe(true);
+    expect([...chartroomLayout.children].map(child => child.className)).toEqual(expect.arrayContaining(['map-intel-rail', 'map-stage', 'map-details-rail']));
+    expect([...chartroomLayout.children].indexOf(chartroomLayout.querySelector('.map-intel-rail'))).toBeLessThan([...chartroomLayout.children].indexOf(chartroomLayout.querySelector('.map-stage')));
+    expect(chartroomLayout.querySelector('.map-intel-rail .station-intel-web')).not.toBeNull();
     expect(game.ui.stationTerminalBody.querySelector('.stargate-console')).toBeNull();
     expect(game.ui.stationTerminalBody.textContent).not.toContain('STATION STARGATE');
     game.ui.closeStationTerminal();
@@ -320,8 +326,38 @@ describe('Frontier Wayfarer integration contract', () => {
     dom.window.close();
   });
 
+  test('assigns deterministic station layout variations and validates every manifest', () => {
+    const ns = runtime();
+    const variants = ns.StationInterior.layoutVariants();
+    const requiredServices = ['ship', 'shipConsole', 'contracts', 'commodities', 'modules', 'ownedFittings', 'traits', 'factions', 'chartroom', 'stargate'];
+    expect(variants.map(variant => variant.id)).toEqual(['grand_concourse_v2', 'grand_concourse_v2_1', 'grand_concourse_v2_2', 'grand_concourse_v2_3', 'grand_concourse_v2_4', 'grand_concourse_v2_5', 'grand_concourse_v2_6']);
+    variants.forEach(variant => {
+      const state = ns.State.createState(991), station = ns.Galaxies.landmarkById(state, 'waypoint_zero');
+      state.stationLayouts.galaxies.galaxy_a = { [station.id]: variant.id };
+      const layout = ns.StationInterior.layoutFor(state, station);
+      expect(layout).toMatchObject({ variantId: variant.id, image: variant.image, width: 2400, height: 1600 });
+      expect(fs.existsSync(path.join(gameDir, variant.source))).toBe(true);
+      expect(fs.existsSync(path.join(gameDir, variant.image))).toBe(true);
+      expect(layout.services.map(service => service.id)).toEqual(expect.arrayContaining(requiredServices));
+      expect(layout.services.map(service => service.id)).not.toContain('hangar');
+      expect(layout.services).toHaveLength(10);
+      expect(ns.StationInterior.canWalk(layout, layout.spawn)).toBe(true);
+      expect(ns.StationInterior.canWalk(layout, layout.ship)).toBe(true);
+      layout.services.forEach(service => expect(ns.StationInterior.serviceReachable(layout, service)).toBe(true));
+    });
+
+    const state = ns.State.createState(992), stations = ns.Galaxies.availableLandmarks(state).filter(item => item.type === 'station');
+    const assigned = stations.map(station => ns.StationInterior.layoutFor(state, station).variantId);
+    expect(new Set(assigned).size).toBeGreaterThan(1);
+    const station = stations[0], first = ns.StationInterior.layoutFor(state, station).variantId;
+    state.dockedAt = station.id;
+    const restored = ns.Save.migrate(JSON.parse(ns.Save.serialize(state)));
+    expect(restored.stationLayouts.galaxies[state.galaxyId][station.id]).toBe(first);
+    expect(ns.StationInterior.layoutFor(restored, station).variantId).toBe(first);
+  });
+
   test('sets, replaces, persists, reaches, and removes one custom map waypoint', () => {
-    const dom = bootDom(), game = dom.window.miniInvadersV2Game;
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame;
     game.newCareer(); game.ui.openPanel(game, 'navigation');
     const map = dom.window.document.querySelector('.galaxy-map'); map.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 500 });
     map.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, clientX: 250, clientY: 300 }));
@@ -339,7 +375,7 @@ describe('Frontier Wayfarer integration contract', () => {
   });
 
   test('accepts through the real button, confirms the waypoint while docked, then undocks explicitly', () => {
-    const dom = bootDom(), game = dom.window.miniInvadersV2Game;
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame;
     game.newCareer(); game.ui.openPanel(game, 'contracts');
     const view = dom.window.document.querySelector('[data-action="view-contract"]'); expect(view.textContent).toBe('VIEW'); view.click();
     const accept = dom.window.document.querySelector('[data-action="accept-contract"]'); expect(accept).not.toBeNull(); expect(accept.closest('.contract-dropdown')).not.toBeNull(); accept.click();
@@ -394,7 +430,7 @@ describe('Frontier Wayfarer integration contract', () => {
   });
 
   test('completes a derived tutorial contact at its assigned waypoint', () => {
-    const dom = bootDom(), game = dom.window.miniInvadersV2Game;
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame;
     game.newCareer(); game.ui.openPanel(game, 'contracts'); dom.window.document.querySelector('[data-action="view-contract"]').click(); dom.window.document.querySelector('[data-action="accept-contract"]').click();
     const contact = dom.window.FrontierWayfarer.Contracts.contactFor(game.state.contracts.active);
     game.undock(); game.state.ship.x = contact.x; game.state.ship.y = contact.y;
@@ -404,7 +440,7 @@ describe('Frontier Wayfarer integration contract', () => {
   });
 
   test('reacquires an incomplete combat wave when the marked zone is revisited', () => {
-    const dom = bootDom(), game = dom.window.miniInvadersV2Game;
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame;
     game.newCareer(); game.state.dockedAt = null;
     game.state.contracts.active = { id: 'test:combat-zone', type: 'bounty', target: { x: 500, y: 200 }, progress: 1, required: 3 };
     game.state.ship.x = 500; game.state.ship.y = 200; game.enemySpawnedFor = 'test:combat-zone'; game.enemies = [];
@@ -414,7 +450,7 @@ describe('Frontier Wayfarer integration contract', () => {
   });
 
   test('retains edge-triggered keys until a fixed update can consume them', () => {
-    const dom = bootDom(), game = dom.window.miniInvadersV2Game;
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame;
     game.newCareer(); game.state.dockedAt = null; game.paused = false; game.interact = jest.fn(); game.last = 100; game.accumulator = 0;
     game.input.pressed.add('f'); game.loop(105);
     expect(game.input.pressed.has('f')).toBe(true); expect(game.interact).not.toHaveBeenCalled();
@@ -424,7 +460,7 @@ describe('Frontier Wayfarer integration contract', () => {
   });
 
   test('marks every paid station action unaffordable and explains the missing currency on click', () => {
-    const dom = bootDom(), game = dom.window.miniInvadersV2Game; game.newCareer(); game.state.progression.tutorialStep = 2; game.state.ship.hull = 50; game.state.pilot.wallet.banked = { aetherium: 0, sunshards: 0, helionite: 0 };
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame; game.newCareer(); game.state.progression.tutorialStep = 2; game.state.ship.hull = 50; game.state.pilot.wallet.banked = { aetherium: 0, sunshards: 0, helionite: 0 };
     game.state.marketInventories.waypoint_zero = { cycle: 0, commodities: ['food'], requests: ['alloys'], modules: ['cargo_pods'], refreshedAt: 0 };
     game.ui.openPanel(game, 'station'); ['repair', 'chassis', 'insurance'].forEach(action => expect(game.ui.panelBody.querySelector(`[data-action="${action}"]`).classList.contains('unaffordable')).toBe(true));
     game.ui.openPanel(game, 'traits'); expect(game.ui.panelBody.querySelector('[data-action="respec"]').classList.contains('unaffordable')).toBe(true);
@@ -434,7 +470,7 @@ describe('Frontier Wayfarer integration contract', () => {
   });
 
   test('casts salvage interaction, removes it atomically, and cannot award it twice', () => {
-    const dom = bootDom(), game = dom.window.miniInvadersV2Game; game.newCareer(); game.undock(); const chunk = Array.from(game.world.chunks.values())[0];
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame; game.newCareer(); game.undock(); const chunk = Array.from(game.world.chunks.values())[0];
     const salvage = { id: 'salvage:interaction:test', kind: 'salvage', x: game.state.ship.x + 10, y: game.state.ship.y, radius: 18 }; chunk.entities.push(salvage);
     const before = game.state.pilot.wallet.unbanked.aetherium; expect(game.interact()).toBe(true); expect(game.interactionCast).toMatchObject({ duration: 3, progress: 0 }); expect(game.state.pilot.wallet.unbanked.aetherium).toBe(before);
     game.updateInteraction(3); expect(game.state.pilot.wallet.unbanked.aetherium).toBe(before + 35); expect(game.world.loadedEntities()).not.toContain(salvage);
@@ -454,7 +490,7 @@ describe('Frontier Wayfarer integration contract', () => {
   });
 
   test('renders interaction prompts and cast progress beneath the ship only when relevant', () => {
-    const dom = bootDom(), game = dom.window.miniInvadersV2Game; game.newCareer(); game.undock(); game.world.chunks.forEach(chunk => { chunk.entities = chunk.entities.filter(entity => entity.kind === 'asteroid'); }); game.renderer.ctx.fillText = jest.fn();
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame; game.newCareer(); game.undock(); game.world.chunks.forEach(chunk => { chunk.entities = chunk.entities.filter(entity => entity.kind === 'asteroid'); }); game.renderer.ctx.fillText = jest.fn();
     game.renderer.drawInteractionPrompt(game); expect(game.renderer.ctx.fillText).not.toHaveBeenCalled();
     const chunk = Array.from(game.world.chunks.values())[0], signal = { id: 'signal:prompt:test', kind: 'signal', name: 'Test Signal', x: game.state.ship.x + 10, y: game.state.ship.y, radius: 18 }; chunk.entities.push(signal);
     game.renderer.drawInteractionPrompt(game); expect(game.renderer.ctx.fillText).toHaveBeenLastCalledWith('F // INTERACT TEST SIGNAL', expect.any(Number), expect.any(Number));
@@ -463,7 +499,7 @@ describe('Frontier Wayfarer integration contract', () => {
   });
 
   test('retains cast progress during grace and cancels after range or damage interruption', () => {
-    const dom = bootDom(), game = dom.window.miniInvadersV2Game; game.newCareer(); game.undock(); const chunk = Array.from(game.world.chunks.values())[0];
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame; game.newCareer(); game.undock(); const chunk = Array.from(game.world.chunks.values())[0];
     const signal = { id: 'signal:cast:test', kind: 'signal', name: 'Test Signal', x: game.state.ship.x + 10, y: game.state.ship.y, radius: 18 }; chunk.entities.push(signal);
     game.interact(); game.updateInteraction(2); game.state.ship.x += 300; game.updateInteraction(.5); expect(game.interactionCast.progress).toBeCloseTo(2); game.state.ship.x -= 300; game.updateInteraction(1); expect(game.interactionCast.progress).toBeCloseTo(3);
     game.state.ship.x += 300; game.updateInteraction(.8); expect(game.interactionCast).toBeNull(); game.state.ship.x -= 300; game.interact(); game.state.ship.damageSerial++; game.updateInteraction(.1); expect(game.interactionCast).toBeNull(); dom.window.close();
@@ -483,6 +519,28 @@ describe('Frontier Wayfarer integration contract', () => {
     const dom = bootDom(), game = dom.window.frontierWayfarerGame, ns = dom.window.FrontierWayfarer; game.newCareer(); game.ui.openPanel(game, 'navigation');
     expect(game.ui.panelBody.querySelectorAll('.map-region span')).toHaveLength(1); expect(game.ui.panelBody.querySelector('.map-player').dataset.tooltip).toBe('YOU'); expect([...game.ui.panelBody.querySelectorAll('.map-point')].some(point => point.dataset.tooltip === 'UNKNOWN VISTA')).toBe(true);
     const greenline = ns.Data.LANDMARKS.find(item => item.id === 'greenline_exchange'); game.state.ship.x = greenline.x; game.state.ship.y = greenline.y; game.ui.closePanel(); game.state.dockedAt = null; game.paused = false; game.chartNearbyStations(); expect(game.state.discoveries).toContain('greenline_exchange'); game.ui.openPanel(game, 'navigation'); expect([...game.ui.panelBody.querySelectorAll('.map-point')].some(point => point.dataset.tooltip.startsWith('Greenline Exchange //'))).toBe(true); dom.window.close();
+  });
+
+  test('escapes save-backed panel text and map tooltip attributes', () => {
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame;
+    game.newCareer();
+    game.state.ship.name = '<img src=x onerror=1>';
+    game.ui.openPanel(game, 'ship');
+    expect(game.ui.panelBody.querySelector('img')).toBeNull();
+    expect(game.ui.panelBody.textContent).toContain('<img src=x onerror=1>');
+
+    game.state.contracts.active = { id: 'unsafe', type: 'haul', issuer: 'independents', status: 'active', name: 'Unsafe', description: 'Unsafe', reward: {}, risk: 1, xp: 0, stageMode: 'sequential', progress: 0, required: 1, stages: [{ id: 'unsafe:stage', status: 'active', event: 'dock', name: '<img src=x onerror=1>', target: { x: game.state.ship.x + 200, y: game.state.ship.y }, progress: 0, required: 1 }] };
+    game.ui.openPanel(game, 'navigation');
+    const target = game.ui.panelBody.querySelector('.map-target');
+    expect(target.dataset.tooltip).toBe('<img src=x onerror=1>');
+    expect(target.getAttribute('data-tooltip')).toBe('<img src=x onerror=1>');
+    expect(target.querySelector('img')).toBeNull();
+
+    game.ui.openDefeat(game, { station: { name: '<img src=x onerror=1>' }, lostCargo: { ore: 2 }, lostResources: { aetherium: 1, sunshards: 2, helionite: 3 } }, '<svg onload=1>');
+    expect(game.ui.panelBody.querySelector('img,svg')).toBeNull();
+    expect(game.ui.panelBody.textContent).toContain('<img src=x onerror=1>');
+    expect(game.ui.panelBody.textContent).toContain('<svg onload=1>');
+    dom.window.close();
   });
 
   test('reveals POI map icons when the ship comes within 600km', () => {
@@ -577,7 +635,7 @@ describe('Frontier Wayfarer scalable extension seams', () => {
   });
 
   test('keeps persistent HUD component nodes across updates', () => {
-    const dom = bootDom(), game = dom.window.miniInvadersV2Game; game.newCareer();
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame; game.newCareer();
     const walletNode = dom.window.document.querySelector('#worldWallet .wallet-credit'), abilityNode = dom.window.document.querySelector('#abilityHud .ability-slot');
     game.ui.updateHud(game); game.ui.updateHud(game);
     expect(dom.window.document.querySelector('#worldWallet .wallet-credit')).toBe(walletNode);
@@ -1119,6 +1177,36 @@ describe('Frontier Wayfarer economy, careers, persistence, and defeat', () => {
     storage.setItem(ns.SAVE_KEY, '{broken'); expect(ns.Save.load(storage)).toBeNull();
   });
 
+  test('normalizes malformed current-schema saves before validation', () => {
+    const ns = runtime(), state = ns.State.createState(56);
+    Object.assign(state, {
+      schemaVersion: 13,
+      contracts: { board: 'bad-board', active: { id: 77, type: 'haul', name: '<img src=x onerror=1>', issuer: 'missing', status: 'weird', progress: '2', required: 'bad', risk: 99, xp: '5', reward: { aetherium: '9' }, target: { x: 'nope', y: 10 }, stages: [{ id: 1, name: '<svg onload=1>', target: { x: 5, y: 'bad' }, progress: '3', required: '1' }] }, history: 'bad-history', completed: '4' },
+      discoveries: 'not-array',
+      consumedEntityIds: {},
+      visitedRegions: [],
+      visitedGalaxies: ['unknown'],
+      customWaypoint: { x: 'bad', y: 2 },
+      settings: null,
+      stationServices: 'bad',
+      stationLayouts: 'bad'
+    });
+    state.ship.x = 'bad'; state.ship.name = '<script>alert(1)</script>'; state.ship.slots = { primary1: 'missing-module', engine: 'drive_mk1', stray: 'bad' };
+    const migrated = ns.Save.migrate(JSON.parse(JSON.stringify(state)));
+    expect(ns.Save.validate(migrated)).toBe(true);
+    expect(migrated.ship.name).toBe(ns.Data.HULLS.wayfarer.name);
+    expect(migrated.ship.slots.primary1).toBeNull();
+    expect(migrated.ship.slots.stray).toBeUndefined();
+    expect(migrated.contracts.board).toEqual([]);
+    expect(migrated.contracts.history).toEqual([]);
+    expect(migrated.contracts.active).toMatchObject({ id: '77', issuer: 'independents', status: 'offered', required: 1 });
+    expect(migrated.discoveries).toContain('waypoint_zero');
+    expect(migrated.customWaypoint).toBeNull();
+    expect(migrated.settings).toMatchObject({ screenShake: true });
+    expect(migrated.stationServices).toMatchObject({ schema: 1, galaxies: {} });
+    expect(migrated.stationLayouts).toMatchObject({ schema: 1, galaxies: {} });
+  });
+
   test('upgrades pre-rework escort saves into a resumable rendezvous', () => {
     const ns = runtime(), state = ns.State.createState(552); state.progression.tutorialStep = 2;
     state.contracts.active = { id: 'legacy:escort', type: 'escort', destination: 'greenline_exchange', target: { x: -3450, y: -1350 }, status: 'active', progress: 0, required: 5 };
@@ -1131,7 +1219,7 @@ describe('Frontier Wayfarer economy, careers, persistence, and defeat', () => {
     legacy.ship.x = 100; legacy.ship.y = 200;
     legacy.ship.slots.secondary = 'seeker_rack'; legacy.ship.slots.defense = 'shield_mk1'; legacy.ship.ownedModules.push('shield_mk1');
     const migrated = ns.Save.migrate(legacy);
-    expect(migrated.schemaVersion).toBe(13); expect(migrated).toMatchObject({ galaxyId: 'galaxy_a', visitedGalaxies: ['galaxy_a'] }); expect(migrated.ship).toMatchObject({ x: 150, y: 300, activeHullId: 'wayfarer', ownedHullIds: ['wayfarer'] }); expect(migrated.pilot.wallet.banked).toEqual({ aetherium: 777, sunshards: 0, helionite: 0 }); expect(migrated.ship.slots.utility4).toBeNull(); expect(migrated.customWaypoint).toBeNull(); expect(migrated.stationControl).toMatchObject({ schema: 1, galaxies: {}, activeBattle: null, pressure: {} }); expect(migrated.stationServices).toMatchObject({ schema: 1, galaxies: {} });
+    expect(migrated.schemaVersion).toBe(13); expect(migrated).toMatchObject({ galaxyId: 'galaxy_a', visitedGalaxies: ['galaxy_a'] }); expect(migrated.ship).toMatchObject({ x: 150, y: 300, activeHullId: 'wayfarer', ownedHullIds: ['wayfarer'] }); expect(migrated.pilot.wallet.banked).toEqual({ aetherium: 777, sunshards: 0, helionite: 0 }); expect(migrated.ship.slots.utility4).toBeNull(); expect(migrated.customWaypoint).toBeNull(); expect(migrated.stationControl).toMatchObject({ schema: 1, galaxies: {}, activeBattle: null, pressure: {} }); expect(migrated.stationServices).toMatchObject({ schema: 1, galaxies: {} }); expect(migrated.stationLayouts).toMatchObject({ schema: 1, galaxies: {} });
     expect(migrated.ship.slots.primary2).toBe('seeker_rack'); expect(migrated.ship.slots.defense).toBe('shield_balanced'); expect(migrated.ship.ownedModules).toContain('afterburner');
   });
 
@@ -1257,7 +1345,7 @@ describe('Frontier Wayfarer economy, careers, persistence, and defeat', () => {
   });
 
   test('escort raiders switch from the convoy to the player after player damage', () => {
-    const dom = bootDom(), game = dom.window.miniInvadersV2Game; game.newCareer(); game.state.dockedAt = null; game.paused = false;
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame; game.newCareer(); game.state.dockedAt = null; game.paused = false;
     const convoy = { id: 'convoy:aggro', x: 0, y: 0, vx: 0, vy: 0, radius: 18, hull: 220, maxHull: 220 };
     game.state.contracts.active = { type: 'escort', target: { x: 0, y: 0 }, escort: { phase: 'traveling', convoy } }; Object.assign(game.state.ship, { x: 700, y: 0 });
     const enemy = { id: 'escort:raider', x: 300, y: 0, vx: 0, vy: 0, angle: 0, radius: 14, hull: 50, maxHull: 50, cooldown: 99, role: 'escort', aggroed: false };
@@ -1284,7 +1372,7 @@ describe('Frontier Wayfarer economy, careers, persistence, and defeat', () => {
   });
 
   test('routes panel hotkeys while paused and ignores editable-control keypresses', () => {
-    const dom = bootDom(), game = dom.window.miniInvadersV2Game; game.newCareer(); game.state.dockedAt = null; game.ui.openPanel(game, 'navigation'); game.last = 100; game.accumulator = 0;
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame; game.newCareer(); game.state.dockedAt = null; game.ui.openPanel(game, 'navigation'); game.last = 100; game.accumulator = 0;
     game.input.pressed.add('t'); game.loop(105); expect(game.ui.activeTab).toBe('traits'); expect(game.ui.panel.classList.contains('active')).toBe(true);
     game.input.pressed.add('t'); game.loop(110); expect(game.ui.panel.classList.contains('active')).toBe(false);
     const slider = dom.window.document.getElementById('volumeSetting') || dom.window.document.body.appendChild(dom.window.document.createElement('input')); slider.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'c', bubbles: true })); expect(game.input.pressed.has('c')).toBe(false);
@@ -1324,7 +1412,7 @@ describe('Frontier Wayfarer economy, careers, persistence, and defeat', () => {
   });
 
   test('keeps the undocked ship panel readable but prevents loadout changes', () => {
-    const dom = bootDom(), game = dom.window.miniInvadersV2Game;
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame;
     game.newCareer(); game.state.ship.ownedModules.push('drive_mk2'); game.state.dockedAt = null; game.ui.openPanel(game, 'ship');
     expect(game.ui.panelBody.textContent).toContain('DOCK AT A STATION TO MODIFY LOADOUT');
     expect([...game.ui.panelBody.querySelectorAll('[data-action="equip"]')].every(button => button.disabled)).toBe(true);
@@ -1333,13 +1421,13 @@ describe('Frontier Wayfarer economy, careers, persistence, and defeat', () => {
   });
 
   test('labels mission-system slots with their behavior and keybinds', () => {
-    const dom = bootDom(), game = dom.window.miniInvadersV2Game; game.newCareer(); game.state.progression.tutorialStep = 2; game.state.contracts.completed = 3; game.state.discoveries.push('signal:test'); game.state.pilot.allegiance = 'concord'; game.state.ship.ownedModules.push('light_drive'); game.state.ship.slots.engine = 'light_drive'; game.ui.openPanel(game, 'ship');
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame; game.newCareer(); game.state.progression.tutorialStep = 2; game.state.contracts.completed = 3; game.state.discoveries.push('signal:test'); game.state.pilot.allegiance = 'concord'; game.state.ship.ownedModules.push('light_drive'); game.state.ship.slots.engine = 'light_drive'; game.ui.openPanel(game, 'ship');
     let text = game.ui.panelBody.textContent; ['Primary weapon 1 (Left Click)', 'Primary weapon 2 (Right Click)', 'Triggered Ability 1 (Space)', 'Triggered Ability 2 (Q)', 'Triggered Ability 3 (E)', 'Triggered Ability 4 (Shift)'].forEach(label => expect(text).toContain(label));
     game.ui.panelBody.querySelector('[data-action="ship-mission-tab"][data-id="utility"]').click(); text = game.ui.panelBody.textContent; ['Passive Utility 1', 'Passive Utility 4'].forEach(label => expect(text).toContain(label)); expect(text).not.toContain('Primary weapon 1 (Left Click)'); dom.window.close();
   });
 
   test('keeps the Q ability panel visible before the slot is unlocked', () => {
-    const dom = bootDom(), game = dom.window.miniInvadersV2Game;
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame;
     game.newCareer(); game.state.progression.tutorialStep = 2; game.state.contracts.completed = 3; game.ui.openPanel(game, 'ship');
     const text = game.ui.panelBody.textContent;
     expect(text).toContain('Triggered Ability 2 (Q)');
@@ -1804,7 +1892,7 @@ describe('Frontier Wayfarer economy, careers, persistence, and defeat', () => {
   });
 
   test('renders contained Trade cards, contract telemetry, Light Speed text, and fixed Stargate hover', () => {
-    const dom = bootDom(), game = dom.window.miniInvadersV2Game; game.newCareer(); game.state.progression.tutorialStep = 2; game.state.contracts.completed = 5; game.state.ship.ownedModules.push('heat_sink'); game.ui.openPanel(game, 'station'); expect(game.ui.panelBody.querySelectorAll('.station-facts span')).toHaveLength(4); game.ui.openPanel(game, 'trade'); expect(game.ui.panelBody.querySelector('.trade-console')).not.toBeNull(); expect(game.ui.panelBody.querySelectorAll('.module-offer-action button').length).toBeGreaterThan(0); expect(game.ui.panelBody.querySelector('.module-offer-body .module-stats')).not.toBeNull(); expect(game.ui.panelBody.querySelector('.owned-module-grid')).not.toBeNull(); expect(game.ui.panelBody.querySelector('[data-action="sell-module"][data-id="heat_sink"]').textContent).toContain('SELL'); expect(game.ui.panelBody.textContent).toContain('RESALE COUNTER'); game.ui.updateHud(game); expect(dom.window.document.getElementById('lightDriveHud').textContent).toContain('LIGHT SPEED'); const css = read('css/style.css'); expect(css).toContain('.stargate-node:hover:not(:disabled)'); expect(css).toContain('transform: translate(-50%, -50%)'); dom.window.close();
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame; game.newCareer(); game.state.progression.tutorialStep = 2; game.state.contracts.completed = 5; game.state.ship.ownedModules.push('heat_sink'); game.ui.openPanel(game, 'station'); expect(game.ui.panelBody.querySelectorAll('.station-facts span')).toHaveLength(4); game.ui.openPanel(game, 'trade'); expect(game.ui.panelBody.querySelector('.trade-console')).not.toBeNull(); expect(game.ui.panelBody.querySelectorAll('.module-offer-action button').length).toBeGreaterThan(0); expect(game.ui.panelBody.querySelector('.module-offer-body .module-stats')).not.toBeNull(); expect(game.ui.panelBody.querySelector('.owned-module-grid')).not.toBeNull(); expect(game.ui.panelBody.querySelector('[data-action="sell-module"][data-id="heat_sink"]').textContent).toContain('SELL'); expect(game.ui.panelBody.textContent).toContain('RESALE COUNTER'); game.ui.updateHud(game); expect(dom.window.document.getElementById('lightDriveHud').textContent).toContain('LIGHT SPEED'); const css = read('css/style.css'); expect(css).toContain('.stargate-node:hover:not(:disabled)'); expect(css).toContain('transform: translate(-50%, -50%)'); dom.window.close();
   });
 });
 
@@ -1885,7 +1973,7 @@ describe('Frontier Wayfarer irregular galaxies, relics, and map objectives', () 
     const ns = runtime(), state = ns.State.createState(1501);
     delete state.stationControl; state.schemaVersion = 11; state.progression.tutorialStep = 2; state.discoveries = ['waypoint_zero', 'helion_bastion'];
     const migrated = ns.Save.migrate(JSON.parse(ns.Save.serialize(state)));
-    expect(migrated).toMatchObject({ schemaVersion: 13, stationControl: { schema: 1, travelTicks: 0, activeBattle: null, pressure: {}, recentEvents: [] }, stationServices: { schema: 1, galaxies: {} } });
+    expect(migrated).toMatchObject({ schemaVersion: 13, stationControl: { schema: 1, travelTicks: 0, activeBattle: null, pressure: {}, recentEvents: [] }, stationServices: { schema: 1, galaxies: {} }, stationLayouts: { schema: 1, galaxies: {} } });
     const takeover = ns.StationWar.runTravelTick(migrated, migrated.galaxyId, jest.fn().mockReturnValueOnce(.99).mockReturnValueOnce(0).mockReturnValueOnce(0));
     expect(takeover.station).toMatchObject({ id: 'helion_bastion', originalFaction: 'concord', faction: 'corsairs' });
     expect(ns.Galaxies.landmarkById(migrated, 'helion_bastion')).toMatchObject({ id: 'helion_bastion', faction: 'corsairs', originalFaction: 'concord' });
@@ -1987,9 +2075,9 @@ describe('Frontier Wayfarer irregular galaxies, relics, and map objectives', () 
   });
 
   test('contains the Local Map in a no-scroll fitted stage with an enlarged details panel', () => {
-    const dom = bootDom(), game = dom.window.miniInvadersV2Game; game.newCareer(); game.ui.openPanel(game, 'navigation');
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame; game.newCareer(); game.ui.openPanel(game, 'navigation');
     expect(game.ui.panelBody.classList.contains('navigation-view')).toBe(true); expect(game.ui.panelBody.classList.contains('navigation-local-view')).toBe(true); expect(game.ui.panelBody.querySelector('.map-stage > .galaxy-map')).not.toBeNull();
-    const css = read('css/style.css'); expect(css).toContain('grid-template-rows:auto minmax(0,1fr)'); expect(css).toContain('repeat(2,minmax(0,190px))'); expect(css).toContain('.navigation-view .navigation-view-frame'); expect(css).toContain('clamp(310px,25vw,370px)'); expect(css).toContain('.navigation-local-view .map-stage'); expect(css).toContain('aspect-ratio:1 / 1');
+    const css = read('css/style.css'); expect(css).toContain('grid-template-rows:auto minmax(0,1fr)'); expect(css).toContain('repeat(2,minmax(0,190px))'); expect(css).toContain('.navigation-view .navigation-view-frame'); expect(css).toContain('clamp(310px,25vw,370px)'); expect(css).toContain('.navigation-local-view .map-stage'); expect(css).toContain('aspect-ratio:1 / 1'); expect(css).toContain('.terminal-local .map-layout.has-station-intel'); expect(css).toContain('.terminal-local .map-layout .map-intel-rail');
     dom.window.close();
   });
 

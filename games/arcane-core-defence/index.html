@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Arcane Core Defense</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Arcane Core Defense battlefield"></canvas>
+
+  <section id="hud" aria-label="Run status">
+    <div class="hud-brand">
+      <h1>Arcane Core Defense</h1>
+      <p id="buildTitle">Unshaped Core</p>
+    </div>
+    <div class="meter-row">
+      <div class="meter integrity"><span id="hpMeter"></span></div>
+      <div class="meter shield"><span id="shieldMeter"></span></div>
+      <div class="meter xp"><span id="xpMeter"></span></div>
+    </div>
+    <div id="runStats" class="run-stats"></div>
+    <div id="mutationStrip" class="mutation-strip"></div>
+  </section>
+
+  <aside id="controlsDock" aria-label="Controls">
+    <span>Pause <kbd>Space</kbd></span>
+    <span>Mute <kbd>M</kbd></span>
+    <span>Retry <kbd>Enter</kbd></span>
+  </aside>
+
+  <div id="overlay" aria-live="polite">
+    <div class="overlay-panel">
+      <h2 id="overlayTitle">Arcane Core Defense</h2>
+      <p id="overlayText"></p>
+      <div id="overlayStats"></div>
+      <div id="upgradeCards" class="upgrade-cards"></div>
+      <div class="button-row">
+        <button id="primaryBtn" type="button">Begin Run</button>
+        <button id="secondaryBtn" type="button">Mute</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/core/namespace.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/core/rng.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/systems/upgrades.js"></script>
+  <script src="js/systems/enemies.js"></script>
+  <script src="js/systems/mutations.js"></script>
+  <script src="js/systems/combat.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/ui/hud.js"></script>
+  <script src="js/ui/overlay.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

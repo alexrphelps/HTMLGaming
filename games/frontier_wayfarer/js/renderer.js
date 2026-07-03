@@ -1,12 +1,15 @@
 (function (ns) {
     const { clamp, distance, hash } = ns.MathUtil;
     class Renderer {
-        constructor(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.w = 0; this.h = 0; this.dpr = 1; this.stationLayoutImage = this.loadStationLayoutImage(); this.resize(); }
-        loadStationLayoutImage() {
+        constructor(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.w = 0; this.h = 0; this.dpr = 1; this.stationLayoutImages = {}; this.resize(); }
+        loadStationLayoutImage(src) {
             const ImageCtor = typeof window !== 'undefined' ? window.Image : null;
             if (!ImageCtor) return null;
+            src = src || 'assets/station-layout-grand-v2.png';
+            if (this.stationLayoutImages[src]) return this.stationLayoutImages[src];
             const image = new ImageCtor();
-            image.src = 'assets/station-layout-grand-v2.png';
+            image.src = src;
+            this.stationLayoutImages[src] = image;
             return image;
         }
         resize() {
@@ -529,7 +532,8 @@
             c.restore();
         }
         drawStationBackdrop(layout) {
-            const c = this.ctx, image = this.stationLayoutImage;
+            const c = this.ctx, image = this.loadStationLayoutImage(layout?.image);
+            this.lastStationLayoutImageSrc = layout?.image || 'assets/station-layout-grand-v2.png';
             if (!image || !image.complete || !image.naturalWidth || !c.drawImage) return false;
             c.drawImage(image, 0, 0, image.naturalWidth, image.naturalHeight, 0, 0, layout.width, layout.height);
             return true;
