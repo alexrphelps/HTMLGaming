@@ -14,6 +14,7 @@
       xpBar: documentRef.getElementById('xpBar'),
       levelText: documentRef.getElementById('levelText'),
       killsText: documentRef.getElementById('killsText'),
+      shardsText: documentRef.getElementById('shardsText'),
       damageText: documentRef.getElementById('damageText'),
       timeText: documentRef.getElementById('timeText'),
       threatText: documentRef.getElementById('threatText'),
@@ -97,7 +98,7 @@
     if (dom.hpText) dom.hpText.textContent = `${Math.ceil(Math.max(0, tower.hp))} / ${Math.ceil(tower.maxHp)}`;
     if (dom.shieldBar && dom.shieldText && dom.vitalityPanel) {
       const shield = Math.max(0, tower.shield || 0);
-      const shieldReference = Math.max(65, shield, tower.maxHp * 0.35);
+      const shieldReference = Math.max(tower.maxShield || 0, shield, 1);
       dom.shieldBar.style.width = `${acd.clamp(shield / shieldReference, 0, 1) * 100}%`;
       dom.shieldText.textContent = `${Math.ceil(shield)} / ${Math.ceil(shieldReference)}`;
       dom.vitalityPanel.classList.toggle('shield-active', shield > 0.5);
@@ -105,6 +106,7 @@
     dom.xpBar.style.width = `${acd.clamp(tower.xp / tower.xpNext, 0, 1) * 100}%`;
     dom.levelText.textContent = tower.level;
     dom.killsText.textContent = state.kills;
+    if (dom.shardsText) dom.shardsText.textContent = formatCompactStat(tower.arcaneShards);
     if (dom.damageText) dom.damageText.textContent = formatCompactStat(state.totalDamageDealt);
     dom.timeText.textContent = acd.formatTime(state.time);
     dom.threatText.textContent = acd.roman(state.threat);

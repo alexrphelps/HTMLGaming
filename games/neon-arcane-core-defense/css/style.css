@@ -76,7 +76,7 @@ canvas {
 
 .stats {
   display: grid;
-  grid-template-columns: minmax(190px, 1.35fr) repeat(6, minmax(78px, .62fr)) minmax(112px, .76fr);
+  grid-template-columns: minmax(190px, 1.35fr) repeat(7, minmax(72px, .58fr)) minmax(112px, .76fr);
   gap: 10px;
   align-items: stretch;
   font-size: 13px;
@@ -307,6 +307,12 @@ canvas {
   display: flex;
 }
 
+#upgradeOverlay {
+  align-items: flex-start;
+  overflow-y: auto;
+  padding: 28px 0;
+}
+
 .upgradeBox,
 .gameOverBox,
 .startBox {
@@ -424,6 +430,131 @@ canvas {
   font-style: italic;
 }
 
+.talentPanel {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(104, 245, 255, .18);
+}
+
+.talentHeader {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.talentHeader b {
+  color: var(--cyan);
+  font-size: 14px;
+}
+
+.talentTabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.talentTab {
+  color: var(--text);
+  background: rgba(255, 255, 255, .055);
+  border: 1px solid rgba(104, 245, 255, .22);
+  border-radius: 8px;
+  padding: 8px 10px;
+  box-shadow: none;
+}
+
+.talentTab.active {
+  color: #061018;
+  background: linear-gradient(90deg, var(--cyan), var(--good));
+}
+
+.talentGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.talentBranch {
+  border: 1px solid rgba(104, 245, 255, .22);
+  border-radius: 10px;
+  padding: 10px;
+  background: rgba(255, 255, 255, .04);
+}
+
+.talentBranch h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  color: #fff;
+}
+
+.talentBranch p {
+  margin: 0 0 10px;
+  font-size: 11px;
+}
+
+.talentRanks {
+  display: grid;
+  grid-template-rows: repeat(5, minmax(48px, auto));
+  gap: 7px;
+}
+
+.talentRank {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1.3fr) 68px 70px;
+  gap: 8px;
+  align-items: center;
+  min-height: 48px;
+  border: 1px solid rgba(104, 245, 255, .16);
+  border-radius: 8px;
+  padding: 6px 8px;
+  color: var(--muted);
+  background: rgba(0, 0, 0, .16);
+  font-size: 11px;
+}
+
+.talentRank.purchased {
+  color: var(--good);
+  border-color: rgba(93, 255, 159, .5);
+}
+
+.talentRank.affordable {
+  color: var(--text);
+  border-color: rgba(104, 245, 255, .48);
+}
+
+.talentRank.locked {
+  opacity: .55;
+}
+
+.talentRank.infinite {
+  border-style: dashed;
+  background: rgba(104, 245, 255, .055);
+}
+
+.talentStatLine {
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.talentBuy {
+  padding: 7px 9px;
+  border-radius: 8px;
+  font-size: 11px;
+}
+
+.talentBuy:disabled {
+  cursor: default;
+  opacity: .55;
+  color: var(--muted);
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(104, 245, 255, .16);
+  box-shadow: none;
+}
+
 .buttonRow {
   display: flex;
   gap: 12px;
@@ -515,6 +646,10 @@ button.secondary {
   }
 
   .cards {
+    grid-template-columns: 1fr;
+  }
+
+  .talentGrid {
     grid-template-columns: 1fr;
   }
 

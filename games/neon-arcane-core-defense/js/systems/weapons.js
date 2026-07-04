@@ -41,13 +41,26 @@
     acd.muzzleFlash(state, baseAngle);
   }
 
+  function railgunCooldown(state) {
+    const rate = Number(state.tower.fireRate);
+    const safeRate = Number.isFinite(rate) && rate > 0 ? rate : 0.82;
+    return 1 / safeRate;
+  }
+
   registerWeaponHandler('railgun', {
-    canFire: state => state.tower.fireTimer <= 0,
+    canFire: state => !Number.isFinite(state.tower.fireTimer) || state.tower.fireTimer <= 0,
     update(state) {
       const target = acd.findTarget(state, state.tower.range);
       if (!target) return;
-      fireRailgun(state, target);
-      state.tower.fireTimer = 1 / state.tower.fireRate;
+      const cooldown = railgunCooldown(state);
+      if (!Number.isFinite(state.tower.fireTimer)) state.tower.fireTimer = 0;
+      let volleys = 0;
+      while (state.tower.fireTimer <= 0 && volleys < 6) {
+        fireRailgun(state, target);
+        state.tower.fireTimer += cooldown;
+        volleys++;
+      }
+      if (state.tower.fireTimer <= 0) state.tower.fireTimer = cooldown;
     },
     getOutputStats(state, helpers) {
       return `Damage ${helpers.formatNumber(state.tower.damage, 1)} / ${helpers.formatNumber(state.tower.fireRate, 2)} shots per sec${helpers.modeSuffix}`;
@@ -162,7 +175,7 @@
               family: 'drones'
             });
           }
-          if (tower.turretModes.drones === 'medicDrones') tower.shield += 0.55;
+          if (tower.turretModes.drones === 'medicDrones') tower.shield = Math.min(Math.max(tower.maxShield || 0, tower.shield), tower.shield + 0.55);
           drone.cooldown = Math.max(0.22, 1.0 - tower.fireRate * 0.05) * cooldownScalar;
         }
       }
@@ -319,5 +332,6 @@
   acd.registerWeaponHandler = registerWeaponHandler;
   acd.canUpdateWeapon = withTarget;
   acd.fireRailgun = fireRailgun;
+  acd.railgunCooldown = railgunCooldown;
   acd.orbitBladePositions = orbitBladePositions;
 })(typeof window !== 'undefined' ? window : globalThis);

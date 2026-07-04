@@ -35,6 +35,7 @@
     const family = familyState(state, id);
     family.owned = true;
     family.level = Math.max(family.level, 1) + (levelGain || 0);
+    if (!state.activeTalentFamily || !acd.hasFamily(state, state.activeTalentFamily)) state.activeTalentFamily = id;
     return family;
   }
 
@@ -92,6 +93,8 @@
       safetyPulseTimer: acd.OPENING.safetyPulseCooldown,
       kills: 0,
       pendingUpgrades: [],
+      activeTalentFamily: 'railgun',
+      weaponTalents: {},
       upgradeCount: 0,
       enemies: [],
       bullets: [],
@@ -105,6 +108,7 @@
       currentMutation: null,
       pressure: 0,
       totalDamageDealt: 0,
+      familyDamageDealt: {},
       log: [],
       tower: {
         hp: 210,
@@ -113,6 +117,7 @@
         xp: 0,
         xpNext: 11,
         xpGain: 1.12,
+        arcaneShards: 0,
         damage: 13,
         fireRate: 0.82,
         fireTimer: 0,
@@ -144,7 +149,9 @@
         mortarTimer: 0,
         aegisLance: 0,
         aegisTimer: 0,
-        shield: 65,
+        shield: 0,
+        maxShield: 0,
+        shieldRegen: 0,
         regen: 0.45,
         upgradeCounts: {},
         upgradesTaken: [],

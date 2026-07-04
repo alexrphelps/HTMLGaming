@@ -18,6 +18,7 @@
         <div class="statBar"><span>XP</span><span class="bar"><i id="xpBar"></i></span></div>
         <div class="statPill"><span>LVL</span><b id="levelText">1</b></div>
         <div class="statPill"><span>KILLS</span><b id="killsText">0</b></div>
+        <div class="statPill"><span>SHARDS</span><b id="shardsText">0</b></div>
         <div class="statPill"><span>DMG</span><b id="damageText">0</b></div>
         <div class="statPill"><span>TIME</span><b id="timeText">0:00</b></div>
         <div class="statPill"><span>THREAT</span><b id="threatText">I</b></div>
@@ -31,7 +32,7 @@
         <span>Volume</span>
         <input id="volumeSlider" type="range" min="0" max="100" value="55" aria-label="Sound volume">
       </label>
-      <div class="controlCopy">Choose upgrades with mouse or keys 1/2/3. Press P to pause. Press R after defeat.</div>
+      <div class="controlCopy">Choose upgrades with mouse or keys 1/2/3. Spend Arcane Shards in weapon trees. Press P to pause.</div>
     </div>
   </div>
 
@@ -44,7 +45,7 @@
     <div id="shieldRow" class="vitalRow shieldRow">
       <span>SHIELD</span>
       <span class="bar shield"><i id="shieldBar"></i></span>
-      <b id="shieldText">65 / 74</b>
+      <b id="shieldText">0 / 0</b>
     </div>
   </div>
 
@@ -61,8 +62,8 @@
     <div class="startBox">
       <h1>Neon Arcane Core Defense</h1>
       <p>
-        A lonely center tower wakes in the void. Corrupted machines and spell-warped creatures spawn at the edge of the screen and move inward.
-        Your tower shoots automatically. Your choices shape the build. V2 gives the first minute a protected awakening phase so the run can breathe.
+        A lonely core stirs within the void, ringed by ancient wards and the distant scrape of corrupted things waking in the dark.
+        The tower wakes on its own. You shape its omen, its arsenal, and the strange fate that gathers around it.
       </p>
       <p>
         Survive the pressure rings, draft strange upgrades, and turn the starting arcane railgun into an impossible neon-magical fortress.
@@ -72,8 +73,8 @@
         <button id="howBtn" class="secondary" type="button">Show Controls</button>
       </div>
       <p id="howText" class="howText">
-        Mouse / 1 / 2 / 3: choose level-up cards. P: pause. R: restart after defeat. The tower targets enemies automatically.
-        The opening Aegis blocks early damage, softens enemy pressure, and fires emergency pulses if enemies crowd the core.
+        Mouse / 1 / 2 / 3: choose level-up cards. Click weapon talent ranks to spend Arcane Shards. P: pause. R: restart after defeat. The tower targets enemies automatically.
+        Survive long enough to bind defensive modules, then spend each level-up wisely before the dark closes around the core.
       </p>
     </div>
   </div>
@@ -83,6 +84,7 @@
       <h2 id="upgradeTitle">Level Up - Choose One Upgrade</h2>
       <p id="upgradeIntro">The core pauses time and offers three unstable designs. Pick the build direction for this run.</p>
       <div id="cards" class="cards"></div>
+      <div id="talentPanel" class="talentPanel" aria-label="Weapon talent trees"></div>
     </div>
   </div>
 
@@ -111,6 +113,7 @@
   <script src="js/systems/enemyBehaviors.js"></script>
   <script src="js/systems/enemies.js"></script>
   <script src="js/systems/upgrades.js"></script>
+  <script src="js/systems/talents.js"></script>
   <script src="js/systems/mutations.js"></script>
   <script src="js/systems/weapons.js"></script>
   <script src="js/systems/combat.js"></script>

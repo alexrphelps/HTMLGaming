@@ -68,6 +68,10 @@
     return !!state && !!state.tower && state.tower.level > 1 && state.tower.level % 5 === 0;
   }
 
+  function isWeaponScalingUpgrade(upgrade) {
+    return !!upgrade && upgrade.kind === 'scaling' && !!acd.WEAPON_FAMILIES[upgrade.family];
+  }
+
   function generateRelicChoices(state) {
     const choices = [];
     const used = new Set();
@@ -90,7 +94,12 @@
 
     const choices = [];
     const used = new Set();
-    let pool = acd.UPGRADES.filter(upgrade => upgrade.kind !== 'relic' && isUpgradeUseful(state, upgrade));
+    let pool = acd.UPGRADES.filter(upgrade => (
+      upgrade.kind !== 'relic'
+      && upgrade.draft !== false
+      && !isWeaponScalingUpgrade(upgrade)
+      && isUpgradeUseful(state, upgrade)
+    ));
 
     while (choices.length < 3 && pool.length > 0) {
       const directCount = choices.filter(choice => ['power', 'weapon', 'capstone', 'turret'].includes(choice.role)).length;
@@ -177,6 +186,7 @@
   acd.rarityColor = rarityColor;
   acd.rollRarity = rollRarity;
   acd.isRelicLevel = isRelicLevel;
+  acd.isWeaponScalingUpgrade = isWeaponScalingUpgrade;
   acd.isUpgradeUseful = isUpgradeUseful;
   acd.generateRelicChoices = generateRelicChoices;
   acd.generateUsefulUpgradeChoices = generateUpgradeChoices;

@@ -130,11 +130,12 @@
     const tower = state.tower;
 
     if (tower.regen > 0) tower.hp = Math.min(tower.maxHp, tower.hp + tower.regen * dt);
+    if (tower.maxShield > 0 && tower.shieldRegen > 0) tower.shield = Math.min(tower.maxShield, tower.shield + tower.shieldRegen * dt);
     if (acd.hasEvolution(state, 'drones', 'guardianSwarm') && state.drones.length > 0) {
-      tower.shield += state.drones.length * 0.45 * dt;
+      tower.shield = Math.min(Math.max(tower.maxShield || 0, tower.shield), tower.shield + state.drones.length * 0.45 * dt);
     }
     if (acd.hasEvolution(state, 'aura', 'arcaneFortress') && state.pressure > 8) {
-      tower.shield += 2.2 * dt;
+      tower.shield = Math.min(Math.max(tower.maxShield || 0, tower.shield), tower.shield + 2.2 * dt);
     }
 
     tower.fireTimer -= dt;
@@ -175,8 +176,6 @@
   function updateEarlySafety(state, dt) {
     if (state.time >= acd.OPENING.protectedSeconds) return;
 
-    const remaining = acd.OPENING.protectedSeconds - state.time;
-    state.tower.shield = Math.max(state.tower.shield, remaining * 0.45);
     state.safetyPulseTimer -= dt;
 
     if ((state.pressure || 0) >= 8 && state.safetyPulseTimer <= 0) {
@@ -234,12 +233,49 @@
     }
   }
 
+  function dominantDamageFamily(state) {
+    const totals = state.familyDamageDealt || {};
+    let bestFamily = null;
+    let bestAmount = 0;
+
+    Object.keys(totals).forEach(family => {
+      if (totals[family] > bestAmount) {
+        bestFamily = family;
+        bestAmount = totals[family];
+      }
+    });
+
+    return bestFamily;
+  }
+
+  function effectiveEnemyDamage(state, enemy, amount, options) {
+    let result = amount;
+    const family = options.family;
+
+    if (family === 'aura' && enemy.auraResist > 0) {
+      result *= 1 - acd.clamp(enemy.auraResist, 0, 0.95);
+    }
+    if (family && enemy.adaptiveResist > 0 && dominantDamageFamily(state) === family) {
+      result *= 1 - acd.clamp(enemy.adaptiveResist, 0, 0.95);
+    }
+
+    return result;
+  }
+
+  function recordFamilyDamage(state, family, amount) {
+    if (!family || amount <= 0) return;
+    state.familyDamageDealt = state.familyDamageDealt || {};
+    state.familyDamageDealt[family] = (state.familyDamageDealt[family] || 0) + amount;
+  }
+
   function damageEnemy(state, enemy, amount, opts) {
     const options = opts || {};
     let remaining = amount;
     let dealt = 0;
 
     if (!enemy || enemy.hp <= 0) return;
+
+    remaining = effectiveEnemyDamage(state, enemy, remaining, options);
 
     if (enemy.type === 'harbinger' && enemy.counterFamily && options.family === enemy.counterFamily) {
       remaining *= 0.65;
@@ -267,6 +303,7 @@
       dealt += Math.min(hpBefore, remaining);
     }
     state.totalDamageDealt = (state.totalDamageDealt || 0) + Math.max(0, dealt);
+    recordFamilyDamage(state, options.family, Math.max(0, dealt));
     if (!options.noText && (options.crit || remaining > state.tower.damage * 2.2)) {
       addFloatText(state, enemy.x, enemy.y - enemy.radius - 12, options.crit ? 'CRIT' : Math.round(remaining), options.crit ? '#d9a6ff' : '#eafcff', options.crit ? 15 : 11);
     }
@@ -362,6 +399,7 @@
       state.kills++;
       if (acd.ENEMY_TYPES[enemy.type] && acd.ENEMY_TYPES[enemy.type].boss) state.bossesDefeated = (state.bossesDefeated || 0) + 1;
       acd.playSound(state, 'enemyDestroyed', acd.ENEMY_TYPES[enemy.type] && acd.ENEMY_TYPES[enemy.type].boss ? 2.2 : 1);
+      if (acd.maybeDropArcaneShards) acd.maybeDropArcaneShards(state, enemy);
       dropXp(state, enemy.x, enemy.y, enemy.xp * state.tower.xpGain);
     }
   }
@@ -514,6 +552,9 @@
   acd.strongestEnemy = strongestEnemy;
   acd.fireBullet = fireBullet;
   acd.muzzleFlash = muzzleFlash;
+  acd.dominantDamageFamily = dominantDamageFamily;
+  acd.effectiveEnemyDamage = effectiveEnemyDamage;
+  acd.recordFamilyDamage = recordFamilyDamage;
   acd.damageEnemy = damageEnemy;
   acd.chainLightning = chainLightning;
   acd.explode = explode;

@@ -9,6 +9,7 @@
       upgradeOverlay: documentRef.getElementById('upgradeOverlay'),
       gameOverOverlay: documentRef.getElementById('gameOverOverlay'),
       cards: documentRef.getElementById('cards'),
+      talentPanel: documentRef.getElementById('talentPanel'),
       upgradeTitle: documentRef.getElementById('upgradeTitle'),
       upgradeIntro: documentRef.getElementById('upgradeIntro'),
       startBtn: documentRef.getElementById('startBtn'),
@@ -38,7 +39,81 @@
     return element;
   }
 
-  function renderUpgradeOverlay(state, dom, onChoose) {
+  function renderTalentPanel(state, dom, onTalentPurchase) {
+    if (!dom.talentPanel) return;
+    dom.talentPanel.innerHTML = '';
+
+    const families = acd.getUnlockedTalentFamilies ? acd.getUnlockedTalentFamilies(state) : [];
+    if (!families.length) return;
+    if (!state.activeTalentFamily || !families.includes(state.activeTalentFamily)) {
+      state.activeTalentFamily = families[0];
+    }
+
+    const header = dom.talentPanel.ownerDocument.createElement('div');
+    header.className = 'talentHeader';
+    appendTextElement(header, 'b', '', 'Weapon Talent Tree');
+    appendTextElement(header, 'span', '', `Arcane Shards: ${state.tower.arcaneShards || 0}`);
+    dom.talentPanel.appendChild(header);
+
+    const tabs = dom.talentPanel.ownerDocument.createElement('div');
+    tabs.className = 'talentTabs';
+    families.forEach(familyId => {
+      const tab = dom.talentPanel.ownerDocument.createElement('button');
+      tab.type = 'button';
+      tab.className = `talentTab${familyId === state.activeTalentFamily ? ' active' : ''}`;
+      tab.dataset.family = familyId;
+      tab.textContent = acd.WEAPON_FAMILIES[familyId].name;
+      tab.addEventListener('click', () => {
+        state.activeTalentFamily = familyId;
+        renderTalentPanel(state, dom, onTalentPurchase);
+      });
+      tabs.appendChild(tab);
+    });
+    dom.talentPanel.appendChild(tabs);
+
+    const tree = acd.getTalentTree(state, state.activeTalentFamily);
+    if (!tree) return;
+
+    const grid = dom.talentPanel.ownerDocument.createElement('div');
+    grid.className = 'talentGrid';
+    tree.branches.forEach(talent => {
+      const branch = dom.talentPanel.ownerDocument.createElement('section');
+      branch.className = 'talentBranch';
+      appendTextElement(branch, 'h3', '', talent.name);
+      appendTextElement(branch, 'p', '', talent.desc);
+
+      const ranks = dom.talentPanel.ownerDocument.createElement('div');
+      ranks.className = 'talentRanks';
+      const currentRank = acd.talentRank(state, tree.family, talent.id);
+      for (let rowIndex = 1; rowIndex <= talent.maxRank + 1; rowIndex++) {
+        const infiniteRow = rowIndex > talent.maxRank;
+        const rank = infiniteRow ? Math.max(talent.maxRank + 1, currentRank + 1) : rowIndex;
+        const cost = acd.talentCost(tree.family, talent.id, rank);
+        const purchased = currentRank >= rank;
+        const next = currentRank + 1 === rank;
+        const unlockedInfinite = !infiniteRow || currentRank >= talent.maxRank;
+        const affordable = next && unlockedInfinite && acd.canPurchaseTalent(state, tree.family, talent.id);
+        const row = dom.talentPanel.ownerDocument.createElement('div');
+        row.className = `talentRank${infiniteRow ? ' infinite' : ''}${purchased && !infiniteRow ? ' purchased' : affordable ? ' affordable' : ' locked'}`;
+        appendTextElement(row, 'span', '', infiniteRow ? `Inf ${Math.max(1, rank - talent.maxRank)}` : `R${rank}`);
+        appendTextElement(row, 'span', 'talentStatLine', acd.talentStatLine(state, tree.family, talent.id, rank));
+        appendTextElement(row, 'span', '', !unlockedInfinite ? 'After R4' : `${cost} shards`);
+        const buy = dom.talentPanel.ownerDocument.createElement('button');
+        buy.type = 'button';
+        buy.className = 'talentBuy';
+        buy.disabled = !affordable;
+        buy.textContent = purchased && !infiniteRow ? 'Done' : affordable ? 'Buy' : 'Locked';
+        buy.addEventListener('click', () => onTalentPurchase(tree.family, talent.id));
+        row.appendChild(buy);
+        ranks.appendChild(row);
+      }
+      branch.appendChild(ranks);
+      grid.appendChild(branch);
+    });
+    dom.talentPanel.appendChild(grid);
+  }
+
+  function renderUpgradeOverlay(state, dom, onChoose, onTalentPurchase) {
     dom.cards.innerHTML = '';
     const isRelicDraft = state.pendingUpgrades.some(upgrade => upgrade.kind === 'relic');
     if (dom.upgradeTitle) dom.upgradeTitle.textContent = isRelicDraft ? 'Power Relic - Choose One Rare Relic' : 'Level Up - Choose One Upgrade';
@@ -66,6 +141,7 @@
       dom.cards.appendChild(card);
     });
 
+    renderTalentPanel(state, dom, onTalentPurchase || (() => {}));
     dom.upgradeOverlay.classList.add('show');
   }
 
@@ -81,6 +157,7 @@
 
   acd.getOverlayDom = getOverlayDom;
   acd.hideAllOverlays = hideAllOverlays;
+  acd.renderTalentPanel = renderTalentPanel;
   acd.renderUpgradeOverlay = renderUpgradeOverlay;
   acd.renderGameOver = renderGameOver;
 })(typeof window !== 'undefined' ? window : globalThis);

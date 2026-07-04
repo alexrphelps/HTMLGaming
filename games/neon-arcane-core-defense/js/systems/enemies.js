@@ -214,9 +214,11 @@
       shot.x += shot.vx * dt;
       shot.y += shot.vy * dt;
 
-      if (Math.hypot(shot.x - state.center.x, shot.y - state.center.y) < 42 || shot.life <= 0) {
+      if (Math.hypot(shot.x - state.center.x, shot.y - state.center.y) < 42) {
         damageTower(state, shot.damage);
         acd.addFloatText(state, state.center.x, state.center.y - 44, `-${Math.round(shot.damage)}`, acd.PALETTE.enemy.orange, 12);
+        state.enemyShots.splice(i, 1);
+      } else if (shot.life <= 0) {
         state.enemyShots.splice(i, 1);
       }
     }

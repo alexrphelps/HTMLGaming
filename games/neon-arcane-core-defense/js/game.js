@@ -53,6 +53,14 @@
       return true;
     }
 
+    purchaseTalent(familyId, branchId) {
+      if (!this.state || !acd.purchaseTalent(this.state, familyId, branchId)) return false;
+      this.audio.play('upgrade');
+      acd.renderUpgradeOverlay(this.state, this.dom, upgradeId => this.chooseUpgrade(upgradeId), (family, branch) => this.purchaseTalent(family, branch));
+      acd.updateHud(this.state, this.hud);
+      return true;
+    }
+
     togglePause() {
       if (!this.state) return;
       if (this.state.mode === 'playing') {
@@ -83,7 +91,7 @@
       if (!this.state || this.state.mode === this.lastMode) return;
 
       if (this.state.mode === 'levelUp') {
-        acd.renderUpgradeOverlay(this.state, this.dom, upgradeId => this.chooseUpgrade(upgradeId));
+        acd.renderUpgradeOverlay(this.state, this.dom, upgradeId => this.chooseUpgrade(upgradeId), (family, branch) => this.purchaseTalent(family, branch));
       } else if (this.state.mode === 'gameOver') {
         acd.renderGameOver(this.state, this.dom);
       }
