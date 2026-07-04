@@ -13,7 +13,7 @@
   }
 
   function fireRailgun(state, target) {
-    if (acd.mutationLevel(state, 'jammedLeylines') && state.rng.random() < 0.18) return;
+    if (acd.mutationLevel(state, 'jammedLeylines') && state.rng.random() < 0.18) return false;
 
     const tower = state.tower;
     const overcharged = tower.turretModes.railgun === 'overchargedRail';
@@ -39,12 +39,22 @@
     }
 
     acd.muzzleFlash(state, baseAngle);
+    return true;
   }
 
   function railgunCooldown(state) {
     const rate = Number(state.tower.fireRate);
     const safeRate = Number.isFinite(rate) && rate > 0 ? rate : 0.82;
     return 1 / safeRate;
+  }
+
+  function clampRailgunFireTimer(state) {
+    if (!state || !state.tower) return 0;
+    const cooldown = railgunCooldown(state);
+    if (!Number.isFinite(state.tower.fireTimer) || state.tower.fireTimer > cooldown) {
+      state.tower.fireTimer = cooldown;
+    }
+    return state.tower.fireTimer;
   }
 
   registerWeaponHandler('railgun', {
@@ -56,8 +66,8 @@
       if (!Number.isFinite(state.tower.fireTimer)) state.tower.fireTimer = 0;
       let volleys = 0;
       while (state.tower.fireTimer <= 0 && volleys < 6) {
-        fireRailgun(state, target);
-        state.tower.fireTimer += cooldown;
+        const fired = fireRailgun(state, target);
+        state.tower.fireTimer += fired ? cooldown : cooldown * 0.35;
         volleys++;
       }
       if (state.tower.fireTimer <= 0) state.tower.fireTimer = cooldown;
@@ -333,5 +343,6 @@
   acd.canUpdateWeapon = withTarget;
   acd.fireRailgun = fireRailgun;
   acd.railgunCooldown = railgunCooldown;
+  acd.clampRailgunFireTimer = clampRailgunFireTimer;
   acd.orbitBladePositions = orbitBladePositions;
 })(typeof window !== 'undefined' ? window : globalThis);

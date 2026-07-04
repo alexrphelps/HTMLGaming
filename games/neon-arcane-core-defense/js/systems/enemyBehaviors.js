@@ -14,6 +14,8 @@
   function addSuppressionSources(state) {
     for (const enemy of state.enemies) {
       if (enemy.type === 'nullMoth' && enemy.suppressedFamily) {
+        const activeFamilies = Object.keys(state.weaponFamilies || {}).filter(family => acd.hasFamily(state, family));
+        if (activeFamilies.length <= 1 && activeFamilies[0] === enemy.suppressedFamily) continue;
         state.suppressedFamilies.add(enemy.suppressedFamily);
       }
     }

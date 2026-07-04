@@ -535,6 +535,52 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     expect(state.tower.fireTimer).toBeGreaterThan(0);
   });
 
+  test('railgun fire-rate talents clamp stale cooldowns and keep shooting at max rank', () => {
+    const acd = loadRuntime();
+    const state = acd.createRun(6464, { width: 960, height: 640 });
+    state.mode = 'levelUp';
+    state.tower.arcaneShards = 80;
+    state.tower.fireTimer = 4;
+
+    for (let i = 0; i < 4; i++) {
+      expect(acd.purchaseTalent(state, 'railgun', 'fireRate')).toBe(true);
+    }
+
+    expect(acd.talentRank(state, 'railgun', 'fireRate')).toBe(4);
+    expect(state.tower.fireTimer).toBeLessThanOrEqual(acd.railgunCooldown(state));
+
+    state.mode = 'playing';
+    state.time = acd.OPENING.protectedSeconds + 1;
+    state.spawnTimer = 999;
+    state.mutationTimer = 999;
+    state.bossTimer = 999;
+    state.tower.fireTimer = 0;
+    acd.spawnEnemy(state, 'boss', { x: 220, y: 0 });
+
+    acd.updateCombat(state, 0.05);
+
+    expect(state.bullets.some(bullet => bullet.family === 'railgun')).toBe(true);
+  });
+
+  test('null moth suppression cannot silence the only owned railgun', () => {
+    const acd = loadRuntime();
+    const state = acd.createRun(6565, { width: 960, height: 640 });
+    state.time = acd.OPENING.protectedSeconds + 1;
+    state.spawnTimer = 999;
+    state.mutationTimer = 999;
+    state.bossTimer = 999;
+    const moth = acd.spawnEnemy(state, 'nullMoth', { x: 260, y: 0 });
+    moth.suppressedFamily = 'railgun';
+    acd.updateEnemies(state, 0.05);
+
+    expect(state.suppressedFamilies.has('railgun')).toBe(false);
+
+    acd.spawnEnemy(state, 'boss', { x: 220, y: 0 });
+    acd.updateCombat(state, 0.05);
+
+    expect(state.bullets.some(bullet => bullet.family === 'railgun')).toBe(true);
+  });
+
   test('tower visual profile grows with weapon ranks, turret modules, and relics', () => {
     const context = loadBootstrapContext();
     const acd = context.window.NeonArcaneCoreDefense;

@@ -361,12 +361,16 @@
     const tree = acd.WEAPON_TALENT_TREES[familyId];
     const talent = tree.branches.find(item => item.id === branchId);
     const nextRank = talentRank(state, familyId, branchId) + 1;
+    const previousFireRate = state.tower.fireRate;
     state.tower.arcaneShards -= talentCost(familyId, branchId, nextRank);
     ensureTalentState(state, familyId)[branchId] = nextRank;
     if (nextRank > talent.maxRank) {
       talent.infinite.apply(state, familyId, nextRank);
     } else {
       talent.apply(state, familyId, nextRank);
+    }
+    if (state.tower.fireRate !== previousFireRate && acd.clampRailgunFireTimer) {
+      acd.clampRailgunFireTimer(state);
     }
     state.activeTalentFamily = familyId;
     const rankLabel = nextRank > talent.maxRank ? `Inf ${nextRank - talent.maxRank}` : `R${nextRank}`;

@@ -84,7 +84,7 @@ window.GAMEHUB_GAMES = [
         input: 'Keyboard + Mouse',
         rendering: 'Canvas',
         saveSupport: 'None',
-        libraryList: 'ai-slope'
+        libraryList: 'polished'
     },
     {
         folder: 'Cellvive',

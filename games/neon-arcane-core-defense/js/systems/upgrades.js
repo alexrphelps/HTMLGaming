@@ -133,7 +133,11 @@
     if (!isUpgradeUseful(state, upgrade)) return false;
 
     const rarity = findRarity(rarityKey || 'common');
+    const previousFireRate = state.tower.fireRate;
     upgrade.apply(state, rarity.mult);
+    if (state.tower.fireRate !== previousFireRate && acd.clampRailgunFireTimer) {
+      acd.clampRailgunFireTimer(state);
+    }
     state.tower.upgradeCounts[upgrade.id] = (state.tower.upgradeCounts[upgrade.id] || 0) + 1;
     state.tower.upgradesTaken.push(`${upgrade.name} [${rarity.label}]`);
     if (upgrade.kind === 'relic') {
