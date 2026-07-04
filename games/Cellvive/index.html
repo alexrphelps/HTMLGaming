@@ -21,8 +21,11 @@
                 <div class="health">Health: <span id="health">100</span></div>
                 <div class="cells">Cells: <span id="cell-count">0</span></div>
                 <div class="phase">Phase: <span id="phase">Seedling</span></div>
+                <div class="region">Region: <span id="region">Safe Nursery</span></div>
+                <div class="objective">Objective: <span id="objective">Harvest spores</span></div>
                 <div class="active-event">Event: <span id="active-event">Calm</span></div>
                 <div class="danger">Nearest Danger: <span id="nearest-danger">Clear</span></div>
+                <div class="run-goals">Depth: <span id="region-depth">0</span> | Goals: <span id="objectives-completed">0</span></div>
                 <div class="best-run">Best: <span id="best-run">0s / size 0</span></div>
                 <div class="discoveries">Codex: <span id="codex-count">0</span></div>
                 <div class="zone">Zone: <span id="zone">🟢 Safe Zone</span></div>
@@ -53,6 +56,9 @@
             <p>Cells Eaten: <span id="cells-eaten">0</span></p>
             <p>Enemies Defeated: <span id="enemies-eaten">0</span></p>
             <p>Spores Collected: <span id="spores-collected">0</span></p>
+            <p>Objectives Completed: <span id="final-objectives">0</span></p>
+            <p>Best Region Depth: <span id="final-region-depth">0</span></p>
+            <p>Apex Survival: <span id="final-apex-time">0</span> seconds</p>
             <p>Distance Traveled: <span id="distance-traveled">0</span></p>
             <p>Talents Unlocked: <span id="talents-unlocked">0</span></p>
             <p id="death-cause">You died!</p>
@@ -201,6 +207,7 @@
         <script src="js/TutorialManager.js"></script>
         <script src="js/TestingManager.js"></script>
         <script src="js/Renderer.js"></script>
+    <script src="js/WorldDirector.js"></script>
     <script src="js/Game.js"></script>
     <script src="main.js"></script>
 </body>

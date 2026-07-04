@@ -6,6 +6,7 @@ class Hazard {
         this.x = options.x || 0;
         this.y = options.y || 0;
         this.radius = options.radius || 120;
+        this.regionId = options.regionId || null;
         this.color = options.color || '#7CFC00';
         this.damage = options.damage || 1;
         this.damageInterval = options.damageInterval || 1200;
@@ -64,6 +65,7 @@ class Current {
         this.id = options.id || Math.random().toString(36).substr(2, 9);
         this.x = options.x || 0;
         this.y = options.y || 0;
+        this.regionId = options.regionId || null;
         this.length = options.length || 600;
         this.width = options.width || 140;
         this.angle = options.angle || 0;
@@ -184,6 +186,41 @@ class EnvironmentManager {
         console.log('🌍 Environment Manager initialized');
     }
     
+    getDirector() {
+        return this.game?.worldDirector || null;
+    }
+
+    getEnvironmentProfile(regionId = null) {
+        return this.getDirector()?.getEnvironmentProfile?.(regionId) || null;
+    }
+
+    pickWeightedKey(weights, fallback) {
+        const entries = Object.entries(weights || {}).filter(([, weight]) => weight > 0);
+        if (entries.length === 0) return fallback;
+        const totalWeight = entries.reduce((sum, [, weight]) => sum + weight, 0);
+        let roll = Math.random() * totalWeight;
+
+        for (const [key, weight] of entries) {
+            roll -= weight;
+            if (roll <= 0) return key;
+        }
+
+        return entries[entries.length - 1]?.[0] || fallback;
+    }
+
+    getBiomeConfigForKey(key) {
+        switch (key) {
+            case 'nutrient': return BiomeTypes.NUTRIENT_RICH;
+            case 'toxic': return BiomeTypes.TOXIC;
+            case 'slow': return BiomeTypes.SLOW_ZONE;
+            case 'energy': return BiomeTypes.ENERGY_ZONE;
+            case 'aggressive': return BiomeTypes.AGGRESSIVE;
+            case 'neutral':
+            default:
+                return BiomeTypes.NEUTRAL;
+        }
+    }
+
     /**
      * Spawn initial environmental elements when game starts
      */
@@ -278,6 +315,8 @@ class EnvironmentManager {
             this.scheduleNextEvent();
         }
 
+        if (this.getDirector()) return;
+
         const events = CELLVIVE_CONSTANTS.ENVIRONMENT.EVENTS;
         if (events?.ENABLED && !this.activeEvent && Date.now() >= this.nextEventAt) {
             this.triggerRandomEvent();
@@ -288,9 +327,11 @@ class EnvironmentManager {
      * Spawn new biomes
      */
     spawnBiomes() {
-        if (this.biomes.length >= this.config.maxBiomes) return;
+        const profile = this.getEnvironmentProfile();
+        const maxBiomes = profile ? Math.max(3, Math.round(this.config.maxBiomes * Math.max(0.55, profile.budgets.biomes || 1))) : this.config.maxBiomes;
+        if (this.biomes.length >= maxBiomes) return;
         
-        if (Math.random() < this.config.biomeSpawnRate) {
+        if (Math.random() < this.config.biomeSpawnRate * (profile?.budgets?.biomes || 1)) {
             const biome = this.createRandomBiome();
             if (biome) {
                 this.biomes.push(biome);
@@ -303,9 +344,11 @@ class EnvironmentManager {
      */
     spawnFoodSpawners() {
         // Limit number of spawners to prevent overcrowding
-        if (this.foodSpawners.length >= this.config.maxFoodSpawners) return;
+        const profile = this.getEnvironmentProfile();
+        const maxFoodSpawners = profile ? Math.max(2, Math.round(this.config.maxFoodSpawners * Math.max(0.55, profile.budgets.spawners || 1))) : this.config.maxFoodSpawners;
+        if (this.foodSpawners.length >= maxFoodSpawners) return;
         
-        if (Math.random() < this.config.spawnerSpawnRate) {
+        if (Math.random() < this.config.spawnerSpawnRate * (profile?.budgets?.spawners || 1)) {
             const spawner = this.createRandomFoodSpawner();
             if (spawner && this.isValidFoodSpawnerPosition(spawner)) {
                 this.foodSpawners.push(spawner);
@@ -317,29 +360,35 @@ class EnvironmentManager {
      * Create a random biome
      */
     createRandomBiome() {
-        const biomeTypes = [
-            BiomeTypes.NUTRIENT_RICH,
-            BiomeTypes.TOXIC,
-            BiomeTypes.SLOW_ZONE,
-            BiomeTypes.AGGRESSIVE,
-            BiomeTypes.NEUTRAL
-        ];
-        
-        const biomeType = biomeTypes[Math.floor(Math.random() * biomeTypes.length)];
+        const profile = this.getEnvironmentProfile();
+        const region = profile?.region;
+        const biomeType = region
+            ? this.getBiomeConfigForKey(this.pickWeightedKey(profile.biomeWeights, 'neutral'))
+            : [
+                BiomeTypes.NUTRIENT_RICH,
+                BiomeTypes.TOXIC,
+                BiomeTypes.SLOW_ZONE,
+                BiomeTypes.AGGRESSIVE,
+                BiomeTypes.NEUTRAL
+            ][Math.floor(Math.random() * 5)];
         
         let fallbackOptions = null;
         for (let attempt = 0; attempt < 20; attempt++) {
             const size = this.createBiomeSize(biomeType);
-            const width = size.width;
-            const height = size.height;
-            const position = this.createClampedPosition(Math.max(width, height) / 2);
+            const regionLimit = region ? Math.max(260, region.radius * 1.35) : Infinity;
+            const width = Math.min(size.width, regionLimit);
+            const height = Math.min(size.height, regionLimit);
+            const position = region
+                ? this.getDirector().createPositionInRegion(region.id, Math.max(width, height) / 2)
+                : this.createClampedPosition(Math.max(width, height) / 2);
 
             const biomeOptions = {
                 ...biomeType,
                 x: position.x,
                 y: position.y,
                 width: width,
-                height: height
+                height: height,
+                regionId: region?.id
             };
 
             fallbackOptions = fallbackOptions || biomeOptions;
@@ -354,10 +403,12 @@ class EnvironmentManager {
     spawnHazards() {
         const settings = CELLVIVE_CONSTANTS.ENVIRONMENT.HAZARDS;
         if (!settings) return;
-        if (!settings.ENABLED || this.hazards.length >= this.config.maxHazards) return;
+        const profile = this.getEnvironmentProfile();
+        const maxHazards = profile ? Math.max(1, Math.round(this.config.maxHazards * Math.max(0.45, profile.budgets.hazards || 1))) : this.config.maxHazards;
+        if (!settings.ENABLED || this.hazards.length >= maxHazards) return;
 
         const eventMultiplier = this.activeEvent?.type === 'toxic_bloom' ? 3 : 1;
-        if (Math.random() < this.config.hazardSpawnRate * eventMultiplier) {
+        if (Math.random() < this.config.hazardSpawnRate * eventMultiplier * (profile?.budgets?.hazards || 1)) {
             const hazard = this.createRandomHazard();
             if (hazard) this.hazards.push(hazard);
         }
@@ -366,10 +417,12 @@ class EnvironmentManager {
     spawnCurrents() {
         const settings = CELLVIVE_CONSTANTS.ENVIRONMENT.CURRENTS;
         if (!settings) return;
-        if (!settings.ENABLED || this.currents.length >= this.config.maxCurrents) return;
+        const profile = this.getEnvironmentProfile();
+        const maxCurrents = profile ? Math.max(1, Math.round(this.config.maxCurrents * Math.max(0.45, profile.budgets.currents || 1))) : this.config.maxCurrents;
+        if (!settings.ENABLED || this.currents.length >= maxCurrents) return;
 
         const eventMultiplier = this.activeEvent?.type === 'current_surge' ? 3 : 1;
-        if (Math.random() < this.config.currentSpawnRate * eventMultiplier) {
+        if (Math.random() < this.config.currentSpawnRate * eventMultiplier * (profile?.budgets?.currents || 1)) {
             const current = this.createRandomCurrent();
             if (current) this.currents.push(current);
         }
@@ -451,16 +504,32 @@ class EnvironmentManager {
         const minRadius = spawnerConfig.MIN_RADIUS || 15;
         const maxRadius = spawnerConfig.MAX_RADIUS || 35;
         const radius = minRadius + Math.random() * (maxRadius - minRadius);
-        const position = this.createClampedPosition(radius);
+        const profile = this.getEnvironmentProfile();
+        const region = profile?.region;
+        const position = region
+            ? this.getDirector().createPositionInRegion(region.id, radius)
+            : this.createClampedPosition(radius);
         
         const options = {
             ...spawnerType,
             x: position.x,
             y: position.y,
-            radius: radius
+            radius: radius,
+            regionId: region?.id
         };
         
         return new FoodSpawner(options);
+    }
+
+    createFoodSpawnerInRegion(regionId) {
+        const director = this.getDirector();
+        const spawner = this.createRandomFoodSpawner();
+        if (!director || !spawner) return spawner;
+        const position = director.createPositionInRegion(regionId, spawner.radius || 20);
+        spawner.x = position.x;
+        spawner.y = position.y;
+        spawner.regionId = regionId;
+        return spawner;
     }
     
     /**
@@ -495,7 +564,11 @@ class EnvironmentManager {
         const key = typeKey || keys[Math.floor(Math.random() * keys.length)];
         const config = hazardTypes[key] || hazardTypes.TOXIC || hazardTypes[keys[0]];
         const radius = settings.MIN_SIZE + Math.random() * Math.max(0, settings.MAX_SIZE - settings.MIN_SIZE);
-        const position = this.createClampedPosition(radius);
+        const profile = this.getEnvironmentProfile();
+        const region = profile?.region;
+        const position = region
+            ? this.getDirector().createPositionInRegion(region.id, radius)
+            : this.createClampedPosition(radius);
 
         return new Hazard({
             type: config.TYPE || key.toLowerCase(),
@@ -506,7 +579,8 @@ class EnvironmentManager {
             color: config.COLOR,
             damage: config.DAMAGE,
             damageInterval: config.DAMAGE_INTERVAL,
-            slowMultiplier: config.SLOW_MULTIPLIER
+            slowMultiplier: config.SLOW_MULTIPLIER,
+            regionId: region?.id
         });
     }
 
@@ -517,7 +591,11 @@ class EnvironmentManager {
 
         const length = settings.MIN_LENGTH + Math.random() * Math.max(0, settings.MAX_LENGTH - settings.MIN_LENGTH);
         const width = settings.MIN_WIDTH + Math.random() * Math.max(0, settings.MAX_WIDTH - settings.MIN_WIDTH);
-        const position = this.createClampedPosition(Math.max(length, width) / 2);
+        const profile = this.getEnvironmentProfile();
+        const region = profile?.region;
+        const position = region
+            ? this.getDirector().createPositionInRegion(region.id, Math.max(length, width) / 2)
+            : this.createClampedPosition(Math.max(length, width) / 2);
         const force = settings.MIN_FORCE + Math.random() * Math.max(0, settings.MAX_FORCE - settings.MIN_FORCE);
 
         return new Current({
@@ -526,7 +604,8 @@ class EnvironmentManager {
             length,
             width,
             force,
-            angle: Math.random() * Math.PI * 2
+            angle: Math.random() * Math.PI * 2,
+            regionId: region?.id
         });
     }
 
@@ -563,13 +642,13 @@ class EnvironmentManager {
         return this.activeEvent;
     }
 
-    applyEventBurst(type) {
+    applyEventBurst(type, regionId = null) {
         if (!this.game) return;
 
         if (type === 'nutrient_bloom' || type === 'spore_storm') {
             const count = type === 'spore_storm' ? 18 : 10;
             for (let i = 0; i < count; i++) {
-                this.game.spawnManager?.spawnRandomSpore();
+                this.game.spawnManager?.spawnRandomSpore({ regionId });
             }
         }
 
@@ -589,17 +668,21 @@ class EnvironmentManager {
 
         if (type === 'predator_migration') {
             for (let i = 0; i < 5 && this.game.enemies.length < this.game.config.maxEnemies; i++) {
-                const enemy = this.game.spawnManager?.createRandomEnemy({ forceDanger: true });
+                const enemy = this.game.spawnManager?.createRandomEnemy({ forceDanger: true, regionId });
                 if (enemy) this.game.enemies.push(enemy);
             }
         }
     }
 
     getCurrentMultiplier() {
+        if (this.getEnvironmentProfile()?.activeEvent?.type === 'current_surge') return 2.2;
         return this.activeEvent?.type === 'current_surge' ? 2.2 : 1;
     }
 
     getSpawnMultipliers() {
+        const profile = this.getEnvironmentProfile();
+        if (profile?.activeEvent) return profile.multipliers;
+
         const multipliers = { cells: 1, enemies: 1, hazards: 1, currents: 1 };
         if (!this.activeEvent) return multipliers;
 
@@ -673,7 +756,7 @@ class EnvironmentManager {
             foodSpawners: foodSpawners.map(obstacle => obstacle.getRenderProps()),
             hazards: hazards.map(hazard => hazard.getRenderProps()),
             currents: currents.map(current => current.getRenderProps(this.getCurrentMultiplier())),
-            activeEvent: this.activeEvent ? this.activeEvent.getRenderProps() : null
+            activeEvent: this.getEventStatus()
         };
     }
 
@@ -714,6 +797,8 @@ class EnvironmentManager {
     }
 
     getEventStatus() {
+        const regionalEvent = this.getEnvironmentProfile()?.activeEvent;
+        if (regionalEvent) return { ...regionalEvent };
         return this.activeEvent ? this.activeEvent.getRenderProps() : null;
     }
     

@@ -400,6 +400,10 @@ const CELLVIVE_CONSTANTS = {
         }
     },
 
+    WORLD_DIRECTOR: {
+        SEED: 'cellvive-ecosystem-v1'
+    },
+
     // ========================================
     // RUN PROGRESSION, MUTATIONS, AND SAVE DATA
     // ========================================
@@ -419,7 +423,13 @@ const CELLVIVE_CONSTANTS = {
             { ID: 'membrane_patch', NAME: 'Membrane Patch', DESCRIPTION: 'Restore 35 health and gain +10 max health.', TYPE: 'health_patch', HEALTH: 35, MAX_HEALTH: 10 },
             { ID: 'spore_lure', NAME: 'Spore Lure', DESCRIPTION: 'Release a small cluster of growth spores nearby.', TYPE: 'spore_lure', COUNT: 6 },
             { ID: 'toxin_purge', NAME: 'Toxin Purge', DESCRIPTION: 'Reduce toxic and hazard damage by 25% for 30 seconds.', TYPE: 'temporary_resistance', VALUE: 0.25, DURATION: 30000 },
-            { ID: 'predator_sense', NAME: 'Predator Sense', DESCRIPTION: 'Show nearest danger and gain +10% eat tolerance for 25 seconds.', TYPE: 'predator_sense', VALUE: 0.10, DURATION: 25000 }
+            { ID: 'predator_sense', NAME: 'Predator Sense', DESCRIPTION: 'Show nearest danger and gain +10% eat tolerance for 25 seconds.', TYPE: 'predator_sense', VALUE: 0.10, DURATION: 25000 },
+            { ID: 'grazing_bloom', NAME: 'Grazing Bloom', DESCRIPTION: 'Release a larger spore cluster. Strong in nursery and garden regions.', TYPE: 'spore_lure', COUNT: 9, REGION_FAMILY: 'garden' },
+            { ID: 'reef_membrane', NAME: 'Reef Membrane', DESCRIPTION: 'Gain toxin resistance for reef and web pushes.', TYPE: 'temporary_resistance', VALUE: 0.35, DURATION: 32000, REGION_FAMILY: 'reef' },
+            { ID: 'current_glide', NAME: 'Current Glide', DESCRIPTION: '+24% movement speed for trench escapes.', TYPE: 'temporary_speed', VALUE: 0.24, DURATION: 22000, REGION_FAMILY: 'trench' },
+            { ID: 'web_breaker', NAME: 'Web Breaker', DESCRIPTION: 'Restore health and resist hazards while purging fungal webs.', TYPE: 'health_patch', HEALTH: 45, MAX_HEALTH: 8, REGION_FAMILY: 'web' },
+            { ID: 'rival_scent', NAME: 'Rival Scent', DESCRIPTION: 'Hunt larger prey and read nearby predator pressure.', TYPE: 'predator_sense', VALUE: 0.16, DURATION: 28000, REGION_FAMILY: 'predator' },
+            { ID: 'apex_surge', NAME: 'Apex Surge', DESCRIPTION: '+30% movement speed for high-pressure apex windows.', TYPE: 'temporary_speed', VALUE: 0.30, DURATION: 18000, REGION_FAMILY: 'apex' }
         ]
     },
 

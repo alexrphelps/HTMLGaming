@@ -10,6 +10,7 @@ class SpawnManager {
     get powerUpManager() { return this.game.powerUpManager; }
     get virusGroupManager() { return this.game.virusGroupManager; }
     get environmentManager() { return this.game.environmentManager; }
+    get worldDirector() { return this.game.worldDirector; }
     get canvas() { return this.game.canvas; }
 
     spawnInitialCells(count = CELLVIVE_CONSTANTS.CELLS.INITIAL_COUNT || 0) {
@@ -79,23 +80,35 @@ class SpawnManager {
         return entries[entries.length - 1]?.[0] || 'SAFE_ZONE';
     }
 
-    pickWeightedSporeType() {
+    pickWeightedKey(weights, fallback) {
+        const entries = Object.entries(weights || {}).filter(([, weight]) => weight > 0);
+        if (entries.length === 0) return fallback;
+        const totalWeight = entries.reduce((sum, [, weight]) => sum + weight, 0);
+        let roll = Math.random() * totalWeight;
+
+        for (const [key, weight] of entries) {
+            roll -= weight;
+            if (roll <= 0) return key;
+        }
+
+        return entries[entries.length - 1]?.[0] || fallback;
+    }
+
+    createPositionInRegion(regionId = null, radius = 0) {
+        if (this.worldDirector && typeof this.worldDirector.createPositionInRegion === 'function') {
+            return this.worldDirector.createPositionInRegion(regionId, radius);
+        }
+        return this.createPositionInZone('SAFE_ZONE', radius);
+    }
+
+    pickWeightedSporeType(weightsOverride = null) {
         const sporeTypes = CELLVIVE_CONSTANTS.ENVIRONMENT.SPORE_TYPES;
-        const weights = {
+        const weights = weightsOverride || {
             green: sporeTypes.GREEN.SPAWN_WEIGHT,
             yellow: sporeTypes.YELLOW.SPAWN_WEIGHT,
             orange: sporeTypes.ORANGE.SPAWN_WEIGHT
         };
-        const entries = Object.entries(weights);
-        const totalWeight = entries.reduce((sum, [, weight]) => sum + weight, 0);
-        let roll = Math.random() * totalWeight;
-
-        for (const [type, weight] of entries) {
-            roll -= weight;
-            if (roll <= 0) return type;
-        }
-
-        return 'green';
+        return this.pickWeightedKey(weights, 'green');
     }
 
     pickGreenVariant() {
@@ -153,9 +166,12 @@ class SpawnManager {
     }
 
     spawnCells() {
-        if (this.cells.length >= this.config.maxCells) return;
+        const profile = this.worldDirector?.getSpawnProfile?.();
+        const maxCells = profile?.cells?.maxCount || this.config.maxCells;
+        if (this.cells.length >= maxCells) return;
         const multiplier = this.environmentManager?.getSpawnMultipliers?.().cells || 1;
-        if (Math.random() < this.config.cellSpawnRate * multiplier) {
+        const directorMultiplier = profile?.cells?.rateMultiplier || 1;
+        if (Math.random() < this.config.cellSpawnRate * multiplier * directorMultiplier) {
             const cell = this.createRandomCell();
             if (cell) {
                 this.cells.push(cell);
@@ -167,10 +183,14 @@ class SpawnManager {
     }
 
     spawnEnemies() {
-        if (this.enemies.length >= this.config.maxEnemies) return;
+        const profile = this.worldDirector?.getSpawnProfile?.();
+        const maxEnemies = profile?.enemies?.maxCount || this.config.maxEnemies;
+        if (this.enemies.length >= maxEnemies) return;
         const eventMultiplier = this.environmentManager?.getSpawnMultipliers?.().enemies || 1;
-        const phaseMultiplier = this.game?.progression?.phase?.id === 'apex' ? 1.35 : this.game?.progression?.phase?.id === 'predator' ? 1.15 : 1;
-        if (Math.random() < this.config.enemySpawnRate * eventMultiplier * phaseMultiplier) {
+        const phaseId = this.game?.progression?.phase?.ID || this.game?.progression?.phase?.id;
+        const phaseMultiplier = phaseId === 'apex' ? 1.35 : phaseId === 'predator' ? 1.15 : 1;
+        const directorMultiplier = profile?.enemies?.rateMultiplier || 1;
+        if (Math.random() < this.config.enemySpawnRate * eventMultiplier * phaseMultiplier * directorMultiplier) {
             const enemy = this.createRandomEnemy();
             if (enemy) {
                 this.enemies.push(enemy);
@@ -179,6 +199,20 @@ class SpawnManager {
     }
 
     createRandomCell() {
+        const profile = this.worldDirector?.getSpawnProfile?.();
+        if (profile?.region) {
+            const region = profile.region;
+            const position = this.createPositionInRegion(region.id);
+            const speed = 0.25 + Math.random() * (0.55 + region.danger * 0.22);
+            const sporeType = this.pickWeightedSporeType(profile.cells.sporeWeights);
+            const cell = this.createSporeAt(position.x, position.y, sporeType, { speed });
+            if (cell) {
+                cell.regionId = region.id;
+                cell.ecologyRole = `${region.kind}_spore`;
+            }
+            return cell;
+        }
+
         const zoneWeights = {
             SAFE_ZONE: 0.6,
             NORMAL_ZONE: 0.3,
@@ -206,8 +240,11 @@ class SpawnManager {
     }
 
     createRandomEnemy(options = {}) {
-        const enemyTypes = ['amoeba', 'virus'];
-        const enemyType = enemyTypes[Math.floor(Math.random() * enemyTypes.length)];
+        const profile = this.worldDirector?.getSpawnProfile?.(options.regionId);
+        const region = profile?.region || null;
+        const enemyType = region
+            ? this.pickWeightedKey(profile.enemies.typeWeights, 'amoeba')
+            : ['amoeba', 'virus'][Math.floor(Math.random() * 2)];
         const zoneWeights = {
             SAFE_ZONE: 0.0,
             NORMAL_ZONE: options.forceDanger ? 0.0 : 0.2,
@@ -215,10 +252,13 @@ class SpawnManager {
             DEATH_ZONE: options.forceDanger ? 0.35 : 0.3
         };
         const targetZone = this.pickWeightedZone(zoneWeights);
-        const zoneParams = this.getZoneBasedEnemyParams(targetZone);
+        const zoneParams = region ? this.getRegionBasedEnemyParams(region, enemyType, options) : this.getZoneBasedEnemyParams(targetZone);
         if (!zoneParams) return null;
-        const position = this.createPositionInZone(targetZone, zoneParams.radius);
-        const isElite = options.forceDanger || this.game?.progression?.phase?.id === 'apex' && Math.random() < 0.16;
+        const position = region
+            ? this.createPositionInRegion(region.id, zoneParams.radius)
+            : this.createPositionInZone(targetZone, zoneParams.radius);
+        const phaseId = this.game?.progression?.phase?.ID || this.game?.progression?.phase?.id;
+        const isElite = options.forceDanger || profile?.enemies?.forceDanger || phaseId === 'apex' && Math.random() < 0.16;
         const enemyOptions = {
             x: position.x,
             y: position.y,
@@ -229,10 +269,17 @@ class SpawnManager {
             let enemy = null;
             if (enemyType === 'amoeba') enemy = new AmoebaEnemy(enemyOptions);
             if (enemyType === 'virus') enemy = new VirusEnemy(enemyOptions);
+            if (enemy && region) {
+                enemy.regionId = region.id;
+                enemy.ecologyRole = this.getEnemyRoleForRegion(enemyType, region);
+                enemy.intentLabel = this.getEnemyIntentForRegion(enemyType, region, isElite);
+                enemy.huntRange = Math.round((enemy.huntRange || 180) * (1 + region.danger * 0.08));
+            }
             if (enemy && isElite) {
                 enemy.ecologyRole = 'apex_rival';
                 enemy.color = enemyType === 'virus' ? '#ff4d8d' : '#8bd3ff';
                 enemy.health = (enemy.health || 100) * 1.25;
+                enemy.intentLabel = 'rival';
             }
             return enemy;
         } catch (error) {
@@ -240,6 +287,42 @@ class SpawnManager {
             return null;
         }
         return null;
+    }
+
+    getRegionBasedEnemyParams(region, enemyType, options = {}) {
+        if (!region || region.id === 'safe_nursery' && !options.forceDanger) {
+            return Math.random() < 0.25 ? { radius: 10 + Math.random() * 8, speed: 0.25 + Math.random() * 0.25 } : null;
+        }
+
+        const danger = Math.max(1, region.danger || 1);
+        const playerRadius = this.player?.radius || 20;
+        const baseRadius = enemyType === 'virus'
+            ? 11 + danger * 4 + Math.random() * (8 + danger * 3)
+            : 14 + danger * 5 + Math.random() * (10 + danger * 4);
+        const apexBonus = region.kind === 'apex' ? playerRadius * 0.18 : 0;
+        const speed = enemyType === 'virus'
+            ? 0.42 + danger * 0.08 + Math.random() * 0.35
+            : 0.28 + danger * 0.06 + Math.random() * 0.28;
+
+        return {
+            radius: Math.max(10, baseRadius + apexBonus),
+            speed
+        };
+    }
+
+    getEnemyRoleForRegion(enemyType, region) {
+        if (enemyType === 'amoeba' && region.kind === 'garden') return 'ambush_grazer';
+        if (enemyType === 'virus' && (region.kind === 'reef' || region.kind === 'apex')) return 'web_guardian';
+        if (region.kind === 'predator') return 'migration_hunter';
+        return `${region.kind}_${enemyType}`;
+    }
+
+    getEnemyIntentForRegion(enemyType, region, isElite) {
+        if (isElite) return 'rival';
+        if (region.kind === 'garden' && enemyType === 'amoeba') return 'ambush';
+        if (region.kind === 'reef' || region.kind === 'web') return 'guarding';
+        if (region.kind === 'predator' || region.kind === 'apex') return 'hunting';
+        return 'foraging';
     }
 
     getZoneBasedEnemyParams(zone) {
@@ -390,20 +473,26 @@ class SpawnManager {
         console.log(`Spawned power-up storm of ${stormSize} power-ups at:`, stormCenter.x, stormCenter.y);
     }
 
-    spawnGreenSpore() { this.spawnRandomGreenSpore(); }
+    spawnGreenSpore(options = {}) { this.spawnRandomGreenSpore(options); }
 
-    spawnYellowSpore() {
+    spawnYellowSpore(options = {}) {
         if (!this.player) return;
-        const { x, y } = this.createNearbyPosition(200, 500, CELLVIVE_CONSTANTS.ENVIRONMENT.SPORE_TYPES.YELLOW.RADIUS);
+        const { x, y } = options.regionId
+            ? this.createPositionInRegion(options.regionId, CELLVIVE_CONSTANTS.ENVIRONMENT.SPORE_TYPES.YELLOW.RADIUS)
+            : this.createNearbyPosition(200, 500, CELLVIVE_CONSTANTS.ENVIRONMENT.SPORE_TYPES.YELLOW.RADIUS);
         const spore = this.createSporeAt(x, y, 'yellow');
+        if (options.regionId) spore.regionId = options.regionId;
         this.cells.push(spore);
         GameLogger.debug('Spawned Yellow Speed Spore');
     }
 
-    spawnOrangeSpore() {
+    spawnOrangeSpore(options = {}) {
         if (!this.player) return;
-        const { x, y } = this.createNearbyPosition(200, 500, CELLVIVE_CONSTANTS.ENVIRONMENT.SPORE_TYPES.ORANGE.RADIUS);
+        const { x, y } = options.regionId
+            ? this.createPositionInRegion(options.regionId, CELLVIVE_CONSTANTS.ENVIRONMENT.SPORE_TYPES.ORANGE.RADIUS)
+            : this.createNearbyPosition(200, 500, CELLVIVE_CONSTANTS.ENVIRONMENT.SPORE_TYPES.ORANGE.RADIUS);
         const spore = this.createSporeAt(x, y, 'orange');
+        if (options.regionId) spore.regionId = options.regionId;
         this.cells.push(spore);
         GameLogger.debug('Spawned Orange Talent Spore');
     }
@@ -414,30 +503,34 @@ class SpawnManager {
     spawnGreenXLarge() { this.spawnSpecificGreenSpore('XLARGE', '+4 size'); }
     spawnGreenXXLarge() { this.spawnSpecificGreenSpore('XXLARGE', '+5 size'); }
 
-    spawnSpecificGreenSpore(variant, description) {
+    spawnSpecificGreenSpore(variant, description, options = {}) {
         if (!this.player) return;
         const growthValue = CELLVIVE_CONSTANTS.ENVIRONMENT.SPORE_TYPES.GREEN.GROWTH_VALUES[variant];
-        const { x, y } = this.createNearbyPosition(200, 500, growthValue.radius);
+        const { x, y } = options.regionId
+            ? this.createPositionInRegion(options.regionId, growthValue.radius)
+            : this.createNearbyPosition(200, 500, growthValue.radius);
         const spore = this.createSporeAt(x, y, 'green', { variant });
+        if (options.regionId) spore.regionId = options.regionId;
         this.cells.push(spore);
         GameLogger.debug(`Spawned Green ${variant} Spore: ${description}`);
     }
 
-    spawnRandomGreenSpore() {
+    spawnRandomGreenSpore(options = {}) {
         if (!this.player) return;
         const variants = Object.keys(CELLVIVE_CONSTANTS.ENVIRONMENT.SPORE_TYPES.GREEN.GROWTH_VALUES);
         const randomVariant = variants[Math.floor(Math.random() * variants.length)];
         const description = `+${CELLVIVE_CONSTANTS.ENVIRONMENT.SPORE_TYPES.GREEN.GROWTH_VALUES[randomVariant].growth} size`;
-        this.spawnSpecificGreenSpore(randomVariant, description);
+        this.spawnSpecificGreenSpore(randomVariant, description, options);
     }
 
-    spawnRandomSpore() {
+    spawnRandomSpore(options = {}) {
         if (!this.player) return;
-        const randomType = this.pickWeightedSporeType();
+        const profile = options.regionId ? this.worldDirector?.getSpawnProfile?.(options.regionId) : this.worldDirector?.getSpawnProfile?.();
+        const randomType = this.pickWeightedSporeType(profile?.cells?.sporeWeights);
         switch (randomType) {
-            case 'green': this.spawnRandomGreenSpore(); break;
-            case 'yellow': this.spawnYellowSpore(); break;
-            case 'orange': this.spawnOrangeSpore(); break;
+            case 'green': this.spawnRandomGreenSpore(options); break;
+            case 'yellow': this.spawnYellowSpore(options); break;
+            case 'orange': this.spawnOrangeSpore(options); break;
         }
     }
 

@@ -68,15 +68,18 @@ body {
     text-align: center;
 }
 
-.score, .size, .health, .cells, .zone, .phase, .active-event, .danger, .best-run, .discoveries, .talent-points {
+.score, .size, .health, .cells, .zone, .phase, .region, .objective, .active-event, .danger, .run-goals, .best-run, .discoveries, .talent-points {
     font-size: 18px;
     font-weight: 600;
     color: #4a90e2;
 }
 
 .phase,
+.region,
+.objective,
 .active-event,
 .danger,
+.run-goals,
 .best-run,
 .discoveries,
 .talent-points {

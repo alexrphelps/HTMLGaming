@@ -338,6 +338,24 @@ class Renderer {
         if (this.settings.showDebugInfo) {
             this.renderDebugInfo(screenX, screenY, props, props.enemyType || props.type);
         }
+
+        if (props.isEnemy && props.intentLabel && zoomedRadius >= 6) {
+            this.renderEnemyIntent(screenX, screenY, zoomedRadius, props.intentLabel);
+        }
+    }
+
+    renderEnemyIntent(x, y, radius, label) {
+        this.ctx.save();
+        this.ctx.font = '10px Arial';
+        this.ctx.textAlign = 'center';
+        this.ctx.fillStyle = 'rgba(0, 0, 0, 0.68)';
+        const textWidth = this.ctx.measureText(label).width;
+        const boxWidth = Math.max(34, textWidth + 10);
+        const boxY = y - radius - 18;
+        this.ctx.fillRect(x - boxWidth / 2, boxY, boxWidth, 13);
+        this.ctx.fillStyle = '#ffd166';
+        this.ctx.fillText(label, x, boxY + 10);
+        this.ctx.restore();
     }
     
     /**
@@ -1131,7 +1149,7 @@ class Renderer {
         this.ctx.restore();
     }
     
-    renderMinimap(player, camera, worldWidth, worldHeight) {
+    renderMinimap(player, camera, worldWidth, worldHeight, worldState = null) {
         const minimapSize = 150;
         const margin = 20;
         const x = margin;
@@ -1149,6 +1167,10 @@ class Renderer {
         // Calculate scale factors
         const scaleX = minimapSize / worldWidth;
         const scaleY = minimapSize / worldHeight;
+
+        if (worldState?.regions) {
+            this.renderMinimapRegions(worldState, x, y, scaleX, scaleY);
+        }
         
         // Render player on minimap
         const playerX = x + player.x * scaleX;
@@ -1188,6 +1210,47 @@ class Renderer {
             this.ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
             this.ctx.font = '10px Arial';
             this.ctx.fillText(`Zoom: ${(zoom * 100).toFixed(0)}%`, x + 5, y + 15);
+        }
+    }
+
+    renderMinimapRegions(worldState, x, y, scaleX, scaleY) {
+        worldState.regions.forEach(region => {
+            if (!region.discovered && !region.current) return;
+
+            const rx = x + region.x * scaleX;
+            const ry = y + region.y * scaleY;
+            const rr = Math.max(5, region.radius * Math.min(scaleX, scaleY));
+            const alpha = region.current ? 0.38 : region.completed ? 0.28 : 0.16;
+
+            this.ctx.save();
+            this.ctx.globalAlpha = alpha;
+            this.ctx.fillStyle = region.color || '#d9e8ff';
+            this.ctx.beginPath();
+            this.ctx.arc(rx, ry, rr, 0, Math.PI * 2);
+            this.ctx.fill();
+            this.ctx.restore();
+
+            this.ctx.strokeStyle = region.current
+                ? '#ffffff'
+                : region.completed
+                    ? '#90EE90'
+                    : 'rgba(255, 255, 255, 0.28)';
+            this.ctx.lineWidth = region.current ? 2 : 1;
+            this.ctx.beginPath();
+            this.ctx.arc(rx, ry, rr, 0, Math.PI * 2);
+            this.ctx.stroke();
+        });
+
+        if (worldState.activeEvent) {
+            const eventRegion = worldState.regions.find(region => region.id === worldState.activeEvent.regionId);
+            if (eventRegion) {
+                const rx = x + eventRegion.x * scaleX;
+                const ry = y + eventRegion.y * scaleY;
+                this.ctx.fillStyle = worldState.activeEvent.color || '#ffd166';
+                this.ctx.beginPath();
+                this.ctx.arc(rx, ry, 3, 0, Math.PI * 2);
+                this.ctx.fill();
+            }
         }
     }
     

@@ -137,6 +137,9 @@ class Enemy extends Cell {
         baseProps.dangerLevel = this.dangerLevel;
         baseProps.threatGlow = this.threatGlow;
         baseProps.isEnemy = true;
+        baseProps.intentLabel = this.intentLabel || null;
+        baseProps.ecologyRole = this.ecologyRole || null;
+        baseProps.regionId = this.regionId || null;
         
         return baseProps;
     }

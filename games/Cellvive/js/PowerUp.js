@@ -9,6 +9,7 @@ class PowerUp {
         this.x = options.x || 0;
         this.y = options.y || 0;
         this.radius = options.radius || 12;
+        this.regionId = options.regionId || null;
         
         // Power-up type and effects
         this.type = options.type || this.getRandomType();
@@ -230,14 +231,20 @@ class PowerUpManager {
         if (this.powerUps.length >= this.config.maxPowerUps) return;
         if (!this.game.player) return;
         
-        if (Math.random() < this.config.spawnRate) {
+        const directorState = this.game.worldDirector?.getRenderState?.();
+        const currentRegion = directorState?.currentRegion;
+        const rewardRate = currentRegion ? (0.35 + currentRegion.depth * 0.08) : 1;
+        if (Math.random() < this.config.spawnRate * rewardRate) {
             // Generate spawn position away from player
             const angle = Math.random() * Math.PI * 2;
             const distance = this.config.minSpawnDistance + 
                            Math.random() * (this.config.maxSpawnDistance - this.config.minSpawnDistance);
             
-            const x = this.game.player.x + Math.cos(angle) * distance;
-            const y = this.game.player.y + Math.sin(angle) * distance;
+            const regionalPosition = currentRegion && this.game.worldDirector?.createPositionInRegion
+                ? this.game.worldDirector.createPositionInRegion(currentRegion.id, 20)
+                : null;
+            const x = regionalPosition ? regionalPosition.x : this.game.player.x + Math.cos(angle) * distance;
+            const y = regionalPosition ? regionalPosition.y : this.game.player.y + Math.sin(angle) * distance;
             
             // Keep within world bounds
             const boundedX = Math.max(50, Math.min(this.game.config.worldWidth - 50, x));
@@ -247,17 +254,26 @@ class PowerUpManager {
             const isClear = this.isPositionClear(boundedX, boundedY);
             
             if (isClear) {
-                const powerUp = new PowerUp({
-                    x: boundedX,
-                    y: boundedY
-                });
-                this.powerUps.push(powerUp);
+                const powerUp = this.spawnPowerUp(boundedX, boundedY, { regionId: currentRegion?.id });
                 // Log first 3 power-up spawns for verification
-                if (this.powerUps.length <= 3) {
+                if (powerUp && this.powerUps.length <= 3) {
                     GameLogger.debug(`🌟 Power-up #${this.powerUps.length}: ${powerUp.type} at (${boundedX.toFixed(0)}, ${boundedY.toFixed(0)})`);
                 }
             }
         }
+    }
+
+    spawnPowerUp(x, y, options = {}) {
+        if (this.powerUps.length >= this.config.maxPowerUps) return null;
+        const powerUp = new PowerUp({
+            x,
+            y,
+            type: options.type,
+            value: options.value
+        });
+        powerUp.regionId = options.regionId || null;
+        this.powerUps.push(powerUp);
+        return powerUp;
     }
     
     /**

@@ -1,4 +1,6 @@
 const { createBrowserContext, loadBrowserScript } = require('../helpers/browserScriptHarness');
+const fs = require('fs');
+const path = require('path');
 
 function loadCell(context, relativePath, exports) {
   return loadBrowserScript(context, `games/Cellvive/js/${relativePath}`, exports);
@@ -77,6 +79,138 @@ function talentPlayer(overrides = {}) {
     ...overrides
   };
 }
+
+function directorConstants() {
+  return {
+    WORLD: { BASE_WIDTH: 8000, BASE_HEIGHT: 6000 },
+    CELLS: { MAX_COUNT: 250 },
+    ENEMIES: { MAX_COUNT: 40 },
+    ENVIRONMENT: {
+      EVENTS: {
+        DURATION: 1000,
+        TYPES: {
+          NUTRIENT_BLOOM: { TYPE: 'nutrient_bloom', NAME: 'Nutrient Bloom', COLOR: '#90EE90' },
+          TOXIC_BLOOM: { TYPE: 'toxic_bloom', NAME: 'Toxic Bloom', COLOR: '#7CFC00' },
+          CURRENT_SURGE: { TYPE: 'current_surge', NAME: 'Current Surge', COLOR: '#00FFFF' },
+          SPORE_STORM: { TYPE: 'spore_storm', NAME: 'Spore Storm', COLOR: '#FFD700' },
+          PREDATOR_MIGRATION: { TYPE: 'predator_migration', NAME: 'Predator Migration', COLOR: '#FF6B6B' }
+        }
+      }
+    },
+    WORLD_DIRECTOR: { SEED: 'test-seed' }
+  };
+}
+
+function directorGame(overrides = {}) {
+  const game = {
+    config: { worldWidth: 8000, worldHeight: 6000, maxCells: 250, maxEnemies: 40 },
+    player: { x: 4000, y: 3000, radius: 20 },
+    cells: [],
+    enemies: [],
+    stats: { sporesCollected: 0, enemiesEaten: 0 },
+    progression: { phase: { ID: 'seedling' } },
+    score: 0,
+    recordDiscovery: jest.fn(),
+    enhancedUI: { addNotification: jest.fn() },
+    spawnManager: { spawnRandomSpore: jest.fn() },
+    environmentManager: { applyEventBurst: jest.fn() },
+    talentSystem: { addTalentPoints: jest.fn() },
+    ...overrides
+  };
+  return game;
+}
+
+// Behaviour under test: WorldDirector creates repeatable regions, objectives, profiles, and events.
+describe('Cellvive WorldDirector', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  test('generates deterministic named regions from a seed', () => {
+    const context = cellContext({ CELLVIVE_CONSTANTS: directorConstants() });
+    const { WorldDirector } = loadCell(context, 'WorldDirector.js', ['WorldDirector']);
+    const first = new WorldDirector({ worldWidth: 8000, worldHeight: 6000, seed: 'fixed-seed' });
+    const second = new WorldDirector({ worldWidth: 8000, worldHeight: 6000, seed: 'fixed-seed' });
+
+    expect(first.regions.map(region => [region.id, Math.round(region.x), Math.round(region.y)]))
+      .toEqual(second.regions.map(region => [region.id, Math.round(region.x), Math.round(region.y)]));
+    expect(first.regions.map(region => region.id)).toEqual([
+      'safe_nursery',
+      'nutrient_garden',
+      'toxic_reef',
+      'current_trench',
+      'fungal_web',
+      'predator_bloom',
+      'apex_basin'
+    ]);
+  });
+
+  test('spawn profiles change by active region and phase', () => {
+    const context = cellContext({ CELLVIVE_CONSTANTS: directorConstants() });
+    const { WorldDirector } = loadCell(context, 'WorldDirector.js', ['WorldDirector']);
+    const game = directorGame();
+    const director = new WorldDirector(game);
+    const safeProfile = director.getSpawnProfile();
+    const toxic = director.getRegionById('toxic_reef');
+    game.player.x = toxic.x;
+    game.player.y = toxic.y;
+    game.progression.phase = { ID: 'predator' };
+    director.update(16);
+    const toxicProfile = director.getSpawnProfile();
+
+    expect([
+      safeProfile.region.id,
+      toxicProfile.region.id,
+      toxicProfile.cells.sporeWeights.orange > safeProfile.cells.sporeWeights.orange,
+      toxicProfile.enemies.rateMultiplier > safeProfile.enemies.rateMultiplier
+    ]).toEqual(['safe_nursery', 'toxic_reef', true, true]);
+  });
+
+  test('objectives progress, complete, and grant regional rewards', () => {
+    const context = cellContext({ CELLVIVE_CONSTANTS: directorConstants() });
+    const { WorldDirector } = loadCell(context, 'WorldDirector.js', ['WorldDirector']);
+    const game = directorGame();
+    const director = new WorldDirector(game);
+
+    game.stats.sporesCollected = 12;
+    director.update(16);
+
+    expect([
+      director.getCurrentObjective().status,
+      director.getStats().objectivesCompleted,
+      game.spawnManager.spawnRandomSpore.mock.calls.length,
+      game.score > 0
+    ]).toEqual(['complete', 1, 4, true]);
+  });
+
+  test('regional events affect only matching environment budgets', () => {
+    const context = cellContext({ CELLVIVE_CONSTANTS: directorConstants() });
+    const { WorldDirector } = loadCell(context, 'WorldDirector.js', ['WorldDirector']);
+    const game = directorGame();
+    const director = new WorldDirector(game);
+
+    director.triggerRegionalEvent('toxic_bloom', 'toxic_reef');
+    const toxicProfile = director.getEnvironmentProfile('toxic_reef');
+    const safeProfile = director.getEnvironmentProfile('safe_nursery');
+
+    expect([
+      toxicProfile.activeEvent.regionId,
+      toxicProfile.multipliers.hazards > 1,
+      safeProfile.activeEvent
+    ]).toEqual(['toxic_reef', true, null]);
+  });
+
+  test('simulation budgets distinguish active, neighbor, and dormant regions', () => {
+    const context = cellContext({ CELLVIVE_CONSTANTS: directorConstants() });
+    const { WorldDirector } = loadCell(context, 'WorldDirector.js', ['WorldDirector']);
+    const game = directorGame();
+    const director = new WorldDirector(game);
+
+    expect([
+      director.getSimulationProfileForRegion('safe_nursery').level,
+      director.getSimulationProfileForRegion('nutrient_garden').level,
+      director.getSimulationProfileForRegion('apex_basin').level
+    ]).toEqual(['active', 'neighbor', 'dormant']);
+  });
+});
 
 // Behaviour under test: Cellvive cells update type, movement, eating, colour helpers, and cloning deterministically.
 describe('Cellvive Cell model', () => {
@@ -698,5 +832,15 @@ describe('Cellvive supporting systems', () => {
       saved.bestSurvivalTime,
       saved.discoveries.includes('hazard_toxic')
     ]).toEqual(['predator', 105, 50, 250, 60, 12, true]);
+  });
+});
+
+describe('Cellvive boot contract', () => {
+  test('index.html loads WorldDirector before Game.js', () => {
+    const html = fs.readFileSync(path.resolve(__dirname, '../../games/Cellvive/index.html'), 'utf8');
+    const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(match => match[1]);
+
+    expect(scripts.indexOf('js/WorldDirector.js')).toBeGreaterThan(-1);
+    expect(scripts.indexOf('js/WorldDirector.js')).toBeLessThan(scripts.indexOf('js/Game.js'));
   });
 });

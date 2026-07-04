@@ -55,6 +55,7 @@ class CellviveGame {
         
         // Environment systems
         this.environmentManager = null;
+        this.worldDirector = null;
         
         // Enhanced systems
         this.particleSystem = null;
@@ -83,7 +84,10 @@ class CellviveGame {
             maxSize: 0,
             maxSpeedReached: 0,
             talentsUnlocked: 0,
-            sporesCollected: 0
+            sporesCollected: 0,
+            objectivesCompleted: 0,
+            bestRegionDepth: 0,
+            apexSurvivalTime: 0
         };
 
         const phases = this.getProgressionPhases();
@@ -130,6 +134,7 @@ class CellviveGame {
         this.initRenderer();
         this.initCollisionDetector();
         this.initEnhancedSystems();
+        this.initWorldDirector();
         this.configureRuntimeServices();
         this.initCells();
         this.initEnemies();
@@ -178,6 +183,8 @@ class CellviveGame {
             bestScore: 0,
             bestSurvivalTime: 0,
             bestSize: 0,
+            bestRegionDepth: 0,
+            objectivesCompleted: 0,
             discoveries: []
         };
 
@@ -201,7 +208,14 @@ class CellviveGame {
     }
 
     getMutationOptions() {
-        return CELLVIVE_CONSTANTS.MUTATIONS?.OPTIONS || [];
+        const options = CELLVIVE_CONSTANTS.MUTATIONS?.OPTIONS || [];
+        const currentKind = this.worldDirector?.currentRegion?.kind;
+        if (!currentKind) return options;
+
+        const contextual = options.filter(option => !option.REGION_FAMILY || option.REGION_FAMILY === currentKind);
+        return contextual.length >= (CELLVIVE_CONSTANTS.MUTATIONS?.CHOICES_PER_ORANGE_SPORE || 3)
+            ? contextual
+            : options;
     }
 
     savePersistence() {
@@ -228,6 +242,11 @@ class CellviveGame {
         this.persistence.bestScore = Math.max(this.persistence.bestScore || 0, score || 0);
         this.persistence.bestSize = Math.max(this.persistence.bestSize || 0, Math.floor(finalSize || 0));
         this.persistence.bestSurvivalTime = Math.max(this.persistence.bestSurvivalTime || 0, survivalTime || 0);
+        const directorStats = this.worldDirector?.getStats?.();
+        if (directorStats) {
+            this.persistence.bestRegionDepth = Math.max(this.persistence.bestRegionDepth || 0, directorStats.bestRegionDepth || 0);
+            this.persistence.objectivesCompleted = Math.max(this.persistence.objectivesCompleted || 0, directorStats.objectivesCompleted || 0);
+        }
         this.savePersistence();
     }
 
@@ -297,6 +316,7 @@ class CellviveGame {
         this.gameState = 'gameOver';
         
         // Calculate final stats
+        this.updateDirectorStats();
         const score = Math.floor(this.player.radius * 10);
         const finalSize = Math.floor(this.player.radius);
         const survivalTime = Math.floor(this.gameTime / 1000); // Convert to seconds
@@ -363,6 +383,15 @@ class CellviveGame {
         
         const sporesCollectedEl = document.getElementById('spores-collected');
         if (sporesCollectedEl) sporesCollectedEl.textContent = this.stats.sporesCollected;
+
+        const finalObjectivesEl = document.getElementById('final-objectives');
+        if (finalObjectivesEl) finalObjectivesEl.textContent = this.stats.objectivesCompleted || 0;
+
+        const finalDepthEl = document.getElementById('final-region-depth');
+        if (finalDepthEl) finalDepthEl.textContent = this.stats.bestRegionDepth || 0;
+
+        const finalApexTimeEl = document.getElementById('final-apex-time');
+        if (finalApexTimeEl) finalApexTimeEl.textContent = this.stats.apexSurvivalTime || 0;
         
         const distanceTraveledEl = document.getElementById('distance-traveled');
         if (distanceTraveledEl) distanceTraveledEl.textContent = Math.floor(this.stats.totalDistanceTraveled);
@@ -452,6 +481,26 @@ class CellviveGame {
         console.log('✨ Enhanced systems initialized');
     }
     
+    /**
+     * Initialize regional ecosystem coordination after core managers exist.
+     */
+    initWorldDirector() {
+        if (typeof WorldDirector === 'undefined') {
+            console.warn('WorldDirector unavailable; Cellvive will use legacy zone spawning.');
+            this.worldDirector = null;
+            return;
+        }
+
+        this.worldDirector = new WorldDirector(this);
+
+        if (this.environmentManager) {
+            this.environmentManager.clear();
+            this.environmentManager.spawnInitialElements();
+        }
+
+        console.log('World director initialized');
+    }
+
     /**
      * Initialize tutorial manager
      */
@@ -606,6 +655,7 @@ class CellviveGame {
             'audioManager',
             'powerUpManager',
             'spawnManager',
+            'worldDirector',
             'enhancedUI',
             'tutorialManager',
             'testingManager',
@@ -689,6 +739,11 @@ class CellviveGame {
         
         // Update player
         this.updatePlayer(deltaTime);
+
+        // Update regional ecosystem state before spawners and events react.
+        if (this.worldDirector) {
+            this.worldDirector.update(deltaTime);
+        }
         
         // Check if player died (unless god mode is enabled)
         if (this.player.health <= 0 && !this.isGodModeEnabled()) {
@@ -719,6 +774,7 @@ class CellviveGame {
 
         this.updateProgression();
         this.updateActiveMutations();
+        this.updateDirectorStats();
         
         // Check for tutorial discoveries
         if (this.tutorialManager) {
@@ -735,6 +791,14 @@ class CellviveGame {
         
         // Update UI
         this.updateUI();
+    }
+
+    updateDirectorStats() {
+        const directorStats = this.worldDirector?.getStats?.();
+        if (!directorStats) return;
+        this.stats.objectivesCompleted = directorStats.objectivesCompleted || 0;
+        this.stats.bestRegionDepth = directorStats.bestRegionDepth || 0;
+        this.stats.apexSurvivalTime = Math.floor((directorStats.apexSurvivalMs || 0) / 1000);
     }
     
     /**
@@ -1360,10 +1424,25 @@ class CellviveGame {
     updateProgression() {
         if (!this.player) return;
         const phases = this.getProgressionPhases();
-        const nextPhase = phases
+        const sizePhase = phases
             .slice()
             .reverse()
             .find(phase => this.player.radius >= phase.MIN_SIZE) || phases[0];
+        const directorStats = this.worldDirector?.getStats?.() || {};
+        let objectivePhaseId = phases[0]?.ID || 'seedling';
+        if ((directorStats.objectivesCompleted || 0) >= 1 || (directorStats.bestRegionDepth || 0) >= 1) {
+            objectivePhaseId = 'adaptation';
+        }
+        if ((directorStats.objectivesCompleted || 0) >= 2 || (directorStats.bestRegionDepth || 0) >= 3) {
+            objectivePhaseId = 'predator';
+        }
+        if ((directorStats.objectivesCompleted || 0) >= 4 || (directorStats.bestRegionDepth || 0) >= 5) {
+            objectivePhaseId = 'apex';
+        }
+        const objectivePhase = phases.find(phase => phase.ID === objectivePhaseId) || phases[0];
+        const sizeIndex = phases.findIndex(phase => phase.ID === sizePhase.ID);
+        const objectiveIndex = phases.findIndex(phase => phase.ID === objectivePhase.ID);
+        const nextPhase = phases[Math.max(sizeIndex, objectiveIndex, 0)] || sizePhase;
 
         if (nextPhase.ID !== this.progression.lastPhaseId) {
             this.progression.phase = nextPhase;
@@ -2041,6 +2120,42 @@ class CellviveGame {
             phaseElement.textContent = this.progression.phase.NAME;
         }
 
+        const directorState = this.worldDirector?.getRenderState?.();
+        const regionElement = document.getElementById('region');
+        if (regionElement) {
+            regionElement.textContent = directorState?.currentRegion
+                ? `${directorState.currentRegion.name} (D${directorState.currentRegion.danger})`
+                : 'Uncharted';
+            regionElement.style.color = directorState?.currentRegion?.color || '#d9e8ff';
+        }
+
+        const objectiveElement = document.getElementById('objective');
+        if (objectiveElement) {
+            const objective = directorState?.objective;
+            if (objective) {
+                const progress = Math.min(objective.target || 1, objective.progress || 0);
+                const isTimed = ['purge', 'nest', 'apex'].includes(objective.type);
+                const progressText = isTimed
+                    ? `${Math.floor(progress / 1000)}/${Math.ceil((objective.target || 1) / 1000)}s`
+                    : `${Math.floor(progress)}/${objective.target || 1}`;
+                objectiveElement.textContent = objective.status === 'complete'
+                    ? 'Stabilized'
+                    : `${objective.label} ${progressText}`;
+            } else {
+                objectiveElement.textContent = 'Explore';
+            }
+        }
+
+        const regionDepthElement = document.getElementById('region-depth');
+        if (regionDepthElement) {
+            regionDepthElement.textContent = directorState ? `${directorState.bestRegionDepth}` : '0';
+        }
+
+        const objectivesElement = document.getElementById('objectives-completed');
+        if (objectivesElement) {
+            objectivesElement.textContent = directorState ? `${directorState.objectivesCompleted}` : '0';
+        }
+
         const eventElement = document.getElementById('active-event');
         if (eventElement) {
             const event = this.environmentManager?.getEventStatus();
@@ -2056,7 +2171,7 @@ class CellviveGame {
 
         const bestRunElement = document.getElementById('best-run');
         if (bestRunElement) {
-            bestRunElement.textContent = `${this.persistence.bestSurvivalTime || 0}s / size ${this.persistence.bestSize || 0}`;
+            bestRunElement.textContent = `${this.persistence.bestSurvivalTime || 0}s / size ${this.persistence.bestSize || 0} / depth ${this.persistence.bestRegionDepth || 0}`;
         }
 
         const codexCountElement = document.getElementById('codex-count');
@@ -2075,10 +2190,11 @@ class CellviveGame {
                     'DANGER_ZONE': '🟠 Danger Zone',
                     'DEATH_ZONE': '🔴 Death Zone'
                 };
-                zoneElement.textContent = zoneNames[currentZone] || 'Unknown Zone';
-                zoneElement.style.color = currentZone === 'SAFE_ZONE' ? '#90EE90' : 
+                const region = directorState?.currentRegion;
+                zoneElement.textContent = region ? region.name : (zoneNames[currentZone] || 'Unknown Zone');
+                zoneElement.style.color = region?.color || (currentZone === 'SAFE_ZONE' ? '#90EE90' :
                                          currentZone === 'NORMAL_ZONE' ? '#FFD700' :
-                                         currentZone === 'DANGER_ZONE' ? '#FF8C00' : '#FF0000';
+                                         currentZone === 'DANGER_ZONE' ? '#FF8C00' : '#FF0000');
             }
         }
     }
@@ -2161,7 +2277,8 @@ class CellviveGame {
             this.player, 
             this.camera, 
             this.config.worldWidth, 
-            this.config.worldHeight
+            this.config.worldHeight,
+            this.worldDirector?.getRenderState?.()
         );
         
         // FIXED: Restore canvas state at end of each frame to prevent state leakage
@@ -2174,6 +2291,7 @@ class CellviveGame {
     gameOver() {
         console.log('🔬 Game Over!');
         this.gameState = 'gameOver';
+        this.updateDirectorStats();
         this.updateBestRunStats(this.score, this.player?.radius || 0, Math.floor(this.gameTime / 1000));
         
         // Show game over screen
@@ -2202,6 +2320,18 @@ class CellviveGame {
         this.enemies = []; // Reset enemies too
         this.camera = { x: 0, y: 0, zoom: 1.0 };
         this.activeMutations = [];
+        this.stats = {
+            cellsEaten: 0,
+            enemiesEaten: 0,
+            totalDistanceTraveled: 0,
+            maxSize: 0,
+            maxSpeedReached: 0,
+            talentsUnlocked: 0,
+            sporesCollected: 0,
+            objectivesCompleted: 0,
+            bestRegionDepth: 0,
+            apexSurvivalTime: 0
+        };
         const phases = this.getProgressionPhases();
         this.progression = {
             phase: phases[0],
@@ -2229,6 +2359,7 @@ class CellviveGame {
         // Reset player
         this.initPlayer();
         this.configureRuntimeServices();
+        this.initWorldDirector();
         this.initCells();
         
         // Reset enemies
