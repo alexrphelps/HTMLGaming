@@ -16,7 +16,8 @@ class StickpersonRunDirector {
       intensity: progress,
       hazardMultiplier: warmupScale * (1 + progress * (settings.HAZARD_MULTIPLIER_MAX - 1)),
       rewardMultiplier: 1 + progress * (settings.REWARD_MULTIPLIER_MAX - 1),
-      airCollectibleChance: 0.55 + progress * 0.25
+      airCollectibleChance: 0.55 + progress * 0.25,
+      itemLaneSpacing: 72 - progress * 16
     };
   }
 }
@@ -132,7 +133,9 @@ class World {
    */
   generateCollectiblesInChunk(startX, endX, profile = this.director.getProfile(0)) {
     const maxBonus = Math.round(profile.rewardMultiplier);
-    const collectibleCount = Math.floor(Math.random() * (3 + maxBonus)) + 1;
+    const collectibleCount = Math.floor(Math.random() * (4 + maxBonus)) + 2;
+
+    this.spawnPlatformRewardArcs(startX, endX, profile);
     
     for (let i = 0; i < collectibleCount; i++) {
       const x = startX + Math.random() * (endX - startX);
@@ -160,9 +163,41 @@ class World {
           Math.random() * (GAME_CONSTANTS.CANVAS.GROUND_Y - GAME_CONSTANTS.COLLECTIBLES.MAX_Y_OFFSET - GAME_CONSTANTS.COLLECTIBLES.MIN_Y);
       }
       
-      const collectible = WorldCollectible.createRandomApple(x, y);
-      this.collectibles.push(collectible);
+      const collectible = this.createCollectibleItem(x, y, profile);
+      this.addEntityIfClear('collectibles', collectible, GAME_CONSTANTS.DIRECTOR.SPAWN_EXCLUSION_RADIUS * 0.7);
     }
+  }
+
+  spawnPlatformRewardArcs(startX, endX, profile) {
+    const platforms = this.obstacles.filter(obstacle =>
+      obstacle.type === 'platform' &&
+      obstacle.x >= startX &&
+      obstacle.x < endX &&
+      Math.random() < GAME_CONSTANTS.DIRECTOR.PLATFORM_REWARD_ARC_CHANCE * profile.rewardMultiplier
+    );
+
+    for (const platform of platforms) {
+      const count = 3 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < count; i++) {
+        const t = count === 1 ? 0.5 : i / (count - 1);
+        const x = platform.x + 20 + t * Math.max(20, platform.width - 40);
+        const arc = Math.sin(t * Math.PI) * 42;
+        const y = platform.y - 34 - arc;
+        const variant = i === Math.floor(count / 2) && Math.random() < 0.35 ? 'star' : null;
+        const collectible = this.createCollectibleItem(x, y, profile, variant);
+        this.addEntityIfClear('collectibles', collectible, 48);
+      }
+    }
+  }
+
+  createCollectibleItem(x, y, profile = null, variant = null) {
+    if (variant && typeof WorldCollectible === 'function') {
+      return new WorldCollectible(x, y, variant);
+    }
+    if (typeof WorldCollectible.createRandomItem === 'function') {
+      return WorldCollectible.createRandomItem(x, y, profile);
+    }
+    return WorldCollectible.createRandomApple(x, y);
   }
 
   /**
@@ -176,7 +211,7 @@ class World {
       randomSpacing: 200,
       spawnChance: GAME_CONSTANTS.HAZARDS.HAZARD_SPAWN_CHANCE * profile.hazardMultiplier,
       create: (x) => Hazard.createRandomHazard(x, GAME_CONSTANTS.CANVAS.GROUND_Y, this.game, profile),
-      add: (hazard) => this.hazards.push(hazard),
+      add: (hazard) => this.addEntityIfClear('hazards', hazard, GAME_CONSTANTS.DIRECTOR.SPAWN_EXCLUSION_RADIUS),
       advanceBy: (hazard) => hazard.width || 100
     });
   }
@@ -214,7 +249,7 @@ class World {
         const y = GAME_CONSTANTS.CANVAS.GROUND_Y - 50 - Math.random() * 150;
         return PowerUp.createRandomPowerUp(x, y, this.game);
       },
-      add: (powerUp) => this.powerUps.push(powerUp),
+      add: (powerUp) => this.addEntityIfClear('powerUps', powerUp, GAME_CONSTANTS.DIRECTOR.SPAWN_EXCLUSION_RADIUS * 0.8),
       advanceBy: () => 100
     });
   }
@@ -236,7 +271,7 @@ class World {
           Math.random() * (GAME_CONSTANTS.UFO.MAX_HEIGHT - GAME_CONSTANTS.UFO.MIN_HEIGHT);
         return UFO.createRandomUFO(x, y, this.game);
       },
-      add: (ufo) => this.ufos.push(ufo),
+      add: (ufo) => this.addEntityIfClear('ufos', ufo, GAME_CONSTANTS.DIRECTOR.SPAWN_EXCLUSION_RADIUS),
       advanceBy: () => 200
     });
   }
@@ -294,7 +329,7 @@ class World {
           const bombY = GAME_CONSTANTS.CANVAS.GROUND_Y - GAME_CONSTANTS.BOMB.BODY_HEIGHT / 2; // Bottom edge at ground
           
           const bomb = new Bomb(bombX, bombY);
-          this.bombs.push(bomb);
+          this.addEntityIfClear('bombs', bomb, GAME_CONSTANTS.DIRECTOR.SPAWN_EXCLUSION_RADIUS);
         }
       }
       
@@ -317,13 +352,42 @@ class World {
   getChunkGenerators() {
     return [
       (startX, endX, profile) => this.generateObstaclesInChunk(startX, endX, profile),
+      (startX, endX, profile) => this.generateMovingPlatformsInChunk(startX, endX, profile),
       (startX, endX, profile) => this.generateCollectiblesInChunk(startX, endX, profile),
       (startX, endX, profile) => this.generateHazardsInChunk(startX, endX, profile),
-      (startX, endX, profile) => this.generateMovingPlatformsInChunk(startX, endX, profile),
       (startX, endX, profile) => this.generatePowerUpsInChunk(startX, endX, profile),
       (startX, endX, profile) => this.generateUFOsInChunk(startX, endX, profile),
       (startX, endX, profile) => this.generateBombsInChunk(startX, endX, profile)
     ];
+  }
+
+  getEntityCenter(entity) {
+    const width = entity.width || entity.radius * 2 || 40;
+    const height = entity.height || entity.radius * 2 || 40;
+    return {
+      x: entity.x + (entity.anchor === 'top-left' ? width / 2 : 0),
+      y: entity.y - (entity.anchor === 'bottom-left' ? height / 2 : 0)
+    };
+  }
+
+  isSpawnAreaClear(entity, radius = GAME_CONSTANTS.DIRECTOR.SPAWN_EXCLUSION_RADIUS) {
+    const center = this.getEntityCenter(entity);
+    const groups = [this.collectibles, this.hazards, this.powerUps, this.bombs];
+
+    return groups.every(group => group.every(other => {
+      const otherCenter = this.getEntityCenter(other);
+      const xGap = Math.abs(center.x - otherCenter.x);
+      const yGap = Math.abs(center.y - otherCenter.y);
+      return xGap > radius || yGap > radius * 0.8;
+    }));
+  }
+
+  addEntityIfClear(groupName, entity, radius = GAME_CONSTANTS.DIRECTOR.SPAWN_EXCLUSION_RADIUS) {
+    if (this.isSpawnAreaClear(entity, radius)) {
+      this[groupName].push(entity);
+      return true;
+    }
+    return false;
   }
 
   spawnAlongChunk(startX, endX, config) {

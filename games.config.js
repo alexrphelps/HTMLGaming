@@ -116,16 +116,16 @@ window.GAMEHUB_GAMES = [
     },
     {
         folder: 'stickperson',
-        name: 'Stickman Platformer',
-        description: 'A simple 2D platformer with a stickman character',
+        name: 'Stickman Arcade Runner',
+        description: 'A replayable stickman runner with missions, combo pickups, power-ups, and escalating hazards',
         category: 'Platformer',
-        difficulty: 'Easy',
+        difficulty: 'Medium',
         icon: 'SP',
-        tags: ['2d', 'platformer', 'action'],
+        tags: ['2d', 'platformer', 'runner', 'missions', 'power-ups'],
         author: 'GameHub Team',
-        estimatedPlayTime: 10,
-        aiEffortRating: 2,
-        defaultRating: 1,
+        estimatedPlayTime: 15,
+        aiEffortRating: 4,
+        defaultRating: 3,
         libraryList: 'ai-slope'
     },
     {

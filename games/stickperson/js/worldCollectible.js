@@ -5,8 +5,8 @@ class WorldCollectible {
   constructor(x, y, variant = 'normal') {
     this.x = x; // World X position (fixed)
     this.y = y; // World Y position (fixed)
-    this.variant = variant; // 'normal', 'golden', 'rotten'
-    this.radius = GAME_CONSTANTS.COLLECTIBLES.RADIUS;
+    this.variant = variant;
+    this.radius = GAME_CONSTANTS.ITEMS.PICKUP_RADIUS || GAME_CONSTANTS.COLLECTIBLES.RADIUS;
     this.collected = false; // Track if this collectible has been collected
     
     // Animation properties for visual appeal
@@ -19,10 +19,17 @@ class WorldCollectible {
   }
 
   initializeVariant() {
-    const variantData = GAME_CONSTANTS.APPLE_VARIANTS[this.variant.toUpperCase()];
-    this.color = variantData.COLOR;
-    this.outlineColor = variantData.OUTLINE_COLOR;
-    this.scoreValue = variantData.SCORE_VALUE;
+    const variantData = GAME_CONSTANTS.ITEMS.TYPES[this.variant] ||
+      GAME_CONSTANTS.APPLE_VARIANTS[this.variant.toUpperCase()] ||
+      GAME_CONSTANTS.ITEMS.TYPES.normal;
+    this.color = variantData.color || variantData.COLOR;
+    this.outlineColor = variantData.outlineColor || variantData.OUTLINE_COLOR;
+    this.scoreValue = variantData.scoreValue ?? variantData.SCORE_VALUE;
+    this.label = variantData.label || variantData.LABEL || 'Pickup';
+    this.symbol = variantData.symbol || variantData.SYMBOL || '?';
+    this.effect = variantData.effect || variantData.EFFECT || null;
+    this.breaksCombo = Boolean(variantData.breaksCombo || variantData.BREAKS_COMBO);
+    this.comboBonus = variantData.comboBonus || variantData.COMBO_BONUS || 1;
   }
 
   /**
@@ -146,6 +153,12 @@ class WorldCollectible {
       0, 2 * Math.PI
     );
     ctx.fill();
+
+    ctx.fillStyle = 'rgba(5, 9, 18, 0.88)';
+    ctx.font = `bold ${Math.max(10, this.radius)}px Arial`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(this.symbol || '?', screenPos.x, screenPos.y + 1);
   }
 
   /**
@@ -189,12 +202,8 @@ class WorldCollectible {
    * @returns {WorldCollectible} Random apple variant
    */
   static createRandomApple(x, y) {
-    const variants = ['normal', 'golden', 'rotten'];
-    const weights = [
-      GAME_CONSTANTS.APPLE_VARIANTS.NORMAL.SPAWN_CHANCE,
-      GAME_CONSTANTS.APPLE_VARIANTS.GOLDEN.SPAWN_CHANCE,
-      GAME_CONSTANTS.APPLE_VARIANTS.ROTTEN.SPAWN_CHANCE
-    ];
+    const variants = Object.keys(GAME_CONSTANTS.ITEMS.TYPES);
+    const weights = variants.map(variant => GAME_CONSTANTS.ITEMS.TYPES[variant].spawnChance);
     
     let random = Math.random();
     let cumulativeWeight = 0;
@@ -207,5 +216,29 @@ class WorldCollectible {
     }
     
     return new WorldCollectible(x, y, 'normal'); // Default fallback
+  }
+
+  static createRandomItem(x, y, profile = null) {
+    const variants = Object.keys(GAME_CONSTANTS.ITEMS.TYPES);
+    const weights = variants.map(variant => {
+      let weight = GAME_CONSTANTS.ITEMS.TYPES[variant].spawnChance;
+      if (profile?.biome === 'scrapyard' && (variant === 'shield' || variant === 'mystery')) {
+        weight *= 1.45;
+      }
+      if (profile?.biome === 'windfield' && variant === 'clock') {
+        weight *= 1.35;
+      }
+      return weight;
+    });
+
+    let random = Math.random() * weights.reduce((sum, weight) => sum + weight, 0);
+    for (let i = 0; i < variants.length; i++) {
+      random -= weights[i];
+      if (random <= 0) {
+        return new WorldCollectible(x, y, variants[i]);
+      }
+    }
+
+    return new WorldCollectible(x, y, 'normal');
   }
 }

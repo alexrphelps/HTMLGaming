@@ -402,7 +402,7 @@ class GameSelector {
             { folder: 'frontier_wayfarer', name: 'Frontier Wayfarer', category: 'Action RPG', difficulty: 'Medium', icon: 'FW', libraryList: 'ai-slope' },
             { folder: 'Cellvive', name: 'Cellvive', category: 'Action', difficulty: 'Easy', icon: 'CV', libraryList: 'polished' },
             { folder: 'cosmicdrifter', name: 'Cosmic Drifter', category: 'Exploration', difficulty: 'Medium', icon: 'CD', libraryList: 'polished' },
-            { folder: 'stickperson', name: 'Stickman Platformer', category: 'Platformer', difficulty: 'Easy', icon: 'SP', libraryList: 'ai-slope' },
+            { folder: 'stickperson', name: 'Stickman Arcade Runner', category: 'Platformer', difficulty: 'Medium', icon: 'SP', libraryList: 'ai-slope' },
             { folder: 'blockdodge', name: 'Block Dodge', category: 'Arcade', difficulty: 'Easy', icon: 'BD', libraryList: 'ai-slope' },
             { folder: 'gloomvault-extraction', name: 'Gloomvault Extraction', category: 'Action RPG', difficulty: 'Hard', icon: 'GE', libraryList: 'polished' }
         ];

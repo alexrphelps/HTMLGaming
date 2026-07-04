@@ -11,6 +11,19 @@ function stickContext() {
   return context;
 }
 
+function storageMock(initial = {}) {
+  const data = { ...initial };
+  return {
+    getItem: jest.fn(key => data[key] || null),
+    setItem: jest.fn((key, value) => {
+      data[key] = String(value);
+    }),
+    removeItem: jest.fn(key => {
+      delete data[key];
+    })
+  };
+}
+
 function player(overrides = {}) {
   return {
     worldX: 100,
@@ -184,6 +197,127 @@ describe('Stickperson world logic', () => {
       near.rewardMultiplier < far.rewardMultiplier,
       ['meadow', 'windfield', 'scrapyard'].includes(far.biome)
     ]).toEqual([true, true, true]);
+  });
+
+  test('spawn exclusion rejects overlapping reward and hazard content', () => {
+    const context = stickContext();
+    const { World } = loadStick(context, 'world.js', ['World']);
+    const world = new World({}, { player: { worldX: 0 } });
+    world.hazards.push({ x: 200, y: 300, width: 50, height: 30 });
+
+    const blocked = world.addEntityIfClear('collectibles', { x: 220, y: 310, radius: 10 }, 100);
+    const added = world.addEntityIfClear('collectibles', { x: 500, y: 310, radius: 10 }, 100);
+
+    expect([blocked, added, world.collectibles.length]).toEqual([false, true, 1]);
+  });
+});
+
+describe('Stickperson arcade runner systems', () => {
+  test('run stats persist best score, distance, missions, and combo scoring', () => {
+    const context = stickContext();
+    const mockStorage = storageMock();
+    context.localStorage = mockStorage;
+    context.window.localStorage = mockStorage;
+    const { StickpersonRunStats } = loadStick(context, 'runStats.js', ['StickpersonRunStats']);
+    const stats = new StickpersonRunStats(mockStorage);
+
+    const first = stats.recordPickup('normal', 2);
+    const second = stats.recordPickup('star', 4, { comboBonus: 2 });
+    stats.update(16, context.GAME_CONSTANTS.PLAYER.INITIAL_X + 950);
+    stats.recordMissionCompletion(2);
+    stats.finalizeRun();
+
+    expect([
+      first,
+      second > 4,
+      stats.combo,
+      stats.best.bestScore,
+      stats.best.bestDistance,
+      stats.best.completedMissions,
+      mockStorage.setItem.mock.calls.length > 0
+    ]).toEqual([2, true, 3, stats.score, 9, 2, true]);
+  });
+
+  test('mission system progresses, completes, fails, and rotates from best count', () => {
+    const context = stickContext();
+    const { StickpersonRunStats } = loadStick(context, 'runStats.js', ['StickpersonRunStats']);
+    const { StickpersonMissionSystem } = loadStick(context, 'missionSystem.js', ['StickpersonMissionSystem']);
+    const stats = new StickpersonRunStats(storageMock());
+    stats.best.completedMissions = 3;
+    const missions = new StickpersonMissionSystem(stats);
+
+    expect(missions.getMissions()[0].id).toBe(context.GAME_CONSTANTS.MISSIONS.DEFINITIONS[3].id);
+
+    missions.recordEvent('collect', { variant: 'rotten' });
+    missions.recordEvent('distance', { distance: 700 });
+    missions.recordEvent('powerup', { powerUpType: 'shield' });
+    missions.recordEvent('biome', { biome: 'windfield' });
+
+    const active = missions.getMissions();
+    expect([
+      active[0].failed,
+      active.some(mission => mission.completed),
+      stats.best.completedMissions > 3
+    ]).toEqual([true, true, true]);
+  });
+
+  test('new collectibles expose score, combo, symbol, and cleanup behavior', () => {
+    const context = stickContext();
+    const { WorldCollectible } = loadStick(context, 'worldCollectible.js', ['WorldCollectible']);
+    const star = new WorldCollectible(100, 300, 'star');
+    const clock = new WorldCollectible(200, 300, 'clock');
+    const mystery = WorldCollectible.createRandomItem(300, 300, { biome: 'scrapyard' });
+
+    expect([
+      star.scoreValue,
+      star.comboBonus,
+      star.symbol,
+      clock.effect,
+      Boolean(mystery.variant),
+      star.shouldCleanup(10000)
+    ]).toEqual([3, 2, '*', 'slow', true, true]);
+  });
+
+  test('new player power-ups reset cleanly between runs', () => {
+    const context = stickContext();
+    const { Player } = loadStick(context, 'player.js', ['Player']);
+    const playerEntity = new Player({});
+    playerEntity.applyPowerUp('shield');
+    playerEntity.applyPowerUp('glide');
+    playerEntity.applyPowerUp('doubler');
+    playerEntity.applyPowerUp('dash');
+
+    const beforeReset = [
+      playerEntity.shieldActive,
+      playerEntity.glideActive,
+      playerEntity.scoreDoublerActive,
+      playerEntity.dashCharges
+    ];
+    playerEntity.resetForRun(300);
+
+    expect([
+      beforeReset,
+      playerEntity.shieldActive,
+      playerEntity.glideActive,
+      playerEntity.scoreDoublerActive,
+      playerEntity.dashCharges,
+      playerEntity.powerUpTimers.shield
+    ]).toEqual([[true, true, true, 2], false, false, false, 0, 0]);
+  });
+
+  test('responsive canvas scale keeps fixed canvas inside smaller viewports', () => {
+    const context = stickContext();
+    const { StickpersonResponsiveCanvas } = loadStick(context, 'responsiveCanvas.js', ['StickpersonResponsiveCanvas']);
+
+    const small = StickpersonResponsiveCanvas.calculateScale(700, 500);
+    const large = StickpersonResponsiveCanvas.calculateScale(1920, 1080);
+
+    expect([
+      small < 1,
+      large,
+      Math.round(context.GAME_CONSTANTS.CANVAS.WIDTH * small) <= 668,
+      Math.round(context.GAME_CONSTANTS.CANVAS.HEIGHT * small) <= 468
+    ]).toEqual([true, 1, true, true]);
   });
 });
 

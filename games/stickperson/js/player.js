@@ -54,8 +54,16 @@ class Player {
     this.powerUpTimers = {
       speed: 0,
       magnet: 0,
-      size: 0
+      size: 0,
+      shield: 0,
+      glide: 0,
+      doubler: 0
     };
+    this.shieldActive = false;
+    this.glideActive = false;
+    this.scoreDoublerActive = false;
+    this.dashCharges = 0;
+    this.dashKeyWasPressed = false;
 
     // Hazard effects
     this.inQuicksand = false;
@@ -162,6 +170,13 @@ class Player {
     // Track jump key state for next frame
     this.jumpKeyWasPressed = jumpPressed;
 
+    const dashPressed = GAME_CONSTANTS.CONTROLS.DASH.some(key => input.keys[key]);
+    if (dashPressed && !this.dashKeyWasPressed && this.dashCharges > 0) {
+      this.vx = this.direction * GAME_CONSTANTS.POWER_UPS.DASH_FORCE;
+      this.dashCharges -= 1;
+    }
+    this.dashKeyWasPressed = dashPressed;
+
     // Crouching with smooth transition using constants
     const targetCrouch = GAME_CONSTANTS.CONTROLS.CROUCH.some(key => input.keys[key]) ? 1 : 0;
     const crouchBlend = 1 - Math.pow(1 - GAME_CONSTANTS.PLAYER.CROUCH_TRANSITION_SPEED, frameScale);
@@ -169,7 +184,10 @@ class Player {
     this.isCrouching = this.crouchTransition > 0.5;
 
     // Apply gravity
-    this.vy += this.gravity * frameScale;
+    const gravityMultiplier = this.glideActive && !this.isGrounded && this.vy > 0
+      ? GAME_CONSTANTS.POWER_UPS.GLIDE_GRAVITY_MULTIPLIER
+      : 1;
+    this.vy += this.gravity * gravityMultiplier * frameScale;
     this.y += this.vy * frameScale;
 
     // Current height based on crouch transition (smooth height change)
@@ -297,6 +315,27 @@ class Player {
         this.sizeState = 'normal';
       }
     }
+
+    if (this.powerUpTimers.shield > 0) {
+      this.powerUpTimers.shield -= deltaMs;
+      if (this.powerUpTimers.shield <= 0) {
+        this.shieldActive = false;
+      }
+    }
+
+    if (this.powerUpTimers.glide > 0) {
+      this.powerUpTimers.glide -= deltaMs;
+      if (this.powerUpTimers.glide <= 0) {
+        this.glideActive = false;
+      }
+    }
+
+    if (this.powerUpTimers.doubler > 0) {
+      this.powerUpTimers.doubler -= deltaMs;
+      if (this.powerUpTimers.doubler <= 0) {
+        this.scoreDoublerActive = false;
+      }
+    }
     
     // Update invincibility timer
     if (this.invincibilityTimer > 0) {
@@ -332,7 +371,35 @@ class Player {
         this.sizeState = 'large';
         this.powerUpTimers.size = GAME_CONSTANTS.POWER_UPS.SIZE_DURATION;
         break;
+
+      case 'shield':
+        this.shieldActive = true;
+        this.powerUpTimers.shield = GAME_CONSTANTS.POWER_UPS.SHIELD_DURATION;
+        break;
+
+      case 'glide':
+        this.glideActive = true;
+        this.powerUpTimers.glide = GAME_CONSTANTS.POWER_UPS.GLIDE_DURATION;
+        break;
+
+      case 'doubler':
+        this.scoreDoublerActive = true;
+        this.powerUpTimers.doubler = GAME_CONSTANTS.POWER_UPS.SCORE_DOUBLER_DURATION;
+        break;
+
+      case 'dash':
+        this.dashCharges = Math.max(this.dashCharges, GAME_CONSTANTS.POWER_UPS.DASH_CHARGES);
+        break;
     }
+  }
+
+  consumeShield() {
+    if (!this.shieldActive) return false;
+    this.shieldActive = false;
+    this.powerUpTimers.shield = 0;
+    this.invincible = true;
+    this.invincibilityTimer = 1000;
+    return true;
   }
 
   /**
@@ -413,7 +480,12 @@ class Player {
     this.speedMultiplier = 1.0;
     this.magnetActive = false;
     this.sizeState = 'normal';
-    this.powerUpTimers = { speed: 0, magnet: 0, size: 0 };
+    this.powerUpTimers = { speed: 0, magnet: 0, size: 0, shield: 0, glide: 0, doubler: 0 };
+    this.shieldActive = false;
+    this.glideActive = false;
+    this.scoreDoublerActive = false;
+    this.dashCharges = 0;
+    this.dashKeyWasPressed = false;
     this.inQuicksand = false;
     this.windForce = 0;
     this.invincible = false;
@@ -551,6 +623,16 @@ class Player {
       airFlail,
       airMomentum
     });
+
+    if (this.shieldActive) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(98, 247, 164, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(centerX, this.y - currentHeight / 2, this.width * 0.68, currentHeight * 0.58, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   // Helper method to draw arms with proper animations

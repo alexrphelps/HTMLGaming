@@ -2,14 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Stickman Platformer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stickman Arcade Runner</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <canvas id="gameCanvas" width="1400" height="800"></canvas>
+  <main class="game-shell" id="gameShell">
+    <canvas id="gameCanvas" width="1400" height="800"></canvas>
+  </main>
 
   <!-- JavaScript files -->
   <script src="js/constants.js"></script>
+  <script src="js/responsiveCanvas.js"></script>
   <script src="js/camera.js"></script>
   <script src="js/obstacle.js"></script>
   <script src="js/hazard.js"></script>
@@ -22,6 +26,9 @@
   <script src="js/worldCollectible.js"></script>
   <script src="js/world.js"></script>
   <script src="js/score.js"></script>
+  <script src="js/runStats.js"></script>
+  <script src="js/missionSystem.js"></script>
+  <script src="js/pickupText.js"></script>
   <script src="js/collectible.js"></script>
   <script src="js/inputHandler.js"></script>
   <script src="js/player.js"></script>
@@ -29,4 +36,3 @@
   <script src="js/main.js"></script>
 </body>
 </html>
-

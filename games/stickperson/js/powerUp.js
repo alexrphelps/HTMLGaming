@@ -1,6 +1,6 @@
 /**
  * PowerUp Class - Handles temporary power-ups and buffs
- * Types: speed boots, magnet, shrink, grow
+ * Types: speed boots, magnet, shrink, grow, shield, glide, score doubler, dash
  */
 class PowerUp {
   constructor(x, y, type, game) {
@@ -41,6 +41,32 @@ class PowerUp {
         this.color = GAME_CONSTANTS.POWER_UPS.GROW_COLOR;
         this.duration = GAME_CONSTANTS.POWER_UPS.SIZE_DURATION;
         this.multiplier = GAME_CONSTANTS.POWER_UPS.GROW_MULTIPLIER;
+        break;
+
+      case 'shield':
+        this.color = GAME_CONSTANTS.POWER_UPS.SHIELD_COLOR;
+        this.duration = GAME_CONSTANTS.POWER_UPS.SHIELD_DURATION;
+        break;
+
+      case 'glide':
+        this.color = GAME_CONSTANTS.POWER_UPS.GLIDE_COLOR;
+        this.duration = GAME_CONSTANTS.POWER_UPS.GLIDE_DURATION;
+        break;
+
+      case 'doubler':
+        this.color = GAME_CONSTANTS.POWER_UPS.SCORE_DOUBLER_COLOR;
+        this.duration = GAME_CONSTANTS.POWER_UPS.SCORE_DOUBLER_DURATION;
+        this.multiplier = GAME_CONSTANTS.POWER_UPS.SCORE_DOUBLER_MULTIPLIER;
+        break;
+
+      case 'dash':
+        this.color = GAME_CONSTANTS.POWER_UPS.DASH_COLOR;
+        this.charges = GAME_CONSTANTS.POWER_UPS.DASH_CHARGES;
+        break;
+
+      default:
+        this.color = GAME_CONSTANTS.POWER_UPS.SPEED_BOOTS_COLOR;
+        this.duration = GAME_CONSTANTS.POWER_UPS.SPEED_BOOTS_DURATION;
         break;
     }
   }
@@ -139,6 +165,43 @@ class PowerUp {
         ctx.closePath();
         ctx.fill();
         break;
+
+      case 'shield':
+        ctx.beginPath();
+        ctx.moveTo(x, y - radius * 0.55);
+        ctx.lineTo(x + radius * 0.45, y - radius * 0.2);
+        ctx.lineTo(x + radius * 0.28, y + radius * 0.5);
+        ctx.lineTo(x, y + radius * 0.7);
+        ctx.lineTo(x - radius * 0.28, y + radius * 0.5);
+        ctx.lineTo(x - radius * 0.45, y - radius * 0.2);
+        ctx.closePath();
+        ctx.stroke();
+        break;
+
+      case 'glide':
+        ctx.beginPath();
+        ctx.moveTo(x - radius * 0.65, y);
+        ctx.quadraticCurveTo(x, y - radius * 0.55, x + radius * 0.65, y);
+        ctx.quadraticCurveTo(x, y + radius * 0.22, x - radius * 0.65, y);
+        ctx.fill();
+        break;
+
+      case 'doubler':
+        ctx.font = `bold ${Math.round(radius)}px Arial`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('2x', x, y);
+        break;
+
+      case 'dash':
+        ctx.beginPath();
+        ctx.moveTo(x - radius * 0.55, y - radius * 0.35);
+        ctx.lineTo(x + radius * 0.5, y);
+        ctx.lineTo(x - radius * 0.55, y + radius * 0.35);
+        ctx.lineTo(x - radius * 0.2, y);
+        ctx.closePath();
+        ctx.fill();
+        break;
     }
   }
 
@@ -161,8 +224,8 @@ class PowerUp {
 
   // Static method to create random power-up
   static createRandomPowerUp(x, y, game) {
-    const powerUpTypes = ['speed', 'magnet', 'shrink', 'grow'];
-    const weights = [0.3, 0.3, 0.2, 0.2]; // Probability weights
+    const powerUpTypes = ['speed', 'magnet', 'shrink', 'grow', 'shield', 'glide', 'doubler', 'dash'];
+    const weights = [0.18, 0.17, 0.1, 0.1, 0.16, 0.13, 0.1, 0.06];
     
     let random = Math.random();
     let cumulativeWeight = 0;

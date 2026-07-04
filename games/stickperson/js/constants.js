@@ -11,8 +11,11 @@ const GAME_CONSTANTS = {
 
   // === COLORS ===
   COLORS: {
-    BACKGROUND: 'black',
-    FLOOR: 'lime',
+    BACKGROUND: '#07111f',
+    SKY_TOP: '#10213f',
+    SKY_BOTTOM: '#07111f',
+    FLOOR: '#59f27a',
+    FLOOR_SHADOW: '#153824',
     STICKMAN: 'white',
   },
 
@@ -131,6 +134,8 @@ const GAME_CONSTANTS = {
     RIGHT: ['ArrowRight', 'd', 'D'],
     JUMP: [' ', 'w', 'W'], // Space, W
     CROUCH: ['ArrowDown', 's', 'S'],
+    PAUSE: ['p', 'P', 'Escape'],
+    DASH: ['Shift'],
   },
 
   // === PHYSICS LIMITS ===
@@ -211,6 +216,55 @@ const GAME_CONSTANTS = {
     HAZARD_MULTIPLIER_MAX: 1.8,
     REWARD_MULTIPLIER_MAX: 1.35,
     BIOME_LENGTH: 3500,
+    SPAWN_EXCLUSION_RADIUS: 130,
+    PLATFORM_REWARD_ARC_CHANCE: 0.55,
+  },
+
+  HUD: {
+    FONT_FAMILY: 'Arial, sans-serif',
+    PANEL_COLOR: 'rgba(3, 10, 22, 0.72)',
+    PANEL_STROKE: 'rgba(255, 255, 255, 0.16)',
+    PRIMARY: '#f8fbff',
+    MUTED: '#9fb3ce',
+    ACCENT: '#7fffd4',
+    WARNING: '#ffcf66',
+    DANGER: '#ff667d',
+  },
+
+  RUN_STATS: {
+    STORAGE_KEY: 'stickpersonArcadeRunnerStats',
+    DISTANCE_SCALE: 100,
+    COMBO_TIMEOUT: 2600,
+    COMBO_BONUS_STEP: 0.15,
+    MAX_COMBO_MULTIPLIER: 3,
+  },
+
+  MISSIONS: {
+    ACTIVE_COUNT: 3,
+    DEFINITIONS: [
+      { id: 'distance_dash', label: 'Sprint 900m', type: 'distance', target: 900 },
+      { id: 'golden_hunt', label: 'Grab 3 golden apples', type: 'collectVariant', variant: 'golden', target: 3 },
+      { id: 'star_chain', label: 'Build a 6x combo', type: 'combo', target: 6 },
+      { id: 'clean_runner', label: 'Travel 700m without rotten apples', type: 'avoidVariantDistance', variant: 'rotten', target: 700 },
+      { id: 'power_sampler', label: 'Use 2 power-ups', type: 'powerups', target: 2 },
+      { id: 'shield_bearer', label: 'Find a shield', type: 'powerupType', powerUpType: 'shield', target: 1 },
+      { id: 'windfield_visit', label: 'Reach the windfield', type: 'biome', biome: 'windfield', target: 1 }
+    ]
+  },
+
+  ITEMS: {
+    PICKUP_RADIUS: 12,
+    TYPES: {
+      normal: { label: 'Apple', color: '#73f26b', outlineColor: '#1a6e29', scoreValue: 1, spawnChance: 0.28, symbol: 'A' },
+      golden: { label: 'Golden Apple', color: '#ffd45f', outlineColor: '#9b6c00', scoreValue: 5, spawnChance: 0.16, symbol: 'G' },
+      rotten: { label: 'Rotten Apple', color: '#9450c8', outlineColor: '#3c155f', scoreValue: -2, spawnChance: 0.14, symbol: 'R', breaksCombo: true },
+      star: { label: 'Star Shard', color: '#8af6ff', outlineColor: '#0a7c8a', scoreValue: 3, spawnChance: 0.18, symbol: '*', comboBonus: 2 },
+      clock: { label: 'Clock Apple', color: '#7db7ff', outlineColor: '#1f4d91', scoreValue: 2, spawnChance: 0.1, symbol: 'T', effect: 'slow' },
+      shield: { label: 'Shield Token', color: '#64e6a1', outlineColor: '#117a46', scoreValue: 2, spawnChance: 0.08, symbol: 'S', effect: 'shield' },
+      mystery: { label: 'Mystery Crate', color: '#ff9f6b', outlineColor: '#8d3b12', scoreValue: 1, spawnChance: 0.06, symbol: '?', effect: 'mystery' }
+    },
+    SLOW_MOTION_DURATION: 3500,
+    SLOW_MOTION_SCALE: 0.55,
   },
 
   // === OBSTACLES ===
@@ -307,6 +361,18 @@ const GAME_CONSTANTS = {
     SIZE_DURATION: 8000, // ms
     SHRINK_MULTIPLIER: 0.6,
     GROW_MULTIPLIER: 1.4,
+
+    SHIELD_COLOR: '#62f7a4',
+    SHIELD_DURATION: 9000,
+    GLIDE_COLOR: '#70b7ff',
+    GLIDE_DURATION: 7000,
+    GLIDE_GRAVITY_MULTIPLIER: 0.42,
+    SCORE_DOUBLER_COLOR: '#ffd35c',
+    SCORE_DOUBLER_DURATION: 6500,
+    SCORE_DOUBLER_MULTIPLIER: 2,
+    DASH_COLOR: '#ff8bd1',
+    DASH_CHARGES: 2,
+    DASH_FORCE: 11,
     
     // Spawn Settings
     POWER_UP_SPAWN_CHANCE: 0.1, // Probability of spawning power-up
@@ -378,7 +444,9 @@ const GAME_CONSTANTS = {
 
   // === GAME STATES ===
   GAME_STATES: {
+    READY: 'ready',
     PLAYING: 'playing',
+    PAUSED: 'paused',
     GAME_OVER: 'game_over',
   },
 
