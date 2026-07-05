@@ -306,6 +306,21 @@
             const status = ns.StationWar.campaignStatus(state, station), faction = FACTIONS[status.factionId] || FACTIONS.independents;
             return `<span class="campaign-status" style="--faction:${faction.color}">${status.label.toUpperCase()} // ${faction.short} ${status.pressure}</span>`;
         }
+        campaignEventsHtml(state, campaign) {
+            const events = (campaign?.recentEvents || []).slice(0, 3);
+            if (!events.length) return '<p class="campaign-note">No recent campaign movement. Contracts and invasions will change this.</p>';
+            return `<ol class="campaign-events">${events.map(event => {
+                const faction = FACTIONS[event.factionId] || FACTIONS.independents, amount = Number(event.amount) || 0;
+                return `<li style="--faction:${faction.color}"><span>${this.safe(faction.short)} ${amount >= 0 ? '+' : ''}${amount}</span><small>${this.safe(String(event.reason || 'campaign').replace(/-/g, ' ').toUpperCase())}</small></li>`;
+            }).join('')}</ol>`;
+        }
+        charterHtml(state) {
+            const charter = ns.Objectives.charterStatus(state);
+            if (!charter.visible) return '';
+            const rows = charter.entries.map(entry => `<li class="${entry.done ? 'complete' : ''}"><span>${entry.done ? 'DONE' : 'OPEN'} ${this.safe(entry.label)}</span><strong>${Math.min(entry.value, entry.required)}/${entry.required}</strong></li>`).join('');
+            const next = charter.completed ? `${charter.title || 'CAREER COMPLETE'} // FREE FLIGHT CONTINUES` : charter.nextMission ? `NEXT CHARTER WORK // ${this.safe(charter.nextMission.replace(/_/g, ' ').toUpperCase())}` : charter.readyForFinale ? 'DOCK AT A BOARD TO SEAL THE CHARTER' : 'ADVANCE THE OPEN CHARTER GOALS';
+            return `<h3>FRONTIER CHARTER</h3><ol class="map-objectives charter-objectives">${rows}</ol><p class="charter-note ${charter.completed ? 'complete' : ''}">${next}</p>`;
+        }
         stationIntelHtml(game) {
             const state = game.state, station = this.currentStation(state);
             if (!station) return '';
@@ -470,8 +485,9 @@
             const gateRequirements = gateAvailable ? 'ONLINE // STATION STARGATE ROUTES AVAILABLE' : state.dockedAt ? `${gate.highestTierHull ? 'TIER IV+ HULL READY' : 'TIER IV+ HULL REQUIRED'}<br>${gate.reactor ? 'GATEHEART CORE READY' : 'GATEHEART CORE REQUIRED'}<br>${gate.engine ? 'ATLAS ENGINE READY' : 'ATLAS ENGINE REQUIRED'}` : 'DOCK TO ACCESS STARGATE SYSTEMS';
             const gateBlock = options.hideGateStatus ? '' : gateKnown ? `<h3>STATION STARGATE</h3><p class="stargate-requirements ${gateAvailable ? 'ready' : ''}">${gateRequirements}</p>` : '';
             const campaign = ns.StationWar.campaignStatus(state, state.galaxyId);
+            const charterHtml = this.charterHtml(state), campaignEvents = this.campaignEventsHtml(state, campaign);
             const intelRail = options.extraAside ? `<aside class="map-intel-rail">${options.extraAside}</aside>` : '';
-            return `<div class="map-layout navigation-view-frame ${intelRail ? 'has-station-intel' : ''}">${intelRail}<div class="map-stage">${this.mapHtml(game, false)}</div><aside class="map-details-rail"><span class="eyebrow">LOCAL MAP // GALAXY ${this.safe(ns.Galaxies.current(state).code)}</span><h2>${this.safe(game.region.name)}</h2><p>${this.safe(ns.Galaxies.current(state).name)}<br>GRID ${this.safe(game.region.grid || game.region.id.toUpperCase())} // ${Math.round(state.ship.x)}, ${Math.round(state.ship.y)} KM<br>${state.discoveries.length} signals logged<br>${state.visitedRegions.length}/${config.regions.length} regions visited</p><h3>MAP OBJECTIVES</h3><ol class="map-objectives">${objectiveRows}</ol><h3>CAMPAIGN STATUS</h3><p>${this.safe(campaign.label.toUpperCase())} // ${campaign.pressure} PRESSURE</p><h3>PERIMETER STATUS</h3><p class="map-hazard ${exposure.active ? 'active' : ''}">${this.safe(hazard)}</p>${gateBlock}<h3>NEXT LICENSE</h3><p>${this.safe(ns.Unlocks.nextMilestone(state))}</p></aside></div>`;
+            return `<div class="map-layout navigation-view-frame ${intelRail ? 'has-station-intel' : ''}">${intelRail}<div class="map-stage">${this.mapHtml(game, false)}</div><aside class="map-details-rail"><span class="eyebrow">LOCAL MAP // GALAXY ${this.safe(ns.Galaxies.current(state).code)}</span><h2>${this.safe(game.region.name)}</h2><p>${this.safe(ns.Galaxies.current(state).name)}<br>GRID ${this.safe(game.region.grid || game.region.id.toUpperCase())} // ${Math.round(state.ship.x)}, ${Math.round(state.ship.y)} KM<br>${state.discoveries.length} signals logged<br>${state.visitedRegions.length}/${config.regions.length} regions visited</p><h3>MAP OBJECTIVES</h3><ol class="map-objectives">${objectiveRows}</ol>${charterHtml}<h3>CAMPAIGN STATUS</h3><p>${this.safe(campaign.label.toUpperCase())} // ${campaign.pressure} PRESSURE</p>${campaignEvents}<h3>PERIMETER STATUS</h3><p class="map-hazard ${exposure.active ? 'active' : ''}">${this.safe(hazard)}</p>${gateBlock}<h3>NEXT LICENSE</h3><p>${this.safe(ns.Unlocks.nextMilestone(state))}</p></aside></div>`;
         }
         render_navigation(game) {
             const state = game.state, gate = ns.Galaxies.gateStatus(state), gateAvailable = Boolean(state.dockedAt && gate.ready);

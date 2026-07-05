@@ -525,7 +525,8 @@
     }
 
     const openingFactor = state.time < acd.OPENING.protectedSeconds ? 2.0 - state.time / 210 : 1;
-    const spawnInterval = Math.max(0.34, (1.55 - Math.max(0, state.time - 35) * 0.0024 - state.threat * 0.014) * openingFactor);
+    const buildPressure = acd.buildPressureScale ? acd.buildPressureScale(state) : 1;
+    const spawnInterval = Math.max(0.34, (1.55 - Math.max(0, state.time - 35) * 0.0024 - state.threat * 0.014) * openingFactor / Math.min(1.12, buildPressure));
     if (state.spawnTimer <= 0) {
       spawnWave(state, state.time < acd.OPENING.protectedSeconds ? acd.OPENING.spawnCap : undefined);
       state.spawnTimer = spawnInterval;

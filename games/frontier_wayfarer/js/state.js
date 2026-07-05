@@ -33,7 +33,7 @@
             marketInventories: {},
             contracts: { board: [], active: null, completed: 0, history: [], boardRevision: 0, boardStationId: null, lastManualRefreshAt: 0 },
             quests: Object.fromEntries(Object.keys(ns.Data.FACTIONS).map(id => [id, 0])),
-            progression: { tutorialStep: 0, legacyCareer: false, legacyShield: false, pendingDebrief: null, serviceDiscount: null, bossesDefeated: {}, roamingThreat: null, roamingThreats: {}, nextRoamingThreatAt: 0, roamingThreatCooldowns: {} },
+            progression: { tutorialStep: 0, legacyCareer: false, legacyShield: false, pendingDebrief: null, serviceDiscount: null, bossesDefeated: {}, roamingThreat: null, roamingThreats: {}, nextRoamingThreatAt: 0, roamingThreatCooldowns: {}, frontierCharter: { completed: false, completedAt: 0, title: null, completedMissions: [] } },
             discoveries: ['waypoint_zero'],
             customWaypoint: null,
             consumedEntityIds: [],

@@ -149,7 +149,7 @@
     canFire: state => state.tower.flameRing > 0,
     update(state, dt) {
       const tower = state.tower;
-      const ringRadius = 88 + tower.flameRing * 2.2;
+      const ringRadius = 96 + tower.flameRing * 2.6;
       for (const enemy of state.enemies) {
         const distance = Math.hypot(enemy.x - state.center.x, enemy.y - state.center.y);
         if (distance < ringRadius + enemy.radius) {
@@ -320,7 +320,7 @@
   });
 
   registerWeaponHandler('aegis', {
-    canFire: state => state.tower.aegisLance > 0 && state.tower.aegisTimer <= 0 && (state.pressure >= 6 || state.tower.shield > 20),
+    canFire: state => state.tower.aegisLance > 0 && state.tower.aegisTimer <= 0 && (state.pressure >= 5 || state.tower.shield > 12),
     update(state) {
       const tower = state.tower;
       const target = acd.findTarget(state, tower.range * 0.72);
@@ -329,9 +329,9 @@
         tower.shield -= shieldSpend;
         state.beams.push({ x1: state.center.x, y1: state.center.y, x2: target.x, y2: target.y, life: 0.16, maxLife: 0.16, color: acd.PALETTE.player.blue, width: 4 });
         acd.playSound(state, 'pulse', 0.9);
-        acd.damageEnemy(state, target, (tower.damage * tower.aegisLance + shieldSpend * 1.2) * (tower.turretModes.aegis === 'mirrorAegis' ? 1.25 : 1), { noText: true, source: 'aegisLance', family: 'aegis' });
+        acd.damageEnemy(state, target, (tower.damage * tower.aegisLance * 1.08 + shieldSpend * 1.25) * (tower.turretModes.aegis === 'mirrorAegis' ? 1.25 : 1), { noText: true, source: 'aegisLance', family: 'aegis' });
       }
-      tower.aegisTimer = Math.max(1.4, 4.5 - tower.aegisLance * 0.35);
+      tower.aegisTimer = Math.max(1.25, 4.3 - tower.aegisLance * 0.36);
     },
     getOutputStats(state, helpers) {
       return `Shield ${helpers.formatNumber(state.tower.shield, 0)} / lance ${helpers.formatNumber(state.tower.aegisLance, 1)}${helpers.modeSuffix}`;

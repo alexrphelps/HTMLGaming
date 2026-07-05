@@ -118,6 +118,7 @@
         xpNext: 11,
         xpGain: 1.12,
         arcaneShards: 0,
+        shardPity: 0,
         damage: 13,
         fireRate: 0.82,
         fireTimer: 0,

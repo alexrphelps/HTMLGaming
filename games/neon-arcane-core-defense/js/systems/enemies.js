@@ -100,7 +100,8 @@
 
     const base = acd.ENEMY_TYPES[spawnType] || acd.ENEMY_TYPES.basic;
     const earlyEase = state.time < acd.OPENING.protectedSeconds ? 0.55 + state.time / 300 : 1;
-    const difficulty = (0.74 + Math.max(0, state.time - 45) / 135 + state.threat * 0.05) * earlyEase;
+    const pressureScale = acd.buildPressureScale ? acd.buildPressureScale(state) : 1;
+    const difficulty = (0.74 + Math.max(0, state.time - 45) / 135 + state.threat * 0.05) * earlyEase * pressureScale;
     const packBonus = mutationLevel(state, 'coordinatedPack') ? 1.08 : 1;
     const haste = mutationLevel(state, 'haste') ? 1.14 : 1;
     const armor = mutationLevel(state, 'armor') ? 1.17 : 1;
@@ -116,7 +117,7 @@
       speed: base.speed * haste * packBonus,
       hp: base.hp * difficulty * armor,
       maxHp: base.hp * difficulty * armor,
-      damage: base.damage + state.threat * (base.boss ? 1.5 : spawnType === 'tank' ? 0.9 : spawnType === 'splitter' ? 0.75 : spawnType === 'swarm' ? 0.4 : 0.65),
+      damage: (base.damage + state.threat * (base.boss ? 1.5 : spawnType === 'tank' ? 0.9 : spawnType === 'splitter' ? 0.75 : spawnType === 'swarm' ? 0.4 : 0.65)) * Math.sqrt(pressureScale),
       xp: base.xp,
       color: base.color,
       shape: base.shape,

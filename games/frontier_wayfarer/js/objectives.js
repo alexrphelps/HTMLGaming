@@ -9,6 +9,8 @@
         medium: { aetherium: [150, 250], sunshards: [10, 20], helionite: [5, 10] },
         hard: { aetherium: [300, 450], sunshards: [20, 35], helionite: [10, 20] }
     };
+    const CHARTER_MISSIONS = ['frontier_survey', 'pressure_concordat', 'relic_accord'];
+    const CHARTER_TITLES = ['CHARTER SEALED', 'FREE PILOT CARTOGRAPHER', 'SEVEN-GALAXY WAYFARER'];
     function stringSeed(value) { let seed = 2166136261; for (const char of String(value)) { seed ^= char.charCodeAt(0); seed = Math.imul(seed, 16777619); } return seed >>> 0; }
     function roll(seed, key, salt) { return ns.MathUtil.hash(seed >>> 0, stringSeed(key), salt || 0, 913); }
     function ranged(seed, key, salt, range) { return Math.floor(range[0] + roll(seed, key, salt) * (range[1] - range[0] + 1)); }
@@ -70,6 +72,64 @@
         }
         return state.mapObjectives;
     }
+    function ensureCharter(state) {
+        state.progression = state.progression && typeof state.progression === 'object' ? state.progression : {};
+        const current = state.progression.frontierCharter && typeof state.progression.frontierCharter === 'object' ? state.progression.frontierCharter : {};
+        current.completed = Boolean(current.completed);
+        current.completedAt = Math.max(0, Number(current.completedAt) || 0);
+        current.title = typeof current.title === 'string' ? current.title : null;
+        current.completedMissions = Array.isArray(current.completedMissions) ? current.completedMissions.filter((id, index, all) => typeof id === 'string' && all.indexOf(id) === index) : [];
+        state.progression.frontierCharter = current;
+        return current;
+    }
+    function completedCharterMissions(state) {
+        const stored = ensureCharter(state).completedMissions.slice();
+        (state.contracts?.history || []).forEach(contract => {
+            if (contract?.charterMission && contract.status === 'complete' && !stored.includes(contract.charterMission)) stored.push(contract.charterMission);
+        });
+        return stored;
+    }
+    function paidObjectiveCount(state) {
+        ensure(state);
+        return Object.values(state.mapObjectives.paid || {}).reduce((sum, ids) => sum + (Array.isArray(ids) ? ids.length : 0), 0);
+    }
+    function relicCount(state) {
+        ensure(state);
+        return Object.values(state.mapObjectives.progress || {}).reduce((sum, progress) => sum + (Number(progress?.relic) || 0), 0);
+    }
+    function capitalKillCount(state) {
+        return Object.entries(state.progression?.bossesDefeated || {}).reduce((sum, [id, count]) => sum + (ns.Data.BOSSES[id]?.capital ? Number(count) || 0 : 0), 0);
+    }
+    function charterStatus(state) {
+        const charter = ensureCharter(state), missions = completedCharterMissions(state), missionSet = new Set(missions);
+        const visited = new Set(state.visitedGalaxies || []).size, objectives = paidObjectiveCount(state), relics = relicCount(state), capitalKills = capitalKillCount(state);
+        const visible = charter.completed || visited > 1 || state.pilot?.level >= 10 || capitalKills > 0 || [ns.Galaxies?.GATE_ENGINE, ns.Galaxies?.GATE_REACTOR].filter(Boolean).some(id => state.ship?.ownedModules?.includes(id));
+        const entries = [
+            { id: 'gate_network', label: 'Log all seven galaxy gates', value: visited, required: ns.Data.GALAXIES.length },
+            { id: 'map_charters', label: 'Claim eight map objective rewards', value: objectives, required: 8 },
+            { id: 'capital_proof', label: 'Destroy a capital-class threat', value: capitalKills, required: 1 },
+            { id: 'relic_record', label: 'Recover an Ancient Relic', value: relics, required: 1 },
+            { id: 'charter_missions', label: 'Complete three Charter capstone missions', value: CHARTER_MISSIONS.filter(id => missionSet.has(id)).length, required: CHARTER_MISSIONS.length }
+        ].map(entry => Object.assign(entry, { done: entry.value >= entry.required }));
+        const foundationsDone = entries.slice(0, 4).every(entry => entry.done);
+        let nextMission = null;
+        if (visible && !missionSet.has('frontier_survey')) nextMission = 'frontier_survey';
+        else if (visible && objectives >= 3 && !missionSet.has('pressure_concordat')) nextMission = 'pressure_concordat';
+        else if (visible && capitalKills >= 1 && !missionSet.has('relic_accord')) nextMission = 'relic_accord';
+        else if (visible && foundationsDone && entries[4].done && !charter.completed) nextMission = 'chart_the_frontier';
+        return { visible, completed: charter.completed, title: charter.title, completedAt: charter.completedAt, entries, missions, nextMission, readyForFinale: foundationsDone && entries[4].done };
+    }
+    function recordCharterMission(state, missionId, options) {
+        if (!missionId) return charterStatus(state);
+        const charter = ensureCharter(state);
+        if (!charter.completedMissions.includes(missionId) && missionId !== 'chart_the_frontier') charter.completedMissions.push(missionId);
+        if (missionId === 'chart_the_frontier') {
+            charter.completed = true;
+            charter.completedAt = Math.max(charter.completedAt, Math.round(state.playTime || 0));
+            charter.title = options?.title || CHARTER_TITLES[1];
+        }
+        return charterStatus(state);
+    }
     function chartFor(state, galaxyId) { return galaxyId === state.galaxyId ? state : state.galaxyCharts?.[galaxyId] || {}; }
     function valueFor(state, galaxyId, definition) {
         const progress = ensure(state).progress[galaxyId], chart = chartFor(state, galaxyId);
@@ -92,5 +152,5 @@
         const galaxyId = metadata?.galaxyId || state.galaxyId, progress = ensure(state).progress[galaxyId]; if (!(family in progress)) return evaluate(state, galaxyId);
         progress[family] = Math.max(0, (Number(progress[family]) || 0) + (Number(amount) || 0)); return evaluate(state, galaxyId);
     }
-    ns.Objectives = { LOCAL_FACTIONS, REWARD_RANGES, ensure, definitionsFor, relicFor, valueFor, evaluate, record };
+    ns.Objectives = { LOCAL_FACTIONS, REWARD_RANGES, CHARTER_MISSIONS, CHARTER_TITLES, ensure, ensureCharter, definitionsFor, relicFor, valueFor, evaluate, record, charterStatus, recordCharterMission };
 })(window.FrontierWayfarer);

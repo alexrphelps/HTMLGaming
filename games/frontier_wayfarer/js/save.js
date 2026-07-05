@@ -39,10 +39,11 @@
         return data.contracts;
     }
     function normalizeRoamingThreats(data) {
-        const progression = data.progression = Object.assign({ tutorialStep: 0, legacyCareer: false, legacyShield: false, pendingDebrief: null, serviceDiscount: null, bossesDefeated: {}, roamingThreat: null, roamingThreats: {}, nextRoamingThreatAt: 0, roamingThreatCooldowns: {} }, data.progression);
+        const progression = data.progression = Object.assign({ tutorialStep: 0, legacyCareer: false, legacyShield: false, pendingDebrief: null, serviceDiscount: null, bossesDefeated: {}, roamingThreat: null, roamingThreats: {}, nextRoamingThreatAt: 0, roamingThreatCooldowns: {}, frontierCharter: { completed: false, completedAt: 0, title: null, completedMissions: [] } }, data.progression);
         progression.bossesDefeated = progression.bossesDefeated && typeof progression.bossesDefeated === 'object' ? progression.bossesDefeated : {};
         progression.roamingThreats = progression.roamingThreats && typeof progression.roamingThreats === 'object' ? progression.roamingThreats : {};
         progression.roamingThreatCooldowns = progression.roamingThreatCooldowns && typeof progression.roamingThreatCooldowns === 'object' ? progression.roamingThreatCooldowns : {};
+        progression.frontierCharter = normalizeFrontierCharter(progression.frontierCharter);
         if (progression.roamingThreat && !progression.roamingThreat.galaxyId) progression.roamingThreat.galaxyId = data.galaxyId || 'galaxy_a';
         if (progression.roamingThreat?.galaxyId && !progression.roamingThreats[progression.roamingThreat.galaxyId]) progression.roamingThreats[progression.roamingThreat.galaxyId] = progression.roamingThreat;
         progression.nextRoamingThreatAt = Math.max(0, Number(progression.nextRoamingThreatAt) || 0);
@@ -81,6 +82,15 @@
         return data.stationLayouts;
     }
     function record(value) { return value && typeof value === 'object' && !Array.isArray(value) ? value : {}; }
+    function normalizeFrontierCharter(value) {
+        value = record(value);
+        return {
+            completed: Boolean(value.completed),
+            completedAt: Math.max(0, Number(value.completedAt) || 0),
+            title: typeof value.title === 'string' ? value.title : null,
+            completedMissions: stringList(value.completedMissions).filter((id, index, all) => all.indexOf(id) === index)
+        };
+    }
     function stringList(value) { return Array.isArray(value) ? value.filter(id => typeof id === 'string') : []; }
     function finite(value, fallback) { const number = Number(value); return Number.isFinite(number) ? number : fallback; }
     function point(value, fallback) {
@@ -93,6 +103,7 @@
         data.progression.bossesDefeated = record(data.progression.bossesDefeated);
         data.progression.serviceDiscount = data.progression.serviceDiscount && typeof data.progression.serviceDiscount === 'object' ? data.progression.serviceDiscount : null;
         data.progression.pendingDebrief = typeof data.progression.pendingDebrief === 'string' ? data.progression.pendingDebrief : null;
+        data.progression.frontierCharter = normalizeFrontierCharter(data.progression.frontierCharter);
     }
     function normalizeShip(data) {
         const defaults = ns.State.createState(0).ship;

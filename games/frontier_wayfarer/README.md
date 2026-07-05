@@ -54,6 +54,7 @@ Out of scope unless explicitly requested:
 - Region traversal is seamless; this is not an encounter-map structure.
 - The mid-game Asterion Light Drive shifts travel into a separate interaction-free visual layer while preserving the ship's real world coordinates.
 - `galaxies.js` owns sector masks and stargate travel; `objectives.js` owns deterministic per-career map objectives, Ancient Relic placement, progress, and rewards.
+- `objectives.js` also owns the late-game Frontier Charter, a career-wide capstone checklist that derives progress from existing galaxy visits, map objective payouts, capital kills, relic recovery, and Charter capstone missions.
 
 ### Economy
 
@@ -128,6 +129,8 @@ If future progression changes are made, update the unlock evaluator and the mile
 - Escort contracts create a persistent 220-hull friendly convoy at a rendezvous 1,800 KM from its destination. Raiders arrive together in distant wedge formations, prioritize the convoy, and switch aggro to the player when attacked. The contract fails if the convoy is destroyed or left beyond escort range for eight seconds.
 - Abandoning a contract removes its waypoint and applies the standing penalty to its issuer.
 - After six completed contracts, rare scripted work can appear before ordinary advanced generation. Scripted contracts still use the existing scan, pickup, dock, kill, search, choice, and timer stage primitives; they do not introduce a separate mission engine.
+- Once the Frontier Charter becomes visible, the first board slot can surface Charter capstone work. These missions reuse the scripted contract stage primitives and should not create a separate mission system.
+- Sealing the final Charter marks the career as complete, grants a persistent title, and leaves the save in free-flight mode for continued play.
 
 ### Live Docked Stations
 
@@ -185,6 +188,7 @@ Weapon families are behavior-driven: green pulse bolts, violet piercing rail sho
 - Risk-five boss contracts unlock at level 6 and twenty kills: Guild boards target the Marauder Carrier, Concord boards target the Void Reaver, and Corsair boards target the Aegis Frigate.
 - After an introductory boss victory and level 10, risk-six capital contracts introduce the Foundry Ark, Solar Bastion, and Eclipse Cruiser. Contract victories unlock rare warned roaming rematches in danger-five regions.
 - Specialist encounter roles include torpedo bombers, beam lancers, mine layers, support tenders, and jammer drones. Capital components and active roaming damage state persist through saves.
+- The Local Map campaign readout should show recent pressure causes so the player understands whether contracts, invasions, or Charter work are changing a galaxy.
 
 ### Shields
 

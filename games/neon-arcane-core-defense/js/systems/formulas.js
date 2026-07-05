@@ -56,12 +56,12 @@
 
   function bladeDamage(state) {
     const tower = state.tower;
-    return tower.damage * (0.58 + tower.blades * 0.18) * (tower.turretModes.blades === 'razorHalo' ? 1.12 : 1);
+    return tower.damage * (0.64 + tower.blades * 0.2) * (tower.turretModes.blades === 'razorHalo' ? 1.12 : 1);
   }
 
   function mortarDamage(state) {
     const tower = state.tower;
-    return tower.damage * (1.1 + tower.mortar * 0.3);
+    return tower.damage * (1.05 + tower.mortar * 0.28);
   }
 
   function mortarRadius(state) {
@@ -133,6 +133,24 @@
     };
   }
 
+  function buildPressureScale(state) {
+    if (!state || !state.tower || !state.weaponFamilies) return 1;
+
+    const ownedFamilies = Object.values(state.weaponFamilies).filter(family => family.owned);
+    const totalFamilyRank = ownedFamilies.reduce((sum, family) => sum + (family.level || 0), 0);
+    const talentRanks = Object.values(state.weaponTalents || {}).reduce((sum, familyTalents) => (
+      sum + Object.values(familyTalents).reduce((familySum, rank) => familySum + rank, 0)
+    ), 0);
+    const relicCount = (state.tower.relics || []).length;
+    const timeGate = acd.clamp(((state.time || 0) - 118) / 92, 0, 1);
+    const powerScore = Math.max(0, totalFamilyRank - 7) * 0.012
+      + Math.max(0, ownedFamilies.length - 3) * 0.04
+      + Math.max(0, talentRanks - 7) * 0.007
+      + relicCount * 0.025;
+
+    return 1 + Math.min(0.28, powerScore) * timeGate;
+  }
+
   function familyOutputStats(state, familyId) {
     const tower = state.tower;
     const mode = tower.turretModes && tower.turretModes[familyId];
@@ -163,5 +181,6 @@
   acd.updateCameraProgression = updateCameraProgression;
   acd.openingProtectionState = openingProtectionState;
   acd.pressureDisplay = pressureDisplay;
+  acd.buildPressureScale = buildPressureScale;
   acd.familyOutputStats = familyOutputStats;
 })(typeof window !== 'undefined' ? window : globalThis);

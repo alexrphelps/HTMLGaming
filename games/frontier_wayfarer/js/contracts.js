@@ -21,12 +21,14 @@
         assault: { label: 'Combat', icon: 'CBT' },
         escort: { label: 'Escort', icon: 'ESC' },
         choice: { label: 'Special', icon: 'SPC' },
-        advanced: { label: 'Special', icon: 'SPC' }
+        advanced: { label: 'Special', icon: 'SPC' },
+        charter: { label: 'Charter', icon: 'CHR' }
     };
     const ESCORT_CONFIG = { rendezvousDistance: 1800, activationRange: 220, escortRange: 760, warningRange: 570, formationRange: 180, graceSeconds: 8, speed: 58, hull: 220, lowHullRatio: .35, enemySpawnDistance: 760 };
     const ADVANCED_TEMPLATES = ['lost_ship_escort', 'multi_haul', 'deep_survey', 'area_search', 'cargo_recovery'];
     const CHOICE_TEMPLATES = ['lost_cargo_choice', 'black_box_choice', 'pilot_asylum_choice', 'survey_rights_choice', 'prototype_custody_choice'];
     const SCRIPTED_TEMPLATES = ['relay_blackout', 'blockade_run', 'double_blind_cache'];
+    const CHARTER_TEMPLATES = ['frontier_survey', 'pressure_concordat', 'relic_accord', 'chart_the_frontier'];
     const FACTION_TYPE_WEIGHTS = {
         aster_collective: { survey: 4, rescue: 2, salvage: 2 }, orchid_synod: { salvage: 4, smuggle: 2, assault: 2 }, auric_combine: { haul: 4, escort: 2, smuggle: 2 }, cyan_nomads: { salvage: 3, rescue: 3, escort: 3 }, gemini_directorate: { assault: 4, bounty: 3, escort: 2 }
     };
@@ -309,14 +311,74 @@
         contract.briefing = ns.Expansion.briefing(contract, station);
         return syncContract(contract);
     }
+    function generateCharter(state, station, index, rand, template) {
+        const status = ns.Objectives?.charterStatus(state);
+        template = template || status?.nextMission;
+        if (!template || !CHARTER_TEMPLATES.includes(template)) return null;
+        if (template === 'chart_the_frontier' && !status?.readyForFinale) return null;
+        const issuer = 'independents', id = `charter:${template}:${station.id}:${state.contracts.completed}:${state.contracts.boardRevision}:${index}`;
+        const fields = fieldLandmarks(state, issuer), field = fields[Math.floor(rand() * fields.length)] || station;
+        const stations = uniqueStations(state, station, 4, rand, issuer), destination = stations[0] || station;
+        const base = CONTRACT_TYPES.find(item => item.id === 'survey');
+        const contract = applyCategory({ id, type: 'advanced', categoryType: 'charter', template, scripted: true, charterMission: template, name: '', description: '', issuer, origin: station.id, destination: destination.id, target: point(destination), reward: rewardFor(state, station, destination, base, template === 'chart_the_frontier' ? 2.8 : 2.05), xp: template === 'chart_the_frontier' ? 560 : 340, risk: template === 'chart_the_frontier' ? 6 : 5, progress: 0, required: 1, status: 'offered', createdAt: state.playTime, stageMode: 'sequential', missionPayload: { kind: template, charter: true }, stages: [] });
+        if (template === 'frontier_survey') {
+            const relay = fieldPoint(field, rand, 560);
+            contract.name = 'Frontier Survey Charter';
+            contract.description = 'Calibrate a long-range charter beacon and file the first all-galaxy survey claim.';
+            contract.stages = [
+                makeStage(id, 0, { type: 'survey', event: 'scan', name: 'Charter Beacon', instruction: 'Scan the charter beacon and bind its route data to your career chart.', destination: field.id, target: relay }),
+                makeStage(id, 1, { type: 'haul', event: 'dock', name: 'File Charter Claim', instruction: `Dock at ${destination.name} to file the survey claim.`, destination: destination.id, target: point(destination) })
+            ];
+            contract.scriptEffect = { pressure: { factionId: issuer, amount: 6, reason: 'charter-survey' }, debrief: 'The Frontier Charter now has a live survey spine instead of scattered route notes.' };
+        } else if (template === 'pressure_concordat') {
+            const contested = stations.find(stop => ns.StationWar.campaignStatus(state, stop).label !== 'Stable') || destination, combat = fieldPoint(contested, rand, 620);
+            contract.name = 'Pressure Concordat';
+            contract.description = `Break a pressure pocket near ${contested.name}, then register a public stabilization pact.`;
+            contract.enemyFaction = ns.Data.FACTIONS[contested.faction]?.hostileTo?.find(id => ns.Galaxies.factionAvailable(state, id)) || 'bandits';
+            contract.destination = contested.id;
+            contract.stages = [
+                makeStage(id, 0, { type: 'bounty', event: 'kill', name: 'Pressure Pocket', instruction: 'Destroy the ships enforcing the local pressure claim.', destination: contested.id, target: combat, required: 3 }),
+                makeStage(id, 1, { type: 'haul', event: 'dock', name: 'Register Concordat', instruction: `Dock at ${contested.name} to register the stabilization pact.`, destination: contested.id, target: point(contested) })
+            ];
+            contract.scriptEffect = { pressure: { factionId: contested.faction, amount: -14, reason: 'charter-concordat' }, debrief: 'The pact gives local captains a named reason to resist the next takeover roll.' };
+        } else if (template === 'relic_accord') {
+            const choices = choiceStations(state, station, rand, issuer);
+            if (choices.length < 2) return null;
+            const cache = fieldPoint(field, rand, 560);
+            contract.name = 'Relic Accord';
+            contract.description = 'Recover a frontier-era archive and choose which claimant gets to preserve the record.';
+            contract.categoryType = 'salvage'; applyCategory(contract);
+            contract.destination = null;
+            contract.stages = [
+                makeStage(id, 0, { type: 'pickup', event: 'pickup', name: 'Archive Reliquary', instruction: 'Recover the archive reliquary before the beacon collapses.', destination: field.id, target: cache }),
+                makeStage(id, 1, { type: 'choice', event: 'dock', name: 'Assign Preservation Rights', instruction: 'Dock at either claimant station. The recipient becomes part of the Charter record.', destination: null, target: point(choices[0]), choices: choices.map(stop => ({ destination: stop.id, faction: stop.faction, name: stop.name, target: point(stop) })) })
+            ];
+            contract.scriptEffect = { choicePressure: 6, debrief: 'The Charter now records who protects frontier history, not only who profits from it.' };
+        } else {
+            const finalField = fieldPoint(field, rand, 700);
+            contract.name = 'Chart the Frontier';
+            contract.description = 'Seal the Frontier Charter with a final route audit and a public career filing.';
+            contract.charterFinal = true;
+            contract.stages = [
+                makeStage(id, 0, { type: 'survey', event: 'scan', name: 'Final Route Audit', instruction: 'Scan the final route audit marker and synchronize the seven-galaxy chart.', destination: field.id, target: finalField }),
+                makeStage(id, 1, { type: 'haul', event: 'dock', name: 'Seal The Charter', instruction: `Dock at ${station.name} to seal the Frontier Charter.`, destination: station.id, target: point(station) })
+            ];
+            contract.scriptEffect = { pressure: { factionId: issuer, amount: 12, reason: 'frontier-charter-sealed' }, debrief: 'Every major board now recognizes this career as a completed seven-galaxy chart.' };
+        }
+        contract.briefing = ns.Expansion.briefing(contract, station);
+        return syncContract(contract);
+    }
     function generate(state, station, index, issuerOverride) {
         const revision = Math.max(0, Math.round(Number(state.contracts.boardRevision) || 0));
         const rand = seeded((state.worldSeed ^ station.x ^ station.y ^ state.contracts.completed * 97 ^ revision * 193 ^ index * 131) >>> 0);
         const remoteness = REGIONS.find(region => region.id === station.region)?.remoteness || 0;
         const issuers = stationIssuers(state, station), issuer = issuerOverride || issuers[index % issuers.length] || station.faction;
         let contract;
-        if (index === 0 && state.pilot.level >= 6 && state.stats.kills >= 20) contract = generateBoss(state, station, rand, issuer);
-        else if (state.contracts.completed >= 5 && rand() < .24) contract = generateChoice(state, station, index, rand, CHOICE_TEMPLATES[Math.floor(rand() * CHOICE_TEMPLATES.length)], issuer);
+        if (index === 0) contract = generateCharter(state, station, index, rand);
+        if (!contract) {
+            if (index === 0 && state.pilot.level >= 6 && state.stats.kills >= 20) contract = generateBoss(state, station, rand, issuer);
+            else if (state.contracts.completed >= 5 && rand() < .24) contract = generateChoice(state, station, index, rand, CHOICE_TEMPLATES[Math.floor(rand() * CHOICE_TEMPLATES.length)], issuer);
+        }
         if (!contract && state.contracts.completed >= 6 && rand() < .18) contract = generateScripted(state, station, index, rand, SCRIPTED_TEMPLATES[Math.floor(rand() * SCRIPTED_TEMPLATES.length)], issuer);
         if (!contract && state.contracts.completed >= 3 && rand() < Math.min(.7, .42 + remoteness * .08)) contract = generateAdvanced(state, station, index, rand, ADVANCED_TEMPLATES[Math.floor(rand() * ADVANCED_TEMPLATES.length)], issuer);
         if (!contract) {
@@ -461,6 +523,14 @@
             if (c.scriptEffect.choicePressure && c.reputationRecipient) ns.StationWar.addPressure(state, c.reputationRecipient, c.scriptEffect.choicePressure, 'cache-custody');
             if (c.scriptEffect.debrief) c.debrief.consequence = `${c.debrief.consequence} ${c.scriptEffect.debrief}`;
         }
+        if (c.charterMission) {
+            const charter = ns.Objectives.recordCharterMission(state, c.charterMission, { title: 'FREE PILOT CARTOGRAPHER' });
+            if (c.charterFinal) {
+                c.debrief.outcome = 'Frontier Charter sealed. Career complete, free flight authorized.';
+                c.debrief.response = 'Every major board now recognizes the Wayfarer as a seven-galaxy charted career.';
+                c.debrief.consequence = `${c.debrief.consequence} Charter status: ${charter.title || 'FREE PILOT CARTOGRAPHER'}.`;
+            }
+        }
         state.progression.pendingDebrief = c.id;
         if (c.bossType) {
             state.progression.bossesDefeated = state.progression.bossesDefeated || {};
@@ -475,5 +545,5 @@
     }
     function joinFaction(state, factionId) { const faction = FACTIONS[factionId]; if (!faction?.joinable || !ns.Galaxies.factionAvailable(state, factionId) || state.reputations[factionId] < 15) return false; const old = state.pilot.allegiance; if (old && old !== factionId) state.reputations[old] = clamp(state.reputations[old] - 35, -100, 100); state.pilot.allegiance = factionId; state.reputations[factionId] = Math.max(20, state.reputations[factionId]); (faction.hostileTo || []).forEach(opponent => { state.reputations[opponent] = Math.min(-20, state.reputations[opponent] || 0); }); return true; }
     function leaveFaction(state) { if (!state.pilot.allegiance) return false; state.reputations[state.pilot.allegiance] = clamp(state.reputations[state.pilot.allegiance] - 25, -100, 100); state.pilot.allegiance = null; return true; }
-    ns.Contracts = { BOARD_COOLDOWN_MS, ESCORT_CONFIG, ADVANCED_TEMPLATES, CHOICE_TEMPLATES, SCRIPTED_TEMPLATES, CONTRACT_CATEGORIES, generate, generateBoss, generateAdvanced, generateChoice, generateScripted, refreshBoard, ensureBoardForStation, refreshRemaining, manualRefresh, dockingAccess, dockingWarning, accept, ensureStages, activeStages, syncContract, isComplete, recordProgress, collectMiningFragment, startTimer, updateTimer, complete, abandon, fail, startEscort, contactFor, contactsFor, targetsFor, revealSearches, destinationName, objectiveInstruction, stationIssuers, joinFaction, leaveFaction };
+    ns.Contracts = { BOARD_COOLDOWN_MS, ESCORT_CONFIG, ADVANCED_TEMPLATES, CHOICE_TEMPLATES, SCRIPTED_TEMPLATES, CHARTER_TEMPLATES, CONTRACT_CATEGORIES, generate, generateBoss, generateAdvanced, generateChoice, generateScripted, generateCharter, refreshBoard, ensureBoardForStation, refreshRemaining, manualRefresh, dockingAccess, dockingWarning, accept, ensureStages, activeStages, syncContract, isComplete, recordProgress, collectMiningFragment, startTimer, updateTimer, complete, abandon, fail, startEscort, contactFor, contactsFor, targetsFor, revealSearches, destinationName, objectiveInstruction, stationIssuers, joinFaction, leaveFaction };
 })(window.FrontierWayfarer);

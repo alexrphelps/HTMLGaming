@@ -3,7 +3,8 @@
 
   const acd = global.NeonArcaneCoreDefense;
   const costCurve = [3, 5, 8, 12];
-  const infiniteCost = 12;
+  const infiniteCost = 15;
+  const infiniteCostStep = 5;
 
   const statLabels = {
     aegisLance: 'aegis lance',
@@ -67,6 +68,7 @@
       apply: settings.apply || ((state, familyId, rank) => applyFlatGain(result, state, familyId, rank, amount)),
       infinite: Object.assign({
         cost: infiniteCost,
+        costStep: infiniteCostStep,
         amount: amount * 0.4,
         statLine: null,
         apply: null
@@ -333,7 +335,10 @@
     if (!tree) return Infinity;
     const talent = tree.branches.find(item => item.id === branchId);
     if (!talent) return Infinity;
-    if (nextRank > talent.maxRank) return talent.infinite ? talent.infinite.cost : Infinity;
+    if (nextRank > talent.maxRank) {
+      if (!talent.infinite) return Infinity;
+      return talent.infinite.cost + Math.max(0, nextRank - talent.maxRank - 1) * (talent.infinite.costStep || 0);
+    }
     return costCurve[Math.max(0, Math.min(costCurve.length - 1, nextRank - 1))];
   }
 
@@ -384,13 +389,23 @@
     const config = acd.ENEMY_TYPES[enemy.type] || {};
     const base = config.shards || 0;
     const chance = Math.max(0, Math.min(1, config.shardChance || 0));
-    if (base <= 0 || state.rng.random() > chance) return 0;
+    if (base <= 0) return 0;
+
+    const pity = state.tower.shardPity || 0;
+    const firstTalentHelp = (state.tower.arcaneShards || 0) < costCurve[0] && state.tower.level <= 4 ? 0.08 : 0;
+    const effectiveChance = Math.min(0.92, chance + pity * 0.055 + firstTalentHelp);
+    const guaranteed = pity >= 9;
+    if (!guaranteed && state.rng.random() > effectiveChance) {
+      state.tower.shardPity = pity + 1;
+      return 0;
+    }
 
     const threatScale = 1 + Math.max(0, (state.threat || 1) - 1) * 0.14;
     const eliteScale = enemy.elite ? 1.55 : 1;
     const bossScale = config.boss ? 1.35 : 1;
     const amount = Math.max(1, Math.round(base * threatScale * eliteScale * bossScale));
     state.tower.arcaneShards = (state.tower.arcaneShards || 0) + amount;
+    state.tower.shardPity = 0;
     acd.addFloatText(state, enemy.x, enemy.y - enemy.radius - 24, `+${amount} SHARDS`, acd.PALETTE.player.teal, 12);
     return amount;
   }

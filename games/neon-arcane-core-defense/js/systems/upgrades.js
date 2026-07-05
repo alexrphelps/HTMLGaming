@@ -35,6 +35,7 @@
 
   function choiceFromUpgrade(state, upgrade) {
     const rarity = upgrade.kind === 'relic' ? findRarity('rare') : rollRarity(state);
+    const effectiveMult = upgrade.kind === 'relic' ? rarity.mult * relicPowerScale(state) : rarity.mult;
     return {
       id: upgrade.id,
       family: upgrade.family,
@@ -47,8 +48,15 @@
       statLines: upgrade.statLines || [],
       rarity,
       rarityKey: rarity.key,
-      mult: rarity.mult
+      mult: effectiveMult
     };
+  }
+
+  function relicPowerScale(state) {
+    const level = state && state.tower ? state.tower.level : 1;
+    if (level <= 5) return 0.74;
+    if (level <= 10) return 0.88;
+    return 1;
   }
 
   function weightedUpgradePick(state, pool) {
@@ -58,8 +66,11 @@
       if (upgrade.kind === 'scaling') weight += acd.hasFamily(state, upgrade.family) ? 10 : 0;
       if (upgrade.kind === 'evolution') weight += 18 + state.tower.level;
       if (upgrade.kind === 'relic') weight += 60;
-      if (upgrade.family === 'survival' && state.tower.hp < state.tower.maxHp * 0.72) weight += 12;
-      if (upgrade.family === 'economy') weight += state.tower.level >= 3 ? 6 : 1;
+      if (upgrade.family === 'survival' && state.tower.hp < state.tower.maxHp * 0.72) weight += 18;
+      if (upgrade.id === 'shieldMatrix' && state.tower.level <= 8) weight += 14;
+      if (upgrade.id === 'shieldCapacitor' && state.pressure >= 8) weight += 10;
+      if (upgrade.id === 'shieldRecharger' && state.tower.maxShield > 0) weight += 8;
+      if (upgrade.family === 'economy') weight += state.tower.level >= 3 && state.tower.level <= 9 ? 9 : 2;
       return Math.max(1, weight);
     });
   }
@@ -133,8 +144,9 @@
     if (!isUpgradeUseful(state, upgrade)) return false;
 
     const rarity = findRarity(rarityKey || 'common');
+    const mult = upgrade.kind === 'relic' ? rarity.mult * relicPowerScale(state) : rarity.mult;
     const previousFireRate = state.tower.fireRate;
-    upgrade.apply(state, rarity.mult);
+    upgrade.apply(state, mult);
     if (state.tower.fireRate !== previousFireRate && acd.clampRailgunFireTimer) {
       acd.clampRailgunFireTimer(state);
     }
@@ -144,7 +156,8 @@
       state.tower.relics.push({
         id: upgrade.id,
         name: upgrade.name,
-        desc: upgrade.desc
+        desc: upgrade.desc,
+        powerScale: relicPowerScale(state)
       });
     }
     state.upgradeCount++;
@@ -191,6 +204,7 @@
   acd.rollRarity = rollRarity;
   acd.isRelicLevel = isRelicLevel;
   acd.isWeaponScalingUpgrade = isWeaponScalingUpgrade;
+  acd.relicPowerScale = relicPowerScale;
   acd.isUpgradeUseful = isUpgradeUseful;
   acd.generateRelicChoices = generateRelicChoices;
   acd.generateUsefulUpgradeChoices = generateUpgradeChoices;

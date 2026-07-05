@@ -73,7 +73,7 @@ describe('Frontier Wayfarer integration contract', () => {
     expect(fs.existsSync(path.join(gameDir, 'assets/station-layout-grand-v2.png'))).toBe(true);
     expect(fs.existsSync(path.join(gameDir, 'js/stationLayouts.js'))).toBe(true);
     ['station-layout-grand-v2.1.png', 'station-layout-grand-v2.2.png', 'station-layout-grand-v2.3.png', 'station-layout-grand-v2.4.png', 'station-layout-grand-v2.5.png', 'station-layout-grand-v2.6.png'].forEach(file => expect(fs.existsSync(path.join(gameDir, 'assets', file))).toBe(true));
-    ['station-layout-boundaries.json', 'station-layout-boundariesV2.1.json', 'station-layout-boundariesV2.2.json', 'station-layout-boundariesV2.3.json', 'station-layout-boundariesV2.4.json', 'station-layout-boundariesV2.5.json', 'station-layout-boundariesV2.6.json'].forEach(file => expect(fs.existsSync(path.join(gameDir, file))).toBe(true));
+    ['station-layout-boundaries.json', 'station-layout-boundariesV2.1.json', 'station-layout-boundariesV2.2.json', 'station-layout-boundariesV2.3.json', 'station-layout-boundariesV2.4.json', 'station-layout-boundariesV2.5.json', 'station-layout-boundariesV2.6.json'].forEach(file => expect(fs.existsSync(path.join(gameDir, 'assets', file))).toBe(true));
     expect(fs.existsSync(path.join(gameDir, 'assets/station-layout-grand.png'))).toBe(true);
   });
 
@@ -1833,6 +1833,29 @@ describe('Frontier Wayfarer economy, careers, persistence, and defeat', () => {
     });
   });
 
+  test('generates Charter capstones and seals a completed free-flight career', () => {
+    const ns = runtime(), station = ns.Data.LANDMARKS.find(item => item.id === 'waypoint_zero');
+    const state = ns.State.createState(1519);
+    state.progression.tutorialStep = 2; state.pilot.level = 14; state.contracts.completed = 12; state.stats.kills = 40;
+    state.ship.ownedModules.push('light_drive', ns.Galaxies.GATE_ENGINE, ns.Galaxies.GATE_REACTOR);
+    state.visitedGalaxies = ns.Data.GALAXIES.map(galaxy => galaxy.id);
+    state.mapObjectives.paid = Object.fromEntries(ns.Data.GALAXIES.map((galaxy, index) => [galaxy.id, index < 4 ? ['a', 'b'] : []]));
+    state.mapObjectives.progress = Object.fromEntries(ns.Data.GALAXIES.map(galaxy => [galaxy.id, Object.assign({ contracts: 0, bosses: 0, localContracts: 0, discoveries: 0, kills: 0, trades: 0, earnings: 0, relic: 0 }, state.mapObjectives.progress[galaxy.id])]));
+    state.mapObjectives.progress.galaxy_a.relic = 1; state.progression.bossesDefeated = { foundry_ark: 1 };
+    let status = ns.Objectives.charterStatus(state); expect(status.visible).toBe(true); expect(status.nextMission).toBe('frontier_survey');
+    expect(ns.Contracts.generate(state, station, 0)).toMatchObject({ charterMission: 'frontier_survey', categoryLabel: 'Charter' });
+    const first = ns.Contracts.generateCharter(state, station, 0, ns.MathUtil.seeded(1810));
+    expect(first).toMatchObject({ scripted: true, charterMission: 'frontier_survey', status: 'offered', stages: expect.any(Array) });
+    state.contracts.active = first; first.status = 'active'; ns.Contracts.ensureStages(first).forEach(stage => { stage.status = 'complete'; stage.progress = stage.required; }); ns.Contracts.syncContract(first); ns.Contracts.complete(state);
+    expect(state.progression.frontierCharter.completedMissions).toContain('frontier_survey');
+    state.progression.frontierCharter.completedMissions = ns.Objectives.CHARTER_MISSIONS.slice();
+    status = ns.Objectives.charterStatus(state); expect(status.readyForFinale).toBe(true); expect(status.nextMission).toBe('chart_the_frontier');
+    const finale = ns.Contracts.generateCharter(state, station, 1, ns.MathUtil.seeded(1811));
+    state.contracts.active = finale; finale.status = 'active'; ns.Contracts.ensureStages(finale).forEach(stage => { stage.status = 'complete'; stage.progress = stage.required; }); ns.Contracts.syncContract(finale); const completed = ns.Contracts.complete(state);
+    expect(completed.debrief.outcome).toContain('Frontier Charter sealed'); expect(state.progression.frontierCharter).toMatchObject({ completed: true, title: 'FREE PILOT CARTOGRAPHER' });
+    const migrated = ns.Save.migrate(JSON.parse(ns.Save.serialize(state))); expect(migrated.progression.frontierCharter.completed).toBe(true); expect(ns.Save.validate(migrated)).toBe(true);
+  });
+
   test('starts timed work on undock and applies soft, hard, and on-time payment rules', () => {
     const ns = runtime(), make = (hard, missed) => { const state = ns.State.createState(hard ? 1500 : 1501); state.dockedAt = 'waypoint_zero'; state.progression.tutorialStep = 2; const contract = { id: `timer:${hard}:${missed}`, type: 'haul', issuer: 'independents', name: 'Timed Freight', reward: { aetherium: 100, sunshards: 0, helionite: 0 }, xp: 20, risk: 3, status: 'active', timer: { duration: 60, remaining: missed ? 0 : 20, started: true, missed, hard }, stages: [{ id: 'timer:stage', type: 'haul', event: 'dock', destination: 'waypoint_zero', target: { x: 0, y: 0 }, status: 'complete', progress: 1, required: 1 }] }; state.contracts.active = contract; return state; };
     const onTime = make(false, false); ns.Contracts.complete(onTime); expect(onTime.pilot.wallet.banked.aetherium).toBe(385);
@@ -1852,7 +1875,7 @@ describe('Frontier Wayfarer economy, careers, persistence, and defeat', () => {
   test('uses 90/240 interaction ranges and requires a cast for distress recovery', () => {
     const dom = bootDom(), game = dom.window.frontierWayfarerGame, ns = dom.window.FrontierWayfarer; game.newCareer(); game.undock(); expect(ns.Progression.calculateShipStats(game.state).interactionRange).toBe(90);
     game.state.ship.ownedModules.push('tractor_lattice'); expect(ns.Progression.equipModule(game.state, 'utility1', 'tractor_lattice')).toBe(true); expect(ns.Progression.calculateShipStats(game.state).interactionRange).toBe(240);
-    const signal = game.world.spawnTransient({ id: 'distress:cast', kind: 'worldScenario', typeId: 'distress_call', name: 'Pilot Recovery Signal', x: game.state.ship.x + 200, y: game.state.ship.y, radius: 22, region: game.region.id }); expect(signal).not.toBeNull(); expect(ns.WorldEvents.update(game)).toBe(false); expect(game.world.loadedEntities()).toContain(signal); expect(game.availableInteraction().target).toBe(signal); game.interact(); expect(game.interactionCast).toMatchObject({ id: signal.id, duration: 4 }); dom.window.close();
+    const signal = game.world.spawnTransient({ id: 'distress:cast', kind: 'worldScenario', typeId: 'distress_call', name: 'Pilot Recovery Signal', x: game.state.ship.x + 110, y: game.state.ship.y, radius: 22, region: game.region.id }); expect(signal).not.toBeNull(); expect(ns.WorldEvents.update(game)).toBe(false); expect(game.world.loadedEntities()).toContain(signal); expect(game.availableInteraction().target).toBe(signal); game.interact(); expect(game.interactionCast).toMatchObject({ id: signal.id, duration: 4 }); dom.window.close();
   });
 
   test('drops interactable minerals instead of direct asteroid currency', () => {
@@ -2078,6 +2101,18 @@ describe('Frontier Wayfarer irregular galaxies, relics, and map objectives', () 
     const dom = bootDom(), game = dom.window.frontierWayfarerGame; game.newCareer(); game.ui.openPanel(game, 'navigation');
     expect(game.ui.panelBody.classList.contains('navigation-view')).toBe(true); expect(game.ui.panelBody.classList.contains('navigation-local-view')).toBe(true); expect(game.ui.panelBody.querySelector('.map-stage > .galaxy-map')).not.toBeNull();
     const css = read('css/style.css'); expect(css).toContain('grid-template-rows:auto minmax(0,1fr)'); expect(css).toContain('repeat(2,minmax(0,190px))'); expect(css).toContain('.navigation-view .navigation-view-frame'); expect(css).toContain('clamp(310px,25vw,370px)'); expect(css).toContain('.navigation-local-view .map-stage'); expect(css).toContain('aspect-ratio:1 / 1'); expect(css).toContain('.terminal-local .map-layout.has-station-intel'); expect(css).toContain('.terminal-local .map-layout .map-intel-rail');
+    dom.window.close();
+  });
+
+  test('surfaces Frontier Charter progress and campaign causes on the Local Map', () => {
+    const dom = bootDom(), game = dom.window.frontierWayfarerGame, ns = dom.window.FrontierWayfarer;
+    game.newCareer(); game.state.pilot.level = 14; game.state.visitedGalaxies = ['galaxy_a', 'galaxy_b'];
+    game.state.ship.ownedModules.push(ns.Galaxies.GATE_ENGINE);
+    ns.StationWar.addPressure(game.state, 'concord', 12, 'contract-complete');
+    const html = game.ui.render_local_navigation(game);
+    expect(html).toContain('FRONTIER CHARTER');
+    expect(html).toContain('NEXT CHARTER WORK');
+    expect(html).toContain('CONTRACT COMPLETE');
     dom.window.close();
   });
 

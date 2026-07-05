@@ -178,7 +178,7 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
           input: 'Keyboard + Mouse',
           rendering: 'Canvas',
           saveSupport: 'None',
-          libraryList: 'ai-slope'
+          libraryList: 'polished'
         })
       ])
     );
@@ -234,7 +234,7 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
       expect(tree.branches).toHaveLength(3);
       tree.branches.forEach(branch => {
         expect(branch.maxRank).toBe(4);
-        expect(branch.infinite).toEqual(expect.objectContaining({ cost: 12 }));
+        expect(branch.infinite).toEqual(expect.objectContaining({ cost: 15, costStep: 5 }));
         for (let rank = 1; rank <= 5; rank++) {
           expect(acd.talentStatLine(state, familyId, branch.id, rank)).not.toBe('');
         }
@@ -268,7 +268,7 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     expect(acd.purchaseTalent(state, 'railgun', 'damage')).toBe(false);
   });
 
-  test('infinite talent ranks unlock after rank four and repeat at a constant cost', () => {
+  test('infinite talent ranks unlock after rank four and grow more expensive', () => {
     const acd = loadRuntime();
     const state = acd.createRun(2828, { width: 960, height: 640 });
     state.mode = 'levelUp';
@@ -280,12 +280,14 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
 
     const afterFiniteDamage = state.tower.damage;
     const afterFiniteShards = state.tower.arcaneShards;
-    expect(acd.talentCost('railgun', 'damage', 5)).toBe(12);
+    expect(acd.talentCost('railgun', 'damage', 5)).toBe(15);
+    expect(acd.talentCost('railgun', 'damage', 6)).toBe(20);
+    expect(acd.talentCost('railgun', 'damage', 7)).toBe(25);
     expect(acd.canPurchaseTalent(state, 'railgun', 'damage')).toBe(true);
     expect(acd.purchaseTalent(state, 'railgun', 'damage')).toBe(true);
     expect(acd.purchaseTalent(state, 'railgun', 'damage')).toBe(true);
     expect(acd.talentRank(state, 'railgun', 'damage')).toBe(6);
-    expect(state.tower.arcaneShards).toBe(afterFiniteShards - 24);
+    expect(state.tower.arcaneShards).toBe(afterFiniteShards - 35);
     expect(state.tower.damage - afterFiniteDamage).toBeLessThan(4);
     expect(state.tower.damage).toBeGreaterThan(afterFiniteDamage);
     expect(acd.talentStatLine(state, 'railgun', 'damage', 6)).toContain('+');
@@ -425,10 +427,15 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     expect(relicChoices).toHaveLength(3);
     expect(relicChoices.every(choice => choice.kind === 'relic')).toBe(true);
     expect(relicChoices.every(choice => choice.rarityKey === 'rare')).toBe(true);
+    expect(relicChoices.every(choice => choice.mult < acd.RARITIES.find(rarity => rarity.key === 'rare').mult)).toBe(true);
     expect(acd.applyUpgrade(relicState, relicChoices[0].id, relicChoices[0].rarityKey)).toBe(true);
     expect(relicState.tower.relics).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: relicChoices[0].id })
+      expect.objectContaining({ id: relicChoices[0].id, powerScale: acd.relicPowerScale(relicState) })
     ]));
+
+    const laterRelicState = acd.createRun(2525);
+    laterRelicState.tower.level = 15;
+    expect(acd.generateUpgradeChoices(laterRelicState).every(choice => choice.mult === acd.RARITIES.find(rarity => rarity.key === 'rare').mult)).toBe(true);
 
     const normalState = acd.createRun(2424);
     normalState.tower.level = 6;
@@ -826,6 +833,56 @@ describe('Neon Arcane Core Defense expansion runtime', () => {
     const repeat = acd.createRun(4747, { width: 960, height: 640 });
     const repeatBoss = acd.spawnEnemy(repeat, 'boss', { x: 120, y: 0 });
     expect(acd.maybeDropArcaneShards(repeat, repeatBoss)).toBe(lowAmount);
+  });
+
+  test('arcane shard pity prevents long early dry streaks', () => {
+    const acd = loadRuntime();
+    const state = acd.createRun(4848, { width: 960, height: 640 });
+    const originalRandom = state.rng.random;
+    state.rng.random = () => 1;
+    const enemy = { type: 'basic', x: 0, y: 0, radius: 10 };
+
+    for (let i = 0; i < 9; i++) {
+      expect(acd.maybeDropArcaneShards(state, enemy)).toBe(0);
+    }
+
+    const guaranteed = acd.maybeDropArcaneShards(state, enemy);
+    expect(guaranteed).toBeGreaterThan(0);
+    expect(state.tower.arcaneShards).toBe(guaranteed);
+    expect(state.tower.shardPity).toBe(0);
+    state.rng.random = originalRandom;
+  });
+
+  test('late-game build pressure scales enemies only after a strong build comes online', () => {
+    const acd = loadRuntime();
+    const baseline = acd.createRun(4949, { width: 960, height: 640 });
+    const strong = acd.createRun(4949, { width: 960, height: 640 });
+
+    baseline.time = 160;
+    strong.time = 160;
+    Object.keys(strong.weaponFamilies).forEach(familyId => {
+      strong.weaponFamilies[familyId].owned = true;
+      strong.weaponFamilies[familyId].level = 5;
+    });
+    strong.weaponTalents = {
+      railgun: { damage: 6, fireRate: 5, projectiles: 4 },
+      laser: { focus: 4, range: 4 },
+      blades: { count: 4 }
+    };
+    strong.tower.relics = [{ id: 'testRelic' }, { id: 'testRelic2' }];
+
+    expect(acd.buildPressureScale(baseline)).toBe(1);
+    expect(acd.buildPressureScale(strong)).toBeGreaterThan(1);
+
+    const normalEnemy = acd.spawnEnemy(baseline, 'tank', { x: 120, y: 0 });
+    const scaledEnemy = acd.spawnEnemy(strong, 'tank', { x: 120, y: 0 });
+    expect(scaledEnemy.maxHp).toBeGreaterThan(normalEnemy.maxHp);
+    expect(scaledEnemy.damage).toBeGreaterThan(normalEnemy.damage);
+
+    const protectedState = acd.createRun(5050, { width: 960, height: 640 });
+    protectedState.time = acd.OPENING.protectedSeconds - 1;
+    protectedState.weaponFamilies.railgun.level = 99;
+    expect(acd.buildPressureScale(protectedState)).toBe(1);
   });
 
   test('total damage dealt is tracked and displayed in the top HUD', () => {

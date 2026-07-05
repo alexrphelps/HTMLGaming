@@ -3,7 +3,7 @@
     "variants": [
         {
             "id": "grand_concourse_v2",
-            "source": "station-layout-boundaries.json",
+            "source": "assets/station-layout-boundaries.json",
             "image": "assets/station-layout-grand-v2.png",
             "width": 2400,
             "height": 1600,
@@ -860,7 +860,7 @@
         },
         {
             "id": "grand_concourse_v2_1",
-            "source": "station-layout-boundariesV2.1.json",
+            "source": "assets/station-layout-boundariesV2.1.json",
             "image": "assets/station-layout-grand-v2.1.png",
             "width": 2400,
             "height": 1600,
@@ -2026,7 +2026,7 @@
         },
         {
             "id": "grand_concourse_v2_2",
-            "source": "station-layout-boundariesV2.2.json",
+            "source": "assets/station-layout-boundariesV2.2.json",
             "image": "assets/station-layout-grand-v2.2.png",
             "width": 2400,
             "height": 1600,
@@ -3103,7 +3103,7 @@
         },
         {
             "id": "grand_concourse_v2_3",
-            "source": "station-layout-boundariesV2.3.json",
+            "source": "assets/station-layout-boundariesV2.3.json",
             "image": "assets/station-layout-grand-v2.3.png",
             "width": 2400,
             "height": 1600,
@@ -4487,7 +4487,7 @@
         },
         {
             "id": "grand_concourse_v2_4",
-            "source": "station-layout-boundariesV2.4.json",
+            "source": "assets/station-layout-boundariesV2.4.json",
             "image": "assets/station-layout-grand-v2.4.png",
             "width": 2400,
             "height": 1600,
@@ -5979,7 +5979,7 @@
         },
         {
             "id": "grand_concourse_v2_5",
-            "source": "station-layout-boundariesV2.5.json",
+            "source": "assets/station-layout-boundariesV2.5.json",
             "image": "assets/station-layout-grand-v2.5.png",
             "width": 2400,
             "height": 1600,
@@ -6911,7 +6911,7 @@
         },
         {
             "id": "grand_concourse_v2_6",
-            "source": "station-layout-boundariesV2.6.json",
+            "source": "assets/station-layout-boundariesV2.6.json",
             "image": "assets/station-layout-grand-v2.6.png",
             "width": 2400,
             "height": 1600,
