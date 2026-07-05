@@ -11,6 +11,7 @@
     bladeBurn: 'burn DPS',
     bladeSlow: 'blade slow',
     blades: 'blade mass',
+    burstOdin: 'Burst Odin charge',
     chain: 'chain jumps',
     chakram: 'chakram power',
     critChance: 'crit chance',
@@ -22,6 +23,10 @@
     laser: 'beam DPS',
     mineLayer: 'mine control',
     mortar: 'mortar control',
+    nebulaDps: 'nebula DPS',
+    nebulaRadius: 'nebula radius',
+    nPulse: 'N-Pulse charge',
+    nPulseCount: 'pulse mines',
     projectiles: 'projectiles',
     range: 'range',
     maxShield: 'shield capacity',
@@ -100,19 +105,19 @@
           }
         }),
         branch('damage', 'Damage', 'Railgun shots hit harder.', 'damage', 4),
-        branch('projectiles', 'Projectile Count', 'Every two ranks adds another rail shot.', 'projectiles', 1, {
-          statLine: (state, familyId, rank) => rank === 2 || rank === 4 ? '+1 projectile' : '+2 damage',
+        branch('projectiles', 'Rail Impact', 'Railgun keeps one projectile while impact force increases.', 'damage', 2, {
+          statLine: (state, familyId, rank) => rank === 2 || rank === 4 ? '+0.12 explosive force' : '+2 damage',
           infinite: {
-            amount: 1,
-            statLine: () => '+1 projectile',
+            amount: 1.2,
+            statLine: () => '+1.2 damage',
             apply(state, familyId, rank) {
-              state.tower.projectiles += 1;
+              state.tower.damage += 1.2;
               acd.levelFamily(state, familyId, 0.35);
             }
           },
           apply(state, familyId, rank) {
             if (rank === 2 || rank === 4) {
-              state.tower.projectiles += 1;
+              state.tower.explosive = Math.max(state.tower.explosive, 0.22 + rank * 0.02);
             } else {
               state.tower.damage += 2;
             }
@@ -246,6 +251,48 @@
         branch('range', 'Conduction', 'Storm and tower range improve.', 'range', 20)
       ]
     },
+    burstOdin: {
+      family: 'burstOdin',
+      branches: [
+        branch('damage', 'Volley Damage', 'Burst Odin projectiles hit harder.', 'burstOdin', 0.62),
+        branch('fireRate', 'Volley Cadence', 'Burst Odin reloads faster.', 'burstOdin', 0.35),
+        branch('range', 'Odin Sights', 'Burst Odin targeting range expands.', 'range', 18)
+      ]
+    },
+    nebulaCloud: {
+      family: 'nebulaCloud',
+      branches: [
+        branch('radius', 'Vapor Radius', 'Nebula Cloud area expands.', 'nebulaRadius', 9),
+        branch('dps', 'Burning Gas', 'Nebula Cloud damage over time increases.', 'nebulaDps', 1.8),
+        branch('fireRate', 'Cloud Cycle', 'Nebula Cloud fires more often.', 'nebulaCloud', 0.38)
+      ]
+    },
+    nPulse: {
+      family: 'nPulse',
+      branches: [
+        branch('radius', 'Pulse Radius', 'N-Pulse explosions expand.', 'explosiveRadius', 7),
+        branch('fireRate', 'Throw Cycle', 'N-Pulse launches mines more often.', 'nPulse', 0.36),
+        branch('count', 'Mine Count', 'N-Pulse adds thrown mines at ranks two and four.', 'nPulseCount', 1, {
+          statLine: (state, familyId, rank) => rank === 2 || rank === 4 ? '+1 thrown mine' : '+0.4 N-Pulse charge',
+          infinite: {
+            amount: 1,
+            statLine: () => '+1 thrown mine',
+            apply(state, familyId) {
+              state.tower.nPulseCount += 1;
+              acd.levelFamily(state, familyId, 0.35);
+            }
+          },
+          apply(state, familyId, rank) {
+            if (rank === 2 || rank === 4) {
+              state.tower.nPulseCount += 1;
+            } else {
+              state.tower.nPulse += 0.4;
+            }
+            acd.levelFamily(state, familyId, 0.55);
+          }
+        })
+      ]
+    },
     chakram: {
       family: 'chakram',
       branches: [
@@ -374,7 +421,7 @@
     } else {
       talent.apply(state, familyId, nextRank);
     }
-    if (state.tower.fireRate !== previousFireRate && acd.clampRailgunFireTimer) {
+    if ((state.tower.fireRate !== previousFireRate || branchId === 'fireRate') && acd.clampRailgunFireTimer) {
       acd.clampRailgunFireTimer(state);
     }
     state.activeTalentFamily = familyId;
@@ -404,8 +451,12 @@
     const eliteScale = enemy.elite ? 1.55 : 1;
     const bossScale = config.boss ? 1.35 : 1;
     const amount = Math.max(1, Math.round(base * threatScale * eliteScale * bossScale));
-    state.tower.arcaneShards = (state.tower.arcaneShards || 0) + amount;
     state.tower.shardPity = 0;
+    if (acd.dropShardOrbs) {
+      acd.dropShardOrbs(state, enemy.x, enemy.y, amount);
+    } else {
+      state.tower.arcaneShards = (state.tower.arcaneShards || 0) + amount;
+    }
     acd.addFloatText(state, enemy.x, enemy.y - enemy.radius - 24, `+${amount} SHARDS`, acd.PALETTE.player.teal, 12);
     return amount;
   }

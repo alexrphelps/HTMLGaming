@@ -562,6 +562,51 @@ canvas {
   margin-top: 18px;
 }
 
+.starterGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.starterCard {
+  min-height: 154px;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  color: var(--text);
+  text-align: left;
+  background: rgba(255, 255, 255, .055);
+  border: 1px solid rgba(104, 245, 255, .22);
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+.starterCard:hover,
+.starterCard.selected {
+  border-color: rgba(104, 245, 255, .78);
+  box-shadow: 0 0 24px rgba(104, 245, 255, .2);
+}
+
+.starterCard.selected {
+  background: linear-gradient(160deg, rgba(104, 245, 255, .2), rgba(179, 108, 255, .16));
+}
+
+.starterCard span {
+  color: var(--cyan);
+  font-size: 15px;
+}
+
+.starterCard b {
+  color: #fff;
+  font-size: 12px;
+}
+
+.starterCard small {
+  color: var(--muted);
+  line-height: 1.45;
+}
+
 button {
   color: #061018;
   background: linear-gradient(90deg, var(--cyan), var(--violet));
@@ -646,6 +691,10 @@ button.secondary {
   }
 
   .cards {
+    grid-template-columns: 1fr;
+  }
+
+  .starterGrid {
     grid-template-columns: 1fr;
   }
 

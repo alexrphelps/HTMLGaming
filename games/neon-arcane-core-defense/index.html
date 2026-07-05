@@ -66,10 +66,32 @@
         The tower wakes on its own. You shape its omen, its arsenal, and the strange fate that gathers around it.
       </p>
       <p>
-        Survive the pressure rings, draft strange upgrades, and turn the starting arcane railgun into an impossible neon-magical fortress.
+        Survive the pressure rings, draft strange upgrades, and turn a chosen arcane weapon into an impossible neon-magical fortress.
       </p>
+      <div class="starterGrid" aria-label="Starting weapon">
+        <button class="starterCard selected" type="button" data-starter-weapon="railgun" aria-pressed="true">
+          <span>Railgun</span>
+          <b>Precision star bolts</b>
+          <small>Direct shots, pierce, impact tuning, overcharged bursts.</small>
+        </button>
+        <button class="starterCard" type="button" data-starter-weapon="chakram" aria-pressed="false">
+          <span>Void Chakram</span>
+          <b>Ricocheting heavy disc</b>
+          <small>Slow moon-blade pressure that rebounds through packs.</small>
+        </button>
+        <button class="starterCard" type="button" data-starter-weapon="laser" aria-pressed="false">
+          <span>Laser</span>
+          <b>Continuous beam focus</b>
+          <small>Steady leyline damage with split-beam potential.</small>
+        </button>
+        <button class="starterCard" type="button" data-starter-weapon="drones" aria-pressed="false">
+          <span>2 Drones</span>
+          <b>Orbital familiar swarm</b>
+          <small>Two familiars cover angles and scale into support.</small>
+        </button>
+      </div>
       <div class="buttonRow">
-        <button id="startBtn" type="button">Start Run</button>
+        <button id="startBtn" type="button" data-starter-weapon="railgun">Start With Railgun</button>
         <button id="howBtn" class="secondary" type="button">Show Controls</button>
       </div>
       <p id="howText" class="howText">

@@ -60,14 +60,28 @@
     return family;
   }
 
-  function createRun(seed, viewport) {
+  function starterWeaponConfig(starterId) {
+    const starters = acd.STARTER_WEAPONS || [];
+    return starters.find(starter => starter.id === starterId || starter.family === starterId) || starters[0] || null;
+  }
+
+  function applyStartingWeapon(state, starterId) {
+    const starter = starterWeaponConfig(starterId || 'railgun');
+    if (!starter) return null;
+    starter.apply(state);
+    state.startingWeapon = starter.id;
+    state.activeTalentFamily = starter.family;
+    return starter;
+  }
+
+  function createRun(seed, viewport, starterId) {
     const bounds = viewport || {
       width: global.innerWidth || 960,
       height: global.innerHeight || 640
     };
     const core = { x: 0, y: 0 };
 
-    return {
+    const state = {
       mode: 'playing',
       rng: acd.createRng(seed),
       seed,
@@ -100,6 +114,7 @@
       bullets: [],
       particles: [],
       xpOrbs: [],
+      shardOrbs: [],
       mines: [],
       beams: [],
       floatTexts: [],
@@ -141,6 +156,16 @@
         sniper: 0,
         sniperTimer: 0,
         stormTimer: 0,
+        burstOdin: 0,
+        burstOdinTimer: 0,
+        burstOdinProjectiles: 3,
+        nebulaCloud: 0,
+        nebulaTimer: 0,
+        nebulaRadius: 72,
+        nebulaDps: 0,
+        nPulse: 0,
+        nPulseTimer: 0,
+        nPulseCount: 1,
         chakram: 0,
         chakramTimer: 0,
         blades: 0,
@@ -160,6 +185,9 @@
         relics: []
       }
     };
+
+    applyStartingWeapon(state, starterId || 'railgun');
+    return state;
   }
 
   acd.createWeaponFamilies = createWeaponFamilies;
@@ -171,5 +199,7 @@
   acd.familyLevel = familyLevel;
   acd.hasEvolution = hasEvolution;
   acd.evolveFamily = evolveFamily;
+  acd.starterWeaponConfig = starterWeaponConfig;
+  acd.applyStartingWeapon = applyStartingWeapon;
   acd.createRun = createRun;
 })(typeof window !== 'undefined' ? window : globalThis);

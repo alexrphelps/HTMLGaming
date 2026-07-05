@@ -2,6 +2,7 @@
   'use strict';
 
   const acd = global.NeonArcaneCoreDefense;
+  const MAX_RAILGUN_FIRE_RATE = 24;
   const handlers = {};
 
   function registerWeaponHandler(id, handler) {
@@ -18,38 +19,55 @@
     const tower = state.tower;
     const overcharged = tower.turretModes.railgun === 'overchargedRail';
     const baseAngle = Math.atan2(target.y - state.center.y, target.x - state.center.x);
-    const bonus = acd.hasEvolution(state, 'railgun', 'starSplitter') ? 1 : 0;
-    const count = tower.projectiles + bonus;
-    const spread = Math.min(0.95, 0.12 * (count - 1));
 
-    for (let i = 0; i < count; i++) {
-      const offset = count === 1 ? 0 : -spread / 2 + spread * (i / (count - 1));
-      const fakeTarget = {
-        x: state.center.x + Math.cos(baseAngle + offset) * 100,
-        y: state.center.y + Math.sin(baseAngle + offset) * 100
-      };
-      acd.fireBullet(state, state.center.x, state.center.y, fakeTarget, tower.damage * (overcharged ? 1.35 : 1), {
-        speed: tower.bulletSpeed * (overcharged ? 0.9 : 1),
-        color: overcharged ? acd.PALETTE.player.teal : acd.PALETTE.player.blue,
-        radius: overcharged ? 5.4 : 4.2,
-        pierce: tower.pierce + (overcharged ? 1 : 0),
-        ricochet: tower.ricochet,
-        family: 'railgun'
-      });
-    }
+    acd.fireBullet(state, state.center.x, state.center.y, target, tower.damage * (overcharged ? 1.35 : 1), {
+      speed: tower.bulletSpeed * (overcharged ? 0.9 : 1),
+      color: overcharged ? acd.PALETTE.player.teal : acd.PALETTE.player.blue,
+      radius: overcharged ? 5.4 : 4.2,
+      pierce: tower.pierce,
+      ricochet: tower.ricochet,
+      family: 'railgun',
+      explosive: acd.hasEvolution(state, 'railgun', 'starSplitter') ? Math.max(34, tower.explosiveRadius * 0.72) : 0,
+      explosiveDamage: acd.hasEvolution(state, 'railgun', 'starSplitter') ? tower.damage * 0.45 : 0
+    });
 
     acd.muzzleFlash(state, baseAngle);
     return true;
   }
 
+  function fireLineBurst(state, family, origin, target, count, damage, options) {
+    const angle = Math.atan2(target.y - origin.y, target.x - origin.x);
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    const spacing = options && options.spacing ? options.spacing : 13;
+
+    for (let i = 0; i < count; i++) {
+      const shotOrigin = {
+        x: origin.x - dx * spacing * i,
+        y: origin.y - dy * spacing * i
+      };
+      const shotTarget = {
+        x: shotOrigin.x + dx * 100,
+        y: shotOrigin.y + dy * 100
+      };
+      acd.fireBullet(state, shotOrigin.x, shotOrigin.y, shotTarget, damage, Object.assign({ family }, options || {}));
+    }
+  }
+
   function railgunCooldown(state) {
     const rate = Number(state.tower.fireRate);
-    const safeRate = Number.isFinite(rate) && rate > 0 ? rate : 0.82;
+    const safeRate = Number.isFinite(rate) && rate > 0 ? Math.min(rate, MAX_RAILGUN_FIRE_RATE) : 0.82;
     return 1 / safeRate;
   }
 
   function clampRailgunFireTimer(state) {
     if (!state || !state.tower) return 0;
+    const rate = Number(state.tower.fireRate);
+    if (!Number.isFinite(rate) || rate <= 0) {
+      state.tower.fireRate = 0.82;
+    } else if (rate > MAX_RAILGUN_FIRE_RATE) {
+      state.tower.fireRate = MAX_RAILGUN_FIRE_RATE;
+    }
     const cooldown = railgunCooldown(state);
     if (!Number.isFinite(state.tower.fireTimer) || state.tower.fireTimer > cooldown) {
       state.tower.fireTimer = cooldown;
@@ -58,19 +76,18 @@
   }
 
   registerWeaponHandler('railgun', {
+    timerField: 'fireTimer',
     canFire: state => !Number.isFinite(state.tower.fireTimer) || state.tower.fireTimer <= 0,
     update(state) {
       const target = acd.findTarget(state, state.tower.range);
       if (!target) return;
-      const cooldown = railgunCooldown(state);
       if (!Number.isFinite(state.tower.fireTimer)) state.tower.fireTimer = 0;
-      let volleys = 0;
-      while (state.tower.fireTimer <= 0 && volleys < 6) {
+      clampRailgunFireTimer(state);
+      const cooldown = railgunCooldown(state);
+      if (state.tower.fireTimer <= 0) {
         const fired = fireRailgun(state, target);
-        state.tower.fireTimer += fired ? cooldown : cooldown * 0.35;
-        volleys++;
+        state.tower.fireTimer = fired ? cooldown : cooldown * 0.35;
       }
-      if (state.tower.fireTimer <= 0) state.tower.fireTimer = cooldown;
     },
     getOutputStats(state, helpers) {
       return `Damage ${helpers.formatNumber(state.tower.damage, 1)} / ${helpers.formatNumber(state.tower.fireRate, 2)} shots per sec${helpers.modeSuffix}`;
@@ -78,6 +95,7 @@
   });
 
   registerWeaponHandler('mines', {
+    timerField: 'mineTimer',
     canFire: state => state.tower.mineLayer > 0 && state.tower.mineTimer <= 0,
     update(state) {
       const tower = state.tower;
@@ -102,6 +120,7 @@
   });
 
   registerWeaponHandler('sniper', {
+    timerField: 'sniperTimer',
     canFire: state => state.tower.sniper > 0 && state.tower.sniperTimer <= 0,
     update(state) {
       const target = acd.strongestEnemy(state);
@@ -196,21 +215,120 @@
   });
 
   registerWeaponHandler('storm', {
+    timerField: 'stormTimer',
     canFire: state => state.tower.chain > 0 && state.tower.stormTimer <= 0,
     update(state) {
       const tower = state.tower;
       const target = acd.findTarget(state, tower.range * 0.88);
       if (target) {
-        acd.chainLightning(state, target, tower.chain + (acd.hasEvolution(state, 'storm', 'thunderWeb') ? 2 : 0) + (tower.turretModes.storm === 'stormCapacitor' ? 2 : 0));
+        acd.fireBullet(state, state.center.x, state.center.y, target, tower.damage * 0.78, {
+          speed: tower.bulletSpeed * 0.48,
+          color: acd.PALETTE.player.teal,
+          radius: tower.turretModes.storm === 'stormCapacitor' ? 7.2 : 6.2,
+          family: 'storm',
+          effect: 'stormConduit',
+          chain: tower.chain + (acd.hasEvolution(state, 'storm', 'thunderWeb') ? 2 : 0) + (tower.turretModes.storm === 'stormCapacitor' ? 2 : 0),
+          life: 3.1
+        });
       }
       tower.stormTimer = tower.turretModes.storm === 'stormCapacitor' ? 0.95 : acd.hasEvolution(state, 'storm', 'thunderWeb') ? 1.2 : 2.2;
     },
     getOutputStats(state, helpers) {
-      return `${helpers.formatNumber(state.tower.chain, 0)} chain jumps${helpers.modeSuffix}`;
+      return `Orb ${helpers.formatNumber(state.tower.damage * 0.78, 1)} / ${helpers.formatNumber(state.tower.chain, 0)} chain jumps${helpers.modeSuffix}`;
+    }
+  });
+
+  registerWeaponHandler('burstOdin', {
+    timerField: 'burstOdinTimer',
+    canFire: state => state.tower.burstOdin > 0 && state.tower.burstOdinTimer <= 0,
+    update(state) {
+      const tower = state.tower;
+      const target = acd.findTarget(state, tower.range * 0.9);
+      if (target) {
+        const count = acd.burstOdinCount(state);
+        fireLineBurst(state, 'burstOdin', state.center, target, count, acd.burstOdinDamage(state), {
+          speed: tower.bulletSpeed * 0.92,
+          color: acd.PALETTE.player.violet,
+          radius: 3.6,
+          pierce: 0,
+          life: 2.1,
+          spacing: tower.turretModes.burstOdin === 'odinOverdrive' ? 10 : 13
+        });
+        acd.muzzleFlash(state, Math.atan2(target.y - state.center.y, target.x - state.center.x));
+      }
+      tower.burstOdinTimer = acd.burstOdinCooldown(state);
+    },
+    getOutputStats(state, helpers) {
+      return `${acd.burstOdinCount(state)} shots / damage ${helpers.formatNumber(acd.burstOdinDamage(state), 1)}${helpers.modeSuffix}`;
+    }
+  });
+
+  registerWeaponHandler('nebulaCloud', {
+    timerField: 'nebulaTimer',
+    canFire: state => state.tower.nebulaCloud > 0 && state.tower.nebulaTimer <= 0,
+    update(state) {
+      const tower = state.tower;
+      const target = acd.findTarget(state, tower.range * 0.72);
+      if (target) {
+        acd.fireBullet(state, state.center.x, state.center.y, target, acd.nebulaDamage(state), {
+          speed: tower.bulletSpeed * 0.24,
+          color: acd.PALETTE.player.purple,
+          radius: 10,
+          family: 'nebulaCloud',
+          effect: 'nebulaCloud',
+          auraRadius: acd.nebulaRadius(state),
+          dps: acd.nebulaDamage(state),
+          slowStrength: tower.turretModes.nebulaCloud === 'nebulaBloom' ? 0.46 : 0.38,
+          noCollision: true,
+          life: acd.hasEvolution(state, 'nebulaCloud', 'lingeringNebula') ? 5.2 : 3.9
+        });
+      }
+      tower.nebulaTimer = acd.nebulaCooldown(state);
+    },
+    getOutputStats(state, helpers) {
+      return `Cloud ${helpers.formatNumber(acd.nebulaDamage(state), 1)} DPS / radius ${helpers.formatNumber(acd.nebulaRadius(state), 0)}${helpers.modeSuffix}`;
+    }
+  });
+
+  registerWeaponHandler('nPulse', {
+    timerField: 'nPulseTimer',
+    canFire: state => state.tower.nPulse > 0 && state.tower.nPulseTimer <= 0,
+    update(state) {
+      const tower = state.tower;
+      const count = acd.nPulseCount(state);
+      for (let i = 0; i < count; i++) {
+        const angle = state.rng.range(acd.TAU);
+        const speed = state.rng.range(250, 170);
+        const outwardX = Math.cos(angle);
+        const outwardY = Math.sin(angle);
+        state.mines.push({
+          x: state.center.x,
+          y: state.center.y,
+          vx: outwardX * speed,
+          vy: outwardY * speed,
+          outwardX,
+          outwardY,
+          projectileSpeed: speed,
+          minProjectileSpeed: 170,
+          radius: 7.5,
+          arm: 0.05,
+          life: 2.4,
+          power: acd.nPulseDamage(state),
+          blastRadius: acd.nPulseRadius(state),
+          activeProjectile: true,
+          family: 'nPulse',
+          color: acd.PALETTE.player.teal
+        });
+      }
+      tower.nPulseTimer = acd.nPulseCooldown(state);
+    },
+    getOutputStats(state, helpers) {
+      return `${acd.nPulseCount(state)} thrown mines / blast ${helpers.formatNumber(acd.nPulseDamage(state), 1)}${helpers.modeSuffix}`;
     }
   });
 
   registerWeaponHandler('chakram', {
+    timerField: 'chakramTimer',
     canFire: state => state.tower.chakram > 0 && state.tower.chakramTimer <= 0,
     update(state) {
       const tower = state.tower;
@@ -299,6 +417,7 @@
   });
 
   registerWeaponHandler('mortar', {
+    timerField: 'mortarTimer',
     canFire: state => state.tower.mortar > 0 && state.tower.mortarTimer <= 0,
     update(state) {
       const target = acd.strongestEnemy(state);
@@ -320,6 +439,7 @@
   });
 
   registerWeaponHandler('aegis', {
+    timerField: 'aegisTimer',
     canFire: state => state.tower.aegisLance > 0 && state.tower.aegisTimer <= 0 && (state.pressure >= 5 || state.tower.shield > 12),
     update(state) {
       const tower = state.tower;
@@ -339,6 +459,7 @@
   });
 
   acd.WEAPON_HANDLERS = handlers;
+  acd.MAX_RAILGUN_FIRE_RATE = MAX_RAILGUN_FIRE_RATE;
   acd.registerWeaponHandler = registerWeaponHandler;
   acd.canUpdateWeapon = withTarget;
   acd.fireRailgun = fireRailgun;

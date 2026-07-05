@@ -28,14 +28,6 @@
     };
   }
 
-  function escapeHtml(value) {
-    return String(value)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
   function formatCompactStat(value) {
     const amount = Math.max(0, Math.floor(value || 0));
     if (amount >= 1000000) return `${(amount / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
@@ -55,39 +47,85 @@
     return modeName ? `${modeName}; ${evolutions}` : evolutions;
   }
 
+  function clearElement(element) {
+    while (element.firstChild) element.removeChild(element.firstChild);
+  }
+
+  function appendTextElement(parent, tag, className, text) {
+    const element = parent.ownerDocument.createElement(tag);
+    if (className) element.className = className;
+    element.textContent = text;
+    parent.appendChild(element);
+    return element;
+  }
+
+  function appendTowerLine(parent, label, text) {
+    const line = parent.ownerDocument.createElement('div');
+    line.className = 'towerLine';
+    appendTextElement(line, 'strong', '', label);
+    line.appendChild(parent.ownerDocument.createTextNode(` ${text}`));
+    parent.appendChild(line);
+    return line;
+  }
+
+  function appendEmptyRow(parent, text) {
+    appendTextElement(parent, 'div', 'towerEmpty', text);
+  }
+
+  function renderWeaponRows(state, dom, unlockedFamilies) {
+    clearElement(dom.towerStatsList);
+    if (!unlockedFamilies.length) {
+      appendEmptyRow(dom.towerStatsList, 'No weapon systems unlocked yet.');
+      return;
+    }
+
+    unlockedFamilies.forEach(familyId => {
+      const familyConfig = acd.WEAPON_FAMILIES[familyId];
+      const family = acd.familyState(state, familyId);
+      const row = dom.towerStatsList.ownerDocument.createElement('div');
+      row.className = 'towerSystem';
+      row.dataset.family = familyId;
+
+      const header = dom.towerStatsList.ownerDocument.createElement('div');
+      header.className = 'towerSystemHeader';
+      appendTextElement(header, 'b', '', familyConfig.name);
+      appendTextElement(header, 'span', '', `LV ${acd.formatNumber(family.level, 1)}`);
+      row.appendChild(header);
+
+      appendTowerLine(row, 'Output', familyOutputLine(state, familyId));
+      appendTowerLine(row, 'Modules', familyModuleLine(state, familyId));
+      dom.towerStatsList.appendChild(row);
+    });
+  }
+
+  function renderRelicRows(state, dom) {
+    clearElement(dom.relicStatsList);
+    appendTextElement(dom.relicStatsList, 'div', 'family', 'Relics');
+
+    const relics = state.tower.relics || [];
+    if (!relics.length) {
+      appendEmptyRow(dom.relicStatsList, 'Rare relics appear at levels 5, 10, 15...');
+      return;
+    }
+
+    relics.forEach(relic => {
+      const row = dom.relicStatsList.ownerDocument.createElement('div');
+      row.className = 'relicSystem';
+      row.dataset.relic = relic.id;
+      appendTextElement(row, 'b', '', relic.name);
+      appendTextElement(row, 'span', '', relic.desc);
+      dom.relicStatsList.appendChild(row);
+    });
+  }
+
   function renderTowerStats(state, dom) {
     if (!state || !dom || !dom.towerStatsList) return;
 
     const unlockedFamilies = Object.keys(acd.WEAPON_FAMILIES)
       .filter(familyId => acd.familyState(state, familyId).owned);
 
-    const familyRows = unlockedFamilies.map(familyId => {
-      const familyConfig = acd.WEAPON_FAMILIES[familyId];
-      const family = acd.familyState(state, familyId);
-      return `
-        <div class="towerSystem" data-family="${familyId}">
-          <div class="towerSystemHeader">
-            <b>${escapeHtml(familyConfig.name)}</b>
-            <span>LV ${acd.formatNumber(family.level, 1)}</span>
-          </div>
-          <div class="towerLine"><strong>Output</strong> ${escapeHtml(familyOutputLine(state, familyId))}</div>
-          <div class="towerLine"><strong>Modules</strong> ${escapeHtml(familyModuleLine(state, familyId))}</div>
-        </div>
-      `;
-    }).join('');
-
-    const relics = state.tower.relics || [];
-    const relicRows = relics.length
-      ? relics.map(relic => `
-        <div class="relicSystem" data-relic="${escapeHtml(relic.id)}">
-          <b>${escapeHtml(relic.name)}</b>
-          <span>${escapeHtml(relic.desc)}</span>
-        </div>
-      `).join('')
-      : '<div class="towerEmpty">Rare relics appear at levels 5, 10, 15...</div>';
-
-    dom.towerStatsList.innerHTML = familyRows || '<div class="towerEmpty">No weapon systems unlocked yet.</div>';
-    dom.relicStatsList.innerHTML = `<div class="family">Relics</div>${relicRows}`;
+    renderWeaponRows(state, dom, unlockedFamilies);
+    if (dom.relicStatsList) renderRelicRows(state, dom);
   }
 
   function updateHud(state, dom) {

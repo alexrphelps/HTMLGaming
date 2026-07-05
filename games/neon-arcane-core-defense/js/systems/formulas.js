@@ -69,6 +69,57 @@
     return tower.explosiveRadius + (tower.turretModes.mortar === 'nebulaMortar' ? 36 : 22);
   }
 
+  function burstOdinDamage(state) {
+    const tower = state.tower;
+    return tower.damage * (0.48 + tower.burstOdin * 0.12);
+  }
+
+  function burstOdinCount(state) {
+    const tower = state.tower;
+    return Math.max(3, Math.min(6, Math.round(tower.burstOdinProjectiles || 3)));
+  }
+
+  function burstOdinCooldown(state) {
+    const tower = state.tower;
+    const modeBonus = tower.turretModes.burstOdin === 'odinOverdrive' ? 0.34 : 0;
+    return Math.max(0.65, 2.05 - tower.burstOdin * 0.11 - modeBonus);
+  }
+
+  function nebulaDamage(state) {
+    const tower = state.tower;
+    return (tower.nebulaDps || 0) + tower.damage * (0.18 + tower.nebulaCloud * 0.04);
+  }
+
+  function nebulaRadius(state) {
+    const tower = state.tower;
+    return (tower.nebulaRadius || 72) + (tower.turretModes.nebulaCloud === 'nebulaBloom' ? 24 : 0);
+  }
+
+  function nebulaCooldown(state) {
+    const tower = state.tower;
+    return Math.max(1.25, 4.8 - tower.nebulaCloud * 0.34 - (tower.turretModes.nebulaCloud === 'nebulaBloom' ? 0.35 : 0));
+  }
+
+  function nPulseDamage(state) {
+    const tower = state.tower;
+    return tower.damage * (1.05 + tower.nPulse * 0.18);
+  }
+
+  function nPulseRadius(state) {
+    const tower = state.tower;
+    return tower.explosiveRadius + 18 + (tower.turretModes.nPulse === 'pulseArray' ? 12 : 0);
+  }
+
+  function nPulseCount(state) {
+    const tower = state.tower;
+    return Math.max(1, Math.round(tower.nPulseCount || 1));
+  }
+
+  function nPulseCooldown(state) {
+    const tower = state.tower;
+    return Math.max(0.95, 3.35 - tower.nPulse * 0.18 - (tower.turretModes.nPulse === 'pulseArray' ? 0.42 : 0));
+  }
+
   function cameraProgressionTargets(state) {
     if (!state) return { progress: 0, zoom: 1, enemyVisualScale: 1 };
 
@@ -177,6 +228,16 @@
   acd.bladeDamage = bladeDamage;
   acd.mortarDamage = mortarDamage;
   acd.mortarRadius = mortarRadius;
+  acd.burstOdinDamage = burstOdinDamage;
+  acd.burstOdinCount = burstOdinCount;
+  acd.burstOdinCooldown = burstOdinCooldown;
+  acd.nebulaDamage = nebulaDamage;
+  acd.nebulaRadius = nebulaRadius;
+  acd.nebulaCooldown = nebulaCooldown;
+  acd.nPulseDamage = nPulseDamage;
+  acd.nPulseRadius = nPulseRadius;
+  acd.nPulseCount = nPulseCount;
+  acd.nPulseCooldown = nPulseCooldown;
   acd.cameraProgressionTargets = cameraProgressionTargets;
   acd.updateCameraProgression = updateCameraProgression;
   acd.openingProtectionState = openingProtectionState;

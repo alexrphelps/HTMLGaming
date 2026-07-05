@@ -180,6 +180,23 @@ window.GAMEHUB_GAMES = [
         libraryList: 'polished'
     },
     {
+        folder: 'echo_dungeon',
+        name: 'Echo Dungeon',
+        description: 'Top-down dungeon crawler where sound pulses reveal the dark while louder echoes wake the Hunt.',
+        category: 'Action RPG',
+        difficulty: 'Medium',
+        icon: 'ED',
+        tags: ['2d', 'dungeon-crawler', 'stealth', 'fog-of-war', 'procedural', 'canvas'],
+        author: 'GameHub',
+        estimatedPlayTime: 16,
+        aiEffortRating: 4,
+        defaultRating: 3,
+        input: 'Keyboard + Touch',
+        rendering: 'Canvas',
+        saveSupport: 'None',
+        libraryList: 'ai-slope'
+    },
+    {
         folder: 'lanternfall',
         name: 'Lanternfall',
         description: 'Chart an endless lantern-lit cave, gather glimmering finds, and push deeper through procedural darkness.',

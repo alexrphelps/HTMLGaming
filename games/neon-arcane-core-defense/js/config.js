@@ -101,18 +101,69 @@
   };
 
   acd.WEAPON_FAMILIES = {
-    railgun: { id: 'railgun', name: 'Railgun', startsOwned: true },
+    railgun: { id: 'railgun', name: 'Railgun', startsOwned: false },
     laser: { id: 'laser', name: 'Laser', startsOwned: false },
     drones: { id: 'drones', name: 'Drones', startsOwned: false },
     mines: { id: 'mines', name: 'Mines', startsOwned: false },
     aura: { id: 'aura', name: 'Flame/Frost Aura', startsOwned: false },
     sniper: { id: 'sniper', name: 'Sniper', startsOwned: false },
     storm: { id: 'storm', name: 'Storm Conduit', startsOwned: false },
+    burstOdin: { id: 'burstOdin', name: 'Burst Odin', startsOwned: false },
+    nebulaCloud: { id: 'nebulaCloud', name: 'Nebula Cloud', startsOwned: false },
+    nPulse: { id: 'nPulse', name: 'N-Pulse', startsOwned: false },
     chakram: { id: 'chakram', name: 'Void Chakram', startsOwned: false },
     blades: { id: 'blades', name: 'Blades of Death', startsOwned: false },
     mortar: { id: 'mortar', name: 'Prism Mortar', startsOwned: false },
     aegis: { id: 'aegis', name: 'Aegis Lance', startsOwned: false }
   };
+
+  acd.STARTER_WEAPONS = [
+    {
+      id: 'railgun',
+      family: 'railgun',
+      name: 'Railgun',
+      role: 'Precision star bolts',
+      desc: 'Fast direct shots with clean scaling into pierce, precision impact, and overcharged rail bursts.',
+      apply(state) {
+        acd.unlockFamily(state, 'railgun', 0);
+      }
+    },
+    {
+      id: 'chakram',
+      family: 'chakram',
+      name: 'Void Chakram',
+      role: 'Ricocheting heavy disc',
+      desc: 'A slower moon-blade that rebounds through packs and starts with immediate disc pressure.',
+      apply(state) {
+        acd.unlockFamily(state, 'chakram', 0);
+        state.tower.chakram = Math.max(state.tower.chakram, 1);
+        state.tower.chakramTimer = 0;
+      }
+    },
+    {
+      id: 'laser',
+      family: 'laser',
+      name: 'Laser',
+      role: 'Continuous beam focus',
+      desc: 'A steady leyline beam that burns the closest target and rewards range and split-beam upgrades.',
+      apply(state) {
+        acd.unlockFamily(state, 'laser', 0);
+        state.tower.laser = Math.max(state.tower.laser, 4);
+      }
+    },
+    {
+      id: 'drones',
+      family: 'drones',
+      name: '2 Drones',
+      role: 'Orbital familiar swarm',
+      desc: 'Two orbiting familiars cover angles around the core and scale into defensive support.',
+      apply(state) {
+        acd.unlockFamily(state, 'drones', 0);
+        state.tower.droneCount = Math.max(state.tower.droneCount, 2);
+        acd.syncDrones(state);
+      }
+    }
+  ];
 
   acd.TURRET_MODES = {
     overchargedRail: { family: 'railgun', name: 'Overcharged Rail' },
@@ -122,6 +173,9 @@
     cryoAura: { family: 'aura', name: 'Cryo Fortress Ring' },
     oracleSniper: { family: 'sniper', name: 'Oracle Star Barrel' },
     stormCapacitor: { family: 'storm', name: 'Storm Capacitor' },
+    odinOverdrive: { family: 'burstOdin', name: 'Odin Overdrive Core' },
+    nebulaBloom: { family: 'nebulaCloud', name: 'Nebula Bloom Core' },
+    pulseArray: { family: 'nPulse', name: 'N-Pulse Array Core' },
     crescentChakram: { family: 'chakram', name: 'Crescent Return Engine' },
     razorHalo: { family: 'blades', name: 'Razor Halo Engine' },
     nebulaMortar: { family: 'mortar', name: 'Nebula Mortar Core' },
@@ -208,15 +262,16 @@
   }
 
   acd.UPGRADES = [
+    upgrade('railgunUnlock', 'railgun', 'unlock', 'Arcane Railgun', 'Unlock the precision railgun weapon system. Base damage 13.', 'A straight answer to a crowded magical problem.', (state, mult) => { acd.unlockFamily(state, 'railgun', mult); }, state => !acd.hasFamily(state, 'railgun')),
     upgrade('railgunDamage', 'railgun', 'scaling', 'Prismatic Warhead', 'Railgun damage and pressure control increased.', 'Raw neon force with a little forbidden wizardry.', levelFamilyWithStat('railgun', 'damage', 5), null, { draft: false }),
     upgrade('railgunCadence', 'railgun', 'scaling', 'Chrono Trigger Gear', 'Railgun fire rate increased.', 'The barrel remembers firing before it actually fires.', (state, mult) => { multiplyTowerStatBy('fireRate', 0.18)(state, mult); acd.levelFamily(state, 'railgun', mult); }, null, { draft: false }),
-    upgrade('railgunMultishot', 'railgun', 'scaling', 'Twin Cannon', 'Railgun gains extra projectiles.', 'One barrel is sensible. More barrels are science.', (state, mult) => { state.tower.projectiles += Math.max(1, Math.floor(mult)); acd.levelFamily(state, 'railgun', mult); }, null, { draft: false }),
+    upgrade('railgunMultishot', 'railgun', 'scaling', 'Rail Charge Capacitor', 'Railgun base damage rises while keeping its single-shot profile.', 'One clean shot, packed with more forbidden voltage.', (state, mult) => { state.tower.damage += 4.5 * mult; acd.levelFamily(state, 'railgun', mult); }, null, { draft: false }),
     upgrade('railgunPierce', 'railgun', 'scaling', 'Piercing Star Bolts', 'Railgun shots pierce more enemies.', 'The projectile refuses to accept that matter is in its way.', (state, mult) => { state.tower.pierce += Math.max(1, Math.floor(mult)); acd.levelFamily(state, 'railgun', mult * 0.55); }),
     upgrade('railgunRicochet', 'railgun', 'scaling', 'Ricochet Rune Rails', 'Railgun shots can rebound into another nearby enemy.', 'The shot learns the ancient art of second thoughts.', (state, mult) => { state.tower.ricochet += Math.max(1, Math.floor(mult)); acd.levelFamily(state, 'railgun', mult * 0.45); }, state => acd.hasFamily(state, 'railgun') && state.tower.ricochet < 5, { max: 5 }),
     upgrade('targetingRange', 'railgun', 'scaling', 'Far-Sight Targeting Sigil', 'Global targeting range expands for all weapon systems.', 'The tower sees farther into the dark and dislikes what it finds.', (state, mult) => { state.tower.range += 35 * mult; acd.levelFamily(state, 'railgun', mult * 0.35); }, state => acd.hasFamily(state, 'railgun'), { max: 6 }),
     upgrade('phaseLance', 'railgun', 'evolution', 'Phase Lance', 'Railgun shots partially ignore shields and punch harder.', 'The shot leaves before the armor realizes it has been hit.', (state, mult) => { acd.evolveFamily(state, 'railgun', 'phaseLance'); state.tower.damage += 4 * mult; }, state => acd.familyLevel(state, 'railgun') >= 3 && !acd.hasEvolution(state, 'railgun', 'phaseLance')),
-    upgrade('starSplitter', 'railgun', 'evolution', 'Star Splitter', 'Railgun volleys gain an extra splitting projectile.', 'The barrel draws a constellation and fires through it.', (state) => { acd.evolveFamily(state, 'railgun', 'starSplitter'); state.tower.projectiles += 1; }, state => acd.familyLevel(state, 'railgun') >= 3 && !acd.hasEvolution(state, 'railgun', 'starSplitter')),
-    modeUpgrade('overchargedRail', 'railgun', 'overchargedRail', 'Overcharged Rail Core', 'Transforms the main turret into slower, heavier rail bursts.', 'The starting barrel becomes a storm door with a trigger.', (state, mult) => { state.tower.damage += 9 * mult; state.tower.fireRate *= 0.86; }),
+    upgrade('starSplitter', 'railgun', 'evolution', 'Star Splitter', 'Railgun impact releases a secondary burst on the struck target.', 'The barrel draws a constellation inside one impossible shot.', (state, mult) => { acd.evolveFamily(state, 'railgun', 'starSplitter'); state.tower.damage += 5 * mult; state.tower.explosive = Math.max(state.tower.explosive, 0.35); }, state => acd.familyLevel(state, 'railgun') >= 3 && !acd.hasEvolution(state, 'railgun', 'starSplitter')),
+    modeUpgrade('overchargedRail', 'railgun', 'overchargedRail', 'Overcharged Rail Core', 'Transforms the railgun into slower, heavier single-shot rail bursts.', 'The rail barrel becomes a storm door with a trigger.', (state, mult) => { state.tower.damage += 9 * mult; state.tower.fireRate *= 0.86; }),
 
     upgrade('laserUnlock', 'laser', 'unlock', 'Continuous Leyline Laser', 'Unlock a continuous beam that burns the nearest enemy.', 'A straight line between science and witchcraft.', unlockFamilyWithStat('laser', 'laser', 4)),
     upgrade('laserFocus', 'laser', 'scaling', 'Focusing Witchglass', 'Laser damage and tracking intensity increased.', 'The beam stops asking politely.', levelFamilyWithStat('laser', 'laser', 3.6), null, { draft: false }),
@@ -246,10 +301,29 @@
     upgrade('glassStar', 'sniper', 'evolution', 'Glass Star Cannon', 'Sniper beams splash into nearby enemies.', 'One perfect shot becomes everyone else\'s problem.', (state, mult) => { acd.evolveFamily(state, 'sniper', 'glassStar'); state.tower.sniper += 0.8 * mult; }, state => acd.familyLevel(state, 'sniper') >= 3 && !acd.hasEvolution(state, 'sniper', 'glassStar')),
     modeUpgrade('oracleSniper', 'sniper', 'oracleSniper', 'Oracle Star Barrel', 'Transforms the sniper turret into a boss-hunting critical cannon.', 'The tower points at the future and embarrasses it.', (state, mult) => { state.tower.sniper += 0.7 * mult; state.tower.critChance = Math.min(0.78, state.tower.critChance + 0.09); }),
 
-    upgrade('stormUnlock', 'storm', 'unlock', 'Shock Chain Glyph', 'Unlock a storm conduit that arcs lightning between enemies.', 'The tower invents a group project for electricity.', (state, mult) => { acd.unlockFamily(state, 'storm', mult); state.tower.chain += Math.max(1, Math.floor(mult)); }),
+    upgrade('stormUnlock', 'storm', 'unlock', 'Shock Chain Glyph', 'Unlock a storm conduit orb that chains lightning from impact. Base damage 10.', 'The tower invents a group project for electricity.', (state, mult) => { acd.unlockFamily(state, 'storm', mult); state.tower.chain += Math.max(1, Math.floor(mult)); }),
     upgrade('stormConductor', 'storm', 'scaling', 'Storm Conductor Coils', 'Storm arcs jump farther and hit more targets.', 'The air starts taking attendance.', (state, mult) => { state.tower.chain += Math.max(1, Math.floor(mult)); acd.levelFamily(state, 'storm', mult); }, null, { draft: false }),
     upgrade('thunderWeb', 'storm', 'evolution', 'Thunder Web', 'Storm arcs periodically web whole clusters.', 'The battlefield becomes a circuit diagram.', (state) => { acd.evolveFamily(state, 'storm', 'thunderWeb'); state.tower.chain += 1; }, state => acd.familyLevel(state, 'storm') >= 3 && !acd.hasEvolution(state, 'storm', 'thunderWeb')),
     modeUpgrade('stormCapacitor', 'storm', 'stormCapacitor', 'Storm Capacitor Core', 'Transforms the storm turret into faster, farther chain lightning.', 'Every enemy becomes a bad conductor.', (state) => { state.tower.chain += 2; }),
+
+    upgrade('burstOdinUnlock', 'burstOdin', 'unlock', 'Burst Odin', 'Unlock a rail-like volley weapon that fires 3 projectiles per shot. Base damage 7 each.', 'The tower learns to say thunder three times.', (state, mult) => { acd.unlockFamily(state, 'burstOdin', mult); state.tower.burstOdin += 1 * mult; state.tower.burstOdinProjectiles = Math.max(state.tower.burstOdinProjectiles || 3, 3); }),
+    upgrade('burstOdinPayload', 'burstOdin', 'scaling', 'Odin Payload Matrix', 'Burst Odin projectile damage increases.', 'Each small rail bolt gets a sharper opinion.', (state, mult) => { state.tower.burstOdin += 0.85 * mult; acd.levelFamily(state, 'burstOdin', mult); }, null, { draft: false }),
+    upgrade('burstOdinFour', 'burstOdin', 'evolution', 'Fourfold Odin Volley', 'Burst Odin fires 4 projectiles in each shot.', 'The volley gains another voice.', (state) => { acd.evolveFamily(state, 'burstOdin', 'fourfold'); state.tower.burstOdinProjectiles = Math.max(state.tower.burstOdinProjectiles || 3, 4); }, state => acd.hasFamily(state, 'burstOdin') && (state.tower.burstOdinProjectiles || 3) < 4),
+    upgrade('burstOdinFive', 'burstOdin', 'evolution', 'Fivefold Odin Volley', 'Burst Odin fires 5 straight projectiles in each shot.', 'The sky starts counting impacts.', (state) => { acd.evolveFamily(state, 'burstOdin', 'fivefold'); state.tower.burstOdinProjectiles = Math.max(state.tower.burstOdinProjectiles || 3, 5); }, state => acd.familyLevel(state, 'burstOdin') >= 3 && (state.tower.burstOdinProjectiles || 3) < 5),
+    upgrade('burstOdinSix', 'burstOdin', 'evolution', 'Sixfold Odin Volley', 'Burst Odin fires 6 straight projectiles in a dense line.', 'The volley becomes a short weather report.', (state) => { acd.evolveFamily(state, 'burstOdin', 'sixfold'); state.tower.burstOdinProjectiles = Math.max(state.tower.burstOdinProjectiles || 3, 6); }, state => acd.familyLevel(state, 'burstOdin') >= 5 && (state.tower.burstOdinProjectiles || 3) < 6),
+    modeUpgrade('odinOverdrive', 'burstOdin', 'odinOverdrive', 'Odin Overdrive Core', 'Transforms Burst Odin into faster straight-line volleys.', 'The burst remembers discipline right before impact.', (state, mult) => { state.tower.burstOdin += 0.7 * mult; }),
+
+    upgrade('nebulaCloudUnlock', 'nebulaCloud', 'unlock', 'Nebula Cloud', 'Unlock a large slow gas orb that burns and slows enemies. Base 6 DPS.', 'A small galaxy rolls across the field and makes breathing optional.', (state, mult) => { acd.unlockFamily(state, 'nebulaCloud', mult); state.tower.nebulaCloud += 1 * mult; state.tower.nebulaDps = Math.max(state.tower.nebulaDps || 0, 6 * mult); }),
+    upgrade('nebulaCondense', 'nebulaCloud', 'scaling', 'Condensed Nebula Fuel', 'Nebula Cloud burn damage increases.', 'The fog learns how to bite.', (state, mult) => { state.tower.nebulaDps += 2.6 * mult; acd.levelFamily(state, 'nebulaCloud', mult); }, null, { draft: false }),
+    upgrade('nebulaRadius', 'nebulaCloud', 'scaling', 'Expanding Vapor Shell', 'Nebula Cloud area radius expands.', 'The cloud politely takes more room.', (state, mult) => { state.tower.nebulaRadius += 12 * mult; acd.levelFamily(state, 'nebulaCloud', mult * 0.45); }, state => acd.hasFamily(state, 'nebulaCloud'), { max: 5 }),
+    upgrade('lingeringNebula', 'nebulaCloud', 'evolution', 'Lingering Nebula', 'Nebula orbs last longer and leave stronger slow zones.', 'The fog refuses to be a temporary problem.', (state, mult) => { acd.evolveFamily(state, 'nebulaCloud', 'lingeringNebula'); state.tower.nebulaDps += 1.8 * mult; }, state => acd.familyLevel(state, 'nebulaCloud') >= 3 && !acd.hasEvolution(state, 'nebulaCloud', 'lingeringNebula')),
+    modeUpgrade('nebulaBloom', 'nebulaCloud', 'nebulaBloom', 'Nebula Bloom Core', 'Transforms Nebula Cloud into larger pulsing gas orbs.', 'The cloud blooms like a bruise in the stars.', (state, mult) => { state.tower.nebulaRadius += 20; state.tower.nebulaDps += 1.5 * mult; }),
+
+    upgrade('nPulseUnlock', 'nPulse', 'unlock', 'N-Pulse', 'Unlock launched active mines that explode on impact. Base damage 16.', 'The core starts throwing bad ideas at high speed.', (state, mult) => { acd.unlockFamily(state, 'nPulse', mult); state.tower.nPulse += 1 * mult; }),
+    upgrade('nPulseCharge', 'nPulse', 'scaling', 'Charged Pulse Mines', 'N-Pulse mine impact damage increases.', 'The thrown mines hum with extremely poor judgment.', (state, mult) => { state.tower.nPulse += 0.8 * mult; acd.levelFamily(state, 'nPulse', mult); }, null, { draft: false }),
+    upgrade('nPulseRadius', 'nPulse', 'scaling', 'N-Pulse Blast Lens', 'N-Pulse explosion radius expands.', 'The impact circle makes bigger promises.', (state, mult) => { state.tower.explosiveRadius += 9 * mult; acd.levelFamily(state, 'nPulse', mult * 0.45); }, state => acd.hasFamily(state, 'nPulse'), { max: 5 }),
+    upgrade('nPulseCluster', 'nPulse', 'evolution', 'Cluster Pulse Thrower', 'N-Pulse launches one extra active mine per shot.', 'The tower discovers that one warning is rarely enough.', (state) => { acd.evolveFamily(state, 'nPulse', 'clusterPulse'); state.tower.nPulseCount += 1; }, state => acd.familyLevel(state, 'nPulse') >= 3 && !acd.hasEvolution(state, 'nPulse', 'clusterPulse')),
+    modeUpgrade('pulseArray', 'nPulse', 'pulseArray', 'N-Pulse Array Core', 'Transforms N-Pulse into faster multi-mine salvos.', 'The thrower becomes a little storm of armed punctuation.', (state, mult) => { state.tower.nPulseCount += 1; state.tower.nPulse += 0.5 * mult; }),
 
     upgrade('chakramUnlock', 'chakram', 'unlock', 'Void Chakram', 'Unlock a heavy ricocheting void disc.', 'A moon-shaped refusal to leave the battlefield.', (state, mult) => { acd.unlockFamily(state, 'chakram', mult); state.tower.chakram += 1 * mult; }),
     upgrade('chakramOrbit', 'chakram', 'scaling', 'Hungry Orbit Edge', 'Void Chakrams ricochet harder and last longer.', 'The disc keeps finding unfinished business.', (state, mult) => { state.tower.chakram += 0.8 * mult; acd.levelFamily(state, 'chakram', mult); }, null, { draft: false }),
@@ -301,11 +375,11 @@
       state.tower.laser += acd.hasFamily(state, 'laser') ? 1.8 * mult : 0;
       state.tower.chain += acd.hasFamily(state, 'storm') ? 1 : 0;
     }, state => !(state.tower.relics || []).some(relic => relic.id === 'relicVioletCrown'), { role: 'relic', max: 1, tags: ['relic'] }),
-    upgrade('relicPrismFamiliar', 'relic', 'relic', 'Prism Familiar Relic', 'Rare relic: unlocks a free drone and improves projectile pressure.', 'A tiny prism wakes up and chooses loyalty.', (state, mult) => {
+    upgrade('relicPrismFamiliar', 'relic', 'relic', 'Prism Familiar Relic', 'Rare relic: unlocks a free drone and improves weapon damage and cadence.', 'A tiny prism wakes up and chooses loyalty.', (state, mult) => {
       acd.unlockFamily(state, 'drones', 0);
       state.tower.droneCount += 1;
-      state.tower.projectiles += 1;
       state.tower.damage += 4 * mult;
+      state.tower.fireRate *= 1 + 0.08 * mult;
       acd.syncDrones(state);
     }, state => !(state.tower.relics || []).some(relic => relic.id === 'relicPrismFamiliar'), { role: 'relic', max: 1, tags: ['relic'] }),
     upgrade('relicAegisMoon', 'relic', 'relic', 'Aegis Moon Relic', 'Rare relic: shield capacity and defensive counterfire improve.', 'A blue moon locks into orbit around the tower.', (state, mult) => {

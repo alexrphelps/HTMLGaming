@@ -13,6 +13,7 @@
       upgradeTitle: documentRef.getElementById('upgradeTitle'),
       upgradeIntro: documentRef.getElementById('upgradeIntro'),
       startBtn: documentRef.getElementById('startBtn'),
+      starterCards: Array.from(documentRef.querySelectorAll('.starterCard[data-starter-weapon]')),
       restartBtn: documentRef.getElementById('restartBtn'),
       howBtn: documentRef.getElementById('howBtn'),
       howText: documentRef.getElementById('howText'),
@@ -23,6 +24,28 @@
       summaryMutations: documentRef.getElementById('summaryMutations'),
       summaryBuild: documentRef.getElementById('summaryBuild')
     };
+  }
+
+  function starterWeaponLabel(starterId) {
+    const starter = acd.starterWeaponConfig ? acd.starterWeaponConfig(starterId) : null;
+    return starter ? starter.name : 'Railgun';
+  }
+
+  function selectStarterWeapon(dom, starterId) {
+    const starter = acd.starterWeaponConfig ? acd.starterWeaponConfig(starterId) : null;
+    const selectedId = starter ? starter.id : 'railgun';
+    if (dom.starterCards) {
+      dom.starterCards.forEach(card => {
+        const active = card.dataset.starterWeapon === selectedId;
+        card.classList.toggle('selected', active);
+        card.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
+    if (dom.startBtn) {
+      dom.startBtn.dataset.starterWeapon = selectedId;
+      dom.startBtn.textContent = `Start With ${starterWeaponLabel(selectedId)}`;
+    }
+    return selectedId;
   }
 
   function hideAllOverlays(dom) {
@@ -39,6 +62,19 @@
     return element;
   }
 
+  function formatShardAmount(value) {
+    return String(Math.floor(Math.max(0, Number(value) || 0)));
+  }
+
+  function upgradeStrengthLabel(upgrade) {
+    if (upgrade.kind === 'unlock') return 'Base system';
+    if (upgrade.kind === 'relic') return `Relic x${upgrade.mult.toFixed(2)}`;
+    if (upgrade.role === 'defense') return 'Defense module';
+    if (upgrade.role === 'economy') return `Effect x${upgrade.mult.toFixed(2)}`;
+    if (upgrade.role === 'turret' || upgrade.role === 'capstone') return `Module x${upgrade.mult.toFixed(2)}`;
+    return `Effect x${upgrade.mult.toFixed(2)}`;
+  }
+
   function renderTalentPanel(state, dom, onTalentPurchase) {
     if (!dom.talentPanel) return;
     dom.talentPanel.innerHTML = '';
@@ -52,7 +88,7 @@
     const header = dom.talentPanel.ownerDocument.createElement('div');
     header.className = 'talentHeader';
     appendTextElement(header, 'b', '', 'Weapon Talent Tree');
-    appendTextElement(header, 'span', '', `Arcane Shards: ${state.tower.arcaneShards || 0}`);
+    appendTextElement(header, 'span', '', `Arcane Shards: ${formatShardAmount(state.tower.arcaneShards)}`);
     dom.talentPanel.appendChild(header);
 
     const tabs = dom.talentPanel.ownerDocument.createElement('div');
@@ -134,7 +170,7 @@
       const description = appendTextElement(card, 'p', '', `${upgrade.desc} `);
       const power = card.ownerDocument.createElement('b');
       power.style.color = '#fff';
-      power.textContent = `Power x${upgrade.mult.toFixed(2)}`;
+      power.textContent = upgradeStrengthLabel(upgrade);
       description.appendChild(power);
       appendTextElement(card, 'p', 'flavour', upgrade.flavour);
       card.addEventListener('click', () => onChoose(upgrade.id));
@@ -157,7 +193,10 @@
 
   acd.getOverlayDom = getOverlayDom;
   acd.hideAllOverlays = hideAllOverlays;
+  acd.selectStarterWeapon = selectStarterWeapon;
+  acd.upgradeStrengthLabel = upgradeStrengthLabel;
   acd.renderTalentPanel = renderTalentPanel;
   acd.renderUpgradeOverlay = renderUpgradeOverlay;
   acd.renderGameOver = renderGameOver;
+  acd.formatShardAmount = formatShardAmount;
 })(typeof window !== 'undefined' ? window : globalThis);

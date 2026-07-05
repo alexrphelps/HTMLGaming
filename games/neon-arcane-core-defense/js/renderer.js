@@ -11,6 +11,9 @@
     aura: { color: '#9bf6ff', angle: 5 * Math.PI / 6, sides: 8 },
     sniper: { color: '#68f5ff', angle: 7 * Math.PI / 6, sides: 3 },
     storm: { color: '#5dff9f', angle: -5 * Math.PI / 6, sides: 6 },
+    burstOdin: { color: '#ffd166', angle: -2 * Math.PI / 3, sides: 3 },
+    nebulaCloud: { color: '#b36cff', angle: 2 * Math.PI / 3, sides: 8 },
+    nPulse: { color: '#9bf6ff', angle: Math.PI / 4, sides: 4 },
     chakram: { color: '#b36cff', angle: -Math.PI / 3, sides: 7 },
     blades: { color: '#d9a6ff', angle: 0, sides: 4 },
     mortar: { color: '#9bf6ff', angle: Math.PI / 3, sides: 5 },
@@ -118,6 +121,7 @@
       drawPressureRings(state);
       drawMines(state);
       drawXpOrbs(state);
+      drawShardOrbs(state);
       drawEnemyShots(state);
       drawOrbitingBlades(state);
       drawEnemies(state);
@@ -420,6 +424,15 @@
     function drawBullets(state) {
       for (const bullet of state.bullets) {
         ctx.save();
+        if (bullet.effect === 'nebulaCloud' && bullet.auraRadius) {
+          ctx.beginPath();
+          ctx.arc(bullet.x, bullet.y, bullet.auraRadius, 0, acd.TAU);
+          ctx.fillStyle = 'rgba(179,108,255,.12)';
+          ctx.strokeStyle = 'rgba(217,166,255,.28)';
+          ctx.lineWidth = 2;
+          ctx.fill();
+          ctx.stroke();
+        }
         ctx.beginPath();
         ctx.arc(bullet.x, bullet.y, bullet.radius, 0, acd.TAU);
         ctx.fillStyle = bullet.color;
@@ -447,8 +460,8 @@
       for (const mine of state.mines) {
         ctx.save();
         ctx.translate(mine.x, mine.y);
-        ctx.rotate(state.time * 1.2);
-        drawPolygon(0, 0, mine.radius, 4, 'rgba(20,8,35,.8)', mine.arm > 0 ? 'rgba(141,167,184,.65)' : '#b36cff', 2);
+        ctx.rotate(state.time * (mine.activeProjectile ? 4.4 : 1.2));
+        drawPolygon(0, 0, mine.radius, 4, 'rgba(20,8,35,.8)', mine.arm > 0 ? 'rgba(141,167,184,.65)' : (mine.color || '#b36cff'), 2);
         ctx.restore();
       }
     }
@@ -511,6 +524,24 @@
       }
     }
 
+    function drawShardOrbs(state) {
+      for (const orb of state.shardOrbs || []) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(orb.x, orb.y, 4.2, 0, acd.TAU);
+        ctx.fillStyle = acd.PALETTE.player.teal;
+        ctx.shadowColor = acd.PALETTE.player.teal;
+        ctx.shadowBlur = 14;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(orb.x, orb.y, 7, 0, acd.TAU);
+        ctx.strokeStyle = 'rgba(155,246,255,.36)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     function drawBeams(state) {
       for (const beam of state.beams) {
         const alpha = acd.clamp(beam.life / beam.maxLife, 0, 1);
@@ -533,11 +564,17 @@
         const alpha = acd.clamp(particle.life / particle.maxLife, 0, 1);
         ctx.save();
         ctx.globalAlpha = alpha;
-        if (particle.type === 'spark') {
+        if (particle.type === 'spark' || particle.type === 'trail') {
           ctx.fillStyle = particle.color;
           ctx.shadowColor = particle.color;
-          ctx.shadowBlur = 10;
-          ctx.fillRect(particle.x - particle.size / 2, particle.y - particle.size / 2, particle.size, particle.size);
+          ctx.shadowBlur = particle.type === 'trail' ? 5 : 10;
+          if (particle.type === 'trail') {
+            ctx.beginPath();
+            ctx.arc(particle.x, particle.y, particle.size, 0, acd.TAU);
+            ctx.fill();
+          } else {
+            ctx.fillRect(particle.x - particle.size / 2, particle.y - particle.size / 2, particle.size, particle.size);
+          }
         } else if (particle.type === 'ring') {
           ctx.beginPath();
           ctx.arc(particle.x, particle.y, particle.r, 0, acd.TAU);
@@ -569,6 +606,7 @@
     return { measureViewport, resize, draw, worldToScreen, screenToWorld };
   }
 
+  acd.FAMILY_VISUALS = FAMILY_VISUALS;
   acd.towerVisualProfile = towerVisualProfile;
   acd.createRenderer = createRenderer;
 })(typeof window !== 'undefined' ? window : globalThis);

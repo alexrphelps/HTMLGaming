@@ -18,8 +18,23 @@
       });
     }
 
-    listen(app.dom.startBtn, 'click', () => app.startRun());
-    listen(app.dom.restartBtn, 'click', () => app.startRun());
+    let selectedStarter = app.dom.startBtn && app.dom.startBtn.dataset.starterWeapon ? app.dom.startBtn.dataset.starterWeapon : 'railgun';
+    if (acd.selectStarterWeapon) selectedStarter = acd.selectStarterWeapon(app.dom, selectedStarter);
+
+    if (app.dom.starterCards) {
+      app.dom.starterCards.forEach(card => {
+        listen(card, 'click', () => {
+          selectedStarter = acd.selectStarterWeapon ? acd.selectStarterWeapon(app.dom, card.dataset.starterWeapon) : card.dataset.starterWeapon;
+        });
+      });
+    }
+
+    listen(app.dom.startBtn, 'click', () => app.startRun(selectedStarter));
+    listen(app.dom.restartBtn, 'click', () => {
+      acd.hideAllOverlays(app.dom);
+      if (acd.selectStarterWeapon) selectedStarter = acd.selectStarterWeapon(app.dom, selectedStarter || 'railgun');
+      app.dom.startOverlay.classList.add('show');
+    });
     listen(app.dom.howBtn, 'click', () => {
       app.dom.howText.style.display = app.dom.howText.style.display === 'block' ? 'none' : 'block';
     });
@@ -34,7 +49,9 @@
       if (key === 'p') {
         app.togglePause();
       } else if (key === 'r' && app.state.mode === 'gameOver') {
-        app.startRun();
+        acd.hideAllOverlays(app.dom);
+        if (acd.selectStarterWeapon) selectedStarter = acd.selectStarterWeapon(app.dom, selectedStarter || 'railgun');
+        app.dom.startOverlay.classList.add('show');
       }
     });
 

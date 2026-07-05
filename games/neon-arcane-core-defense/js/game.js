@@ -28,11 +28,17 @@
       return this;
     }
 
-    startRun(seed) {
-      this.state = acd.createRun(seed, {
+    startRun(seed, starterId) {
+      let runSeed = seed;
+      let selectedStarter = starterId;
+      if (typeof seed === 'string') {
+        selectedStarter = seed;
+        runSeed = undefined;
+      }
+      this.state = acd.createRun(runSeed, {
         width: this.window.innerWidth || 960,
         height: this.window.innerHeight || 640
-      });
+      }, selectedStarter || 'railgun');
       this.state.audio = this.audio;
       this.audio.ensureContext();
       this.audio.play('start');

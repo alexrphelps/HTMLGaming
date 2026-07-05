@@ -22,6 +22,32 @@
     });
   }
 
+  function muzzleSpark(state, x, y, angle, color) {
+    state.particles.push({
+      type: 'spark',
+      x,
+      y,
+      vx: state.rng.range(10, -10),
+      vy: state.rng.range(10, -10),
+      life: 0.16,
+      maxLife: 0.16,
+      color: color || acd.PALETTE.player.blue,
+      size: state.rng.range(1.8, 0.7)
+    });
+  }
+
+  function bulletTrail(state, bullet) {
+    state.particles.push({
+      type: 'trail',
+      x: bullet.x,
+      y: bullet.y,
+      life: 0.12,
+      maxLife: 0.12,
+      color: bullet.color,
+      size: Math.max(1.2, bullet.radius * 0.42)
+    });
+  }
+
   function burst(state, x, y, count, color, scale) {
     const burstScale = scale || 1;
     for (let i = 0; i < count; i++) {
@@ -117,13 +143,33 @@
       pierce: options.pierce || 0,
       ricochet: options.ricochet || 0,
       family: options.family || 'railgun',
+      effect: options.effect || null,
+      chain: options.chain || 0,
+      auraRadius: options.auraRadius || 0,
+      dps: options.dps || 0,
+      slowStrength: options.slowStrength || 0,
+      noCollision: !!options.noCollision,
+      explosive: options.explosive || 0,
+      explosiveDamage: options.explosiveDamage || 0,
       hit: new Set()
     });
     acd.playSound(state, 'shot', options.family === 'chakram' ? 1.35 : 1);
   }
 
   function muzzleFlash(state, angle) {
-    burst(state, state.center.x + Math.cos(angle) * 34, state.center.y + Math.sin(angle) * 34, 3, acd.PALETTE.player.blue, 0.65);
+    const x = state.center.x + Math.cos(angle) * 18;
+    const y = state.center.y + Math.sin(angle) * 18;
+    muzzleSpark(state, x, y, angle, acd.PALETTE.player.blue);
+    state.beams.push({
+      x1: state.center.x + Math.cos(angle) * 8,
+      y1: state.center.y + Math.sin(angle) * 8,
+      x2: x,
+      y2: y,
+      life: 0.08,
+      maxLife: 0.08,
+      color: acd.PALETTE.player.blue,
+      width: 2
+    });
   }
 
   function updateTower(state, dt) {
@@ -138,16 +184,11 @@
       tower.shield = Math.min(Math.max(tower.maxShield || 0, tower.shield), tower.shield + 2.2 * dt);
     }
 
-    tower.fireTimer -= dt;
-    tower.mineTimer -= dt;
-    tower.sniperTimer -= dt;
-    tower.stormTimer -= dt;
-    tower.chakramTimer -= dt;
-    tower.mortarTimer -= dt;
-    tower.aegisTimer -= dt;
-
     Object.keys(acd.WEAPON_HANDLERS || {}).forEach(familyId => {
       const handler = acd.WEAPON_HANDLERS[familyId];
+      if (handler.timerField && Number.isFinite(tower[handler.timerField])) {
+        tower[handler.timerField] -= dt;
+      }
       if (acd.isFamilyActive(state, familyId) && (!handler.canFire || handler.canFire(state))) {
         handler.update(state, dt);
       }
@@ -190,9 +231,28 @@
       bullet.life -= dt;
       bullet.x += bullet.vx * dt;
       bullet.y += bullet.vy * dt;
-      if (state.rng.random() < 0.25) sparkle(state, bullet.x, bullet.y, bullet.color, 0.55);
+      if (state.rng.random() < 0.25) bulletTrail(state, bullet);
+
+      if (bullet.effect === 'nebulaCloud' && bullet.auraRadius > 0) {
+        for (const enemy of state.enemies) {
+          const distance = Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y);
+          if (distance < bullet.auraRadius + enemy.radius) {
+            damageEnemy(state, enemy, (bullet.dps || bullet.damage) * dt, { noText: true, source: 'nebulaCloud', family: 'nebulaCloud' });
+            if (!enemy.slowImmune) {
+              enemy.slowTimer = Math.max(enemy.slowTimer || 0, 0.45);
+              enemy.bladeSlowStrength = Math.max(enemy.bladeSlowStrength || 0, bullet.slowStrength || 0.38);
+            }
+            if (state.rng.random() < 0.08) sparkle(state, enemy.x, enemy.y, acd.PALETTE.player.purple, 0.8);
+          }
+        }
+      }
 
       let remove = bullet.life <= 0 || bullet.x < bounds.left || bullet.x > bounds.right || bullet.y < bounds.top || bullet.y > bounds.bottom;
+      if (bullet.noCollision) {
+        if (remove) state.bullets.splice(i, 1);
+        continue;
+      }
+
       for (const enemy of state.enemies) {
         if (bullet.hit.has(enemy.id)) continue;
         const distance = Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y);
@@ -204,10 +264,14 @@
 
           damageEnemy(state, enemy, damage, {
             crit,
-            explosive: state.tower.explosive > 0 ? state.tower.explosiveRadius : 0,
-            chain: acd.isFamilyActive(state, 'storm') ? state.tower.chain : 0,
+            explosive: bullet.explosive || 0,
+            explosiveDamage: bullet.explosiveDamage,
             family: bullet.family
           });
+
+          if (bullet.effect === 'stormConduit') {
+            chainLightning(state, enemy, bullet.chain || 0);
+          }
 
           if (bullet.pierce > 0) {
             bullet.pierce--;
@@ -307,7 +371,9 @@
     if (!options.noText && (options.crit || remaining > state.tower.damage * 2.2)) {
       addFloatText(state, enemy.x, enemy.y - enemy.radius - 12, options.crit ? 'CRIT' : Math.round(remaining), options.crit ? '#d9a6ff' : '#eafcff', options.crit ? 15 : 11);
     }
-    if (options.explosive) explode(state, enemy.x, enemy.y, options.explosive, state.tower.damage * state.tower.explosive, '#b36cff', false, enemy.id);
+    if (options.explosive) {
+      explode(state, enemy.x, enemy.y, options.explosive, options.explosiveDamage || state.tower.damage * state.tower.explosive, '#b36cff', false, enemy.id, options.family);
+    }
     if (options.chain) chainLightning(state, enemy, options.chain);
     if (enemy.hp <= 0) killEnemy(state, enemy, true);
   }
@@ -327,7 +393,7 @@
     }
   }
 
-  function explode(state, x, y, radius, damage, color, harmsTower, ignoreId) {
+  function explode(state, x, y, radius, damage, color, harmsTower, ignoreId, family) {
     state.particles.push({ type: 'ring', x, y, r: 2, max: radius, life: 0.35, maxLife: 0.35, color });
     burst(state, x, y, 18, color, 1.8);
     acd.playSound(state, 'blast', radius > 58 ? 1.45 : 1);
@@ -336,7 +402,7 @@
       if (enemy.id === ignoreId) continue;
       const distance = Math.hypot(enemy.x - x, enemy.y - y);
       if (distance < radius + enemy.radius) {
-        damageEnemy(state, enemy, damage * (1 - distance / (radius + enemy.radius)) + damage * 0.25, { noText: true, source: 'explosion', family: 'mortar' });
+        damageEnemy(state, enemy, damage * (1 - distance / (radius + enemy.radius)) + damage * 0.25, { noText: true, source: 'explosion', family: family || 'mortar' });
       }
     }
 
@@ -346,11 +412,33 @@
     }
   }
 
+  function updateActiveMineProjectile(state, mine, dt) {
+    const outwardX = Number.isFinite(mine.outwardX) ? mine.outwardX : (mine.vx || 0);
+    const outwardY = Number.isFinite(mine.outwardY) ? mine.outwardY : (mine.vy || 0);
+    const magnitude = Math.hypot(outwardX, outwardY) || 1;
+    const directionX = outwardX / magnitude;
+    const directionY = outwardY / magnitude;
+    const currentSpeed = Math.hypot(mine.vx || 0, mine.vy || 0);
+    const speed = Math.max(mine.minProjectileSpeed || 0, mine.projectileSpeed || 0, currentSpeed);
+
+    mine.outwardX = directionX;
+    mine.outwardY = directionY;
+    mine.projectileSpeed = speed;
+    mine.vx = directionX * speed;
+    mine.vy = directionY * speed;
+    mine.x += mine.vx * dt;
+    mine.y += mine.vy * dt;
+    if (state.rng.random() < 0.3) sparkle(state, mine.x, mine.y, mine.color || acd.PALETTE.player.teal, 0.65);
+  }
+
   function updateMines(state, dt) {
     for (let i = state.mines.length - 1; i >= 0; i--) {
       const mine = state.mines[i];
       mine.life -= dt;
       mine.arm -= dt;
+      if (mine.activeProjectile) {
+        updateActiveMineProjectile(state, mine, dt);
+      }
 
       if (mine.pull && mine.arm <= 0) {
         for (const enemy of state.enemies) {
@@ -371,8 +459,8 @@
 
       if (mine.arm <= 0) {
         for (const enemy of state.enemies) {
-          if (Math.hypot(enemy.x - mine.x, enemy.y - mine.y) < enemy.radius + 18) {
-            explode(state, mine.x, mine.y, 70, mine.power, '#b36cff');
+          if (Math.hypot(enemy.x - mine.x, enemy.y - mine.y) < enemy.radius + (mine.activeProjectile ? mine.radius + 4 : 18)) {
+            explode(state, mine.x, mine.y, mine.blastRadius || 70, mine.power, mine.color || '#b36cff', false, undefined, mine.family);
             state.mines.splice(i, 1);
             break;
           }
@@ -427,6 +515,28 @@
     }
   }
 
+  function dropShardOrbs(state, x, y, amount) {
+    const count = Math.min(5, Math.max(1, Math.round(amount / 4)));
+    for (let i = 0; i < count; i++) {
+      const orbX = x + state.rng.range(16, -16);
+      const orbY = y + state.rng.range(16, -16);
+      const dx = state.center.x - orbX;
+      const dy = state.center.y - orbY;
+      const distance = Math.hypot(dx, dy) || 1;
+      const tangent = state.rng.range(28, -28);
+      const inwardSpeed = state.rng.range(118, 78);
+
+      state.shardOrbs.push({
+        x: orbX,
+        y: orbY,
+        value: amount / count,
+        vx: (dx / distance) * inwardSpeed + (-dy / distance) * tangent,
+        vy: (dy / distance) * inwardSpeed + (dx / distance) * tangent,
+        life: 13
+      });
+    }
+  }
+
   function collectXP(state, amount) {
     const tower = state.tower;
     tower.xp += amount;
@@ -467,6 +577,32 @@
     }
   }
 
+  function updateShardOrbs(state, dt) {
+    for (let i = state.shardOrbs.length - 1; i >= 0; i--) {
+      const orb = state.shardOrbs[i];
+      orb.life -= dt;
+      const dx = state.center.x - orb.x;
+      const dy = state.center.y - orb.y;
+      const distance = Math.hypot(dx, dy) || 1;
+
+      const pull = distance < 76 || orb.life < 3 ? 330 : 205;
+      orb.vx += (dx / distance) * pull * dt;
+      orb.vy += (dy / distance) * pull * dt;
+
+      orb.vx *= 0.98;
+      orb.vy *= 0.98;
+      orb.x += orb.vx * dt;
+      orb.y += orb.vy * dt;
+
+      if (distance < 34 || orb.life <= 0) {
+        state.tower.arcaneShards = (state.tower.arcaneShards || 0) + orb.value;
+        acd.playSound(state, 'xp', Math.min(1.35, 0.85 + orb.value / 10));
+        sparkle(state, state.center.x + state.rng.range(28, -28), state.center.y + state.rng.range(28, -28), acd.PALETTE.player.teal, 1);
+        state.shardOrbs.splice(i, 1);
+      }
+    }
+  }
+
   function updateParticles(state, dt) {
     for (let i = state.particles.length - 1; i >= 0; i--) {
       const particle = state.particles[i];
@@ -476,6 +612,9 @@
         particle.y += particle.vy * dt;
         particle.vx *= 0.95;
         particle.vy *= 0.95;
+      }
+      if (particle.type === 'trail') {
+        particle.size *= 0.94;
       }
       if (particle.type === 'ring') particle.r += (particle.max - particle.r) * 7 * dt;
       if (particle.life <= 0) state.particles.splice(i, 1);
@@ -506,6 +645,7 @@
 
     if (!state || state.mode !== 'playing') {
       if (state) {
+        updateShardOrbs(state, step);
         updateParticles(state, step);
         updateFloatTexts(state, step);
       }
@@ -537,6 +677,7 @@
     updateEarlySafety(state, step);
     updateBullets(state, step);
     updateMines(state, step);
+    updateShardOrbs(state, step);
     updateXp(state, step);
     updateParticles(state, step);
     updateFloatTexts(state, step);
@@ -546,6 +687,7 @@
 
   acd.addFloatText = addFloatText;
   acd.sparkle = sparkle;
+  acd.bulletTrail = bulletTrail;
   acd.burst = burst;
   acd.dronePos = dronePos;
   acd.findTarget = findTarget;
@@ -559,9 +701,12 @@
   acd.damageEnemy = damageEnemy;
   acd.chainLightning = chainLightning;
   acd.explode = explode;
+  acd.updateActiveMineProjectile = updateActiveMineProjectile;
   acd.killEnemy = killEnemy;
   acd.dropXp = dropXp;
+  acd.dropShardOrbs = dropShardOrbs;
   acd.collectXP = collectXP;
+  acd.updateShardOrbs = updateShardOrbs;
   acd.triggerSafetyPulse = triggerSafetyPulse;
   acd.updateParticles = updateParticles;
   acd.updateFloatTexts = updateFloatTexts;

@@ -83,11 +83,29 @@
     return !!upgrade && upgrade.kind === 'scaling' && !!acd.WEAPON_FAMILIES[upgrade.family];
   }
 
+  function normalDraftPool(state) {
+    return acd.UPGRADES.filter(upgrade => (
+      upgrade.kind !== 'relic'
+      && upgrade.draft !== false
+      && !isWeaponScalingUpgrade(upgrade)
+      && isUpgradeUseful(state, upgrade)
+    ));
+  }
+
   function generateRelicChoices(state) {
     const choices = [];
     const used = new Set();
     let pool = acd.RELICS.filter(upgrade => isUpgradeUseful(state, upgrade));
 
+    while (choices.length < 3 && pool.length > 0) {
+      const upgrade = weightedUpgradePick(state, pool);
+      if (!upgrade || used.has(upgrade.id)) break;
+      used.add(upgrade.id);
+      choices.push(choiceFromUpgrade(state, upgrade));
+      pool = pool.filter(next => !used.has(next.id));
+    }
+
+    pool = normalDraftPool(state).filter(upgrade => !used.has(upgrade.id));
     while (choices.length < 3 && pool.length > 0) {
       const upgrade = weightedUpgradePick(state, pool);
       if (!upgrade || used.has(upgrade.id)) break;
@@ -105,12 +123,7 @@
 
     const choices = [];
     const used = new Set();
-    let pool = acd.UPGRADES.filter(upgrade => (
-      upgrade.kind !== 'relic'
-      && upgrade.draft !== false
-      && !isWeaponScalingUpgrade(upgrade)
-      && isUpgradeUseful(state, upgrade)
-    ));
+    let pool = normalDraftPool(state);
 
     while (choices.length < 3 && pool.length > 0) {
       const directCount = choices.filter(choice => ['power', 'weapon', 'capstone', 'turret'].includes(choice.role)).length;
@@ -147,7 +160,7 @@
     const mult = upgrade.kind === 'relic' ? rarity.mult * relicPowerScale(state) : rarity.mult;
     const previousFireRate = state.tower.fireRate;
     upgrade.apply(state, mult);
-    if (state.tower.fireRate !== previousFireRate && acd.clampRailgunFireTimer) {
+    if ((state.tower.fireRate !== previousFireRate || upgrade.id === 'railgunCadence') && acd.clampRailgunFireTimer) {
       acd.clampRailgunFireTimer(state);
     }
     state.tower.upgradeCounts[upgrade.id] = (state.tower.upgradeCounts[upgrade.id] || 0) + 1;
@@ -184,13 +197,16 @@
     const tower = state.tower;
     const tags = [];
 
-    if (acd.hasEvolution(state, 'railgun', 'phaseLance') || acd.hasEvolution(state, 'railgun', 'starSplitter') || tower.projectiles >= 4) tags.push('Star Rail Core');
+    if (acd.hasEvolution(state, 'railgun', 'phaseLance') || acd.hasEvolution(state, 'railgun', 'starSplitter') || tower.pierce >= 2) tags.push('Star Rail Core');
     if (acd.hasEvolution(state, 'laser', 'splitBeam') || tower.laser > 7) tags.push('Prism Leyline');
     if (acd.hasEvolution(state, 'drones', 'guardianSwarm') || tower.droneCount >= 2) tags.push('Familiar Swarm');
     if (acd.hasEvolution(state, 'mines', 'singularityMines') || tower.mineLayer > 1) tags.push('Rune Minefield');
     if (acd.hasEvolution(state, 'aura', 'arcaneFortress') || tower.flameRing > 7 || tower.slowField > 0.2) tags.push('Arcane Fortress');
     if (acd.hasEvolution(state, 'sniper', 'glassStar') || tower.sniper > 1) tags.push('Glass Star Cannon');
     if (acd.hasEvolution(state, 'storm', 'thunderWeb') || tower.chain >= 2) tags.push('Thunder Web');
+    if (acd.hasEvolution(state, 'burstOdin', 'sixfold') || tower.burstOdinProjectiles >= 5) tags.push('Burst Odin');
+    if (acd.hasEvolution(state, 'nebulaCloud', 'lingeringNebula') || tower.nebulaCloud > 1) tags.push('Nebula Cloud');
+    if (acd.hasEvolution(state, 'nPulse', 'clusterPulse') || tower.nPulseCount > 1) tags.push('N-Pulse Array');
     if (acd.hasEvolution(state, 'chakram', 'blackMoon') || tower.chakram > 1) tags.push('Black Moon Reactor');
     if (acd.hasEvolution(state, 'blades', 'infernoHoning') || acd.hasEvolution(state, 'blades', 'cryoSerrations') || tower.blades > 1) tags.push('Deathwheel Halo');
     if (acd.hasEvolution(state, 'mortar', 'prismCataclysm') || tower.mortar > 1) tags.push('Prism Cataclysm');
