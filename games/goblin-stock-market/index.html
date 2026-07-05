@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Goblin Stock Market</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="game-shell" id="goblin-stock-market">
+        <header class="top-bar">
+            <div class="brand-block">
+                <div class="brand-mark">GSM</div>
+                <div>
+                    <h1>Goblin Stock Market</h1>
+                    <p>Buy low, sell when the bazaar gets weird.</p>
+                </div>
+            </div>
+            <div class="status-grid" aria-label="Run status">
+                <div class="stat-tile">
+                    <span>Day</span>
+                    <strong id="day-count">1 / 30</strong>
+                </div>
+                <div class="stat-tile">
+                    <span>Phase</span>
+                    <strong id="phase-count">Scrappy Stall</strong>
+                </div>
+                <div class="stat-tile">
+                    <span>Gold</span>
+                    <strong id="gold-count">120g</strong>
+                </div>
+                <div class="stat-tile">
+                    <span>Net Worth</span>
+                    <strong id="net-worth-count">120g</strong>
+                </div>
+                <div class="stat-tile">
+                    <span>Satchel</span>
+                    <strong id="capacity-count">0 / 12</strong>
+                </div>
+                <div class="stat-tile">
+                    <span>Legal Heat</span>
+                    <strong id="heat-count">0</strong>
+                </div>
+            </div>
+        </header>
+
+        <main class="market-layout">
+            <section class="left-column" aria-label="Market board">
+                <section class="tutorial-panel" id="tutorial-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <span class="eyebrow">Beginner Lesson</span>
+                            <h2 id="tutorial-title">Read the price tag first</h2>
+                        </div>
+                        <button class="ghost-btn" id="dismiss-tutorial-btn" type="button">Dismiss</button>
+                    </div>
+                    <p id="tutorial-body"></p>
+                    <p class="hint-line" id="tutorial-hint"></p>
+                </section>
+
+                <section class="panel market-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <span class="eyebrow">Bazaar Goods</span>
+                            <h2>Market Stalls</h2>
+                        </div>
+                        <span class="market-note">Green means the price rose today. Red means it fell.</span>
+                    </div>
+                    <div class="goods-grid" id="goods-list"></div>
+                </section>
+            </section>
+
+            <section class="middle-column" aria-label="Trading controls">
+                <section class="panel trade-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <span class="eyebrow">Trade Desk</span>
+                            <h2 id="selected-good-name">Cursed Socks</h2>
+                        </div>
+                        <span class="risk-pill" id="selected-good-risk">Low Risk</span>
+                    </div>
+                    <p class="good-flavor" id="selected-good-flavor"></p>
+                    <canvas id="price-chart" width="480" height="180" aria-label="Price history chart"></canvas>
+                    <div class="trade-details">
+                        <div>
+                            <span>Current Price</span>
+                            <strong id="selected-good-price">8g</strong>
+                        </div>
+                        <div>
+                            <span>You Own</span>
+                            <strong id="selected-good-owned">0</strong>
+                        </div>
+                        <div>
+                            <span>Supply</span>
+                            <strong id="selected-good-supply">50</strong>
+                        </div>
+                        <div>
+                            <span>Demand</span>
+                            <strong id="selected-good-demand">46</strong>
+                        </div>
+                        <div>
+                            <span>Market Share</span>
+                            <strong id="selected-good-share">0%</strong>
+                        </div>
+                    </div>
+                    <p class="reason-line" id="selected-good-reason"></p>
+                    <label class="quantity-label" for="trade-quantity">Quantity</label>
+                    <div class="trade-row">
+                        <input id="trade-quantity" type="number" min="1" max="99" value="1" inputmode="numeric">
+                        <button class="primary-btn" id="buy-btn" type="button">Buy</button>
+                        <button class="secondary-btn" id="sell-btn" type="button">Sell</button>
+                    </div>
+                    <div class="preview-line" id="trade-preview"></div>
+                    <div class="action-message" id="action-message" role="status" aria-live="polite"></div>
+                    <div class="day-actions">
+                        <button class="secondary-btn" id="end-day-btn" type="button">End Market Day</button>
+                        <button class="danger-btn" id="panic-btn" type="button">Panic Undo</button>
+                    </div>
+                </section>
+
+                <section class="panel company-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <span class="eyebrow">Company Mischief</span>
+                            <h2>Market Control</h2>
+                        </div>
+                    </div>
+                    <p class="empty-line" id="company-status"></p>
+                    <label class="quantity-label" for="dump-quantity">Dump Quantity</label>
+                    <div class="trade-row">
+                        <input id="dump-quantity" type="number" min="1" max="99" value="1" inputmode="numeric">
+                        <button class="secondary-btn" id="scarcity-btn" type="button">Hide Supply</button>
+                        <button class="danger-btn" id="dump-btn" type="button">Dump Goods</button>
+                    </div>
+                    <div class="action-message" id="market-action-message" role="status" aria-live="polite"></div>
+                </section>
+
+                <section class="panel upgrade-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <span class="eyebrow">Useful Junk</span>
+                            <h2>Company Upgrades</h2>
+                        </div>
+                    </div>
+                    <div class="upgrade-list" id="upgrade-list"></div>
+                </section>
+            </section>
+
+            <aside class="right-column" aria-label="News and contracts">
+                <section class="panel rumor-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <span class="eyebrow">Tomorrow Maybe</span>
+                            <h2>Rumor Mill</h2>
+                        </div>
+                    </div>
+                    <div class="rumor-list" id="rumor-list"></div>
+                </section>
+
+                <section class="panel contract-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <span class="eyebrow">Locked Price</span>
+                            <h2>Goblin Contracts</h2>
+                        </div>
+                    </div>
+                    <div class="contract-list" id="contract-list"></div>
+                </section>
+
+                <section class="panel retirement-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <span class="eyebrow">Endgame</span>
+                            <h2>Retirement Ledger</h2>
+                        </div>
+                    </div>
+                    <div class="retirement-list" id="retirement-list"></div>
+                    <button class="primary-btn" id="retire-btn" type="button">Retire Now</button>
+                </section>
+
+                <section class="panel rival-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <span class="eyebrow">Late Rivals</span>
+                            <h2>Rival Traders</h2>
+                        </div>
+                    </div>
+                    <div class="rival-list" id="rival-list"></div>
+                </section>
+
+                <section class="panel black-market-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <span class="eyebrow">Forbidden Stalls</span>
+                            <h2>Black Market</h2>
+                        </div>
+                    </div>
+                    <div class="black-market-list" id="black-market-list"></div>
+                </section>
+
+                <section class="panel news-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <span class="eyebrow">Fake News, Real Prices</span>
+                            <h2>Bazaar News</h2>
+                        </div>
+                    </div>
+                    <ol class="news-list" id="news-list"></ol>
+                </section>
+            </aside>
+        </main>
+
+        <section class="end-screen hidden" id="end-screen" aria-live="polite">
+            <div class="end-card">
+                <span class="eyebrow">Run Complete</span>
+                <h2>Final Bazaar Report</h2>
+                <div id="end-summary"></div>
+                <button class="primary-btn" id="new-run-btn" type="button">Start New Run</button>
+            </div>
+        </section>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script src="js/market.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>

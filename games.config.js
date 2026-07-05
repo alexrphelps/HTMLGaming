@@ -330,6 +330,23 @@ window.GAMEHUB_GAMES = [
         libraryList: 'polished'
     },
     {
+        folder: 'goblin-stock-market',
+        name: 'Goblin Stock Market',
+        description: 'Buy and sell ridiculous fantasy goods while fake bazaar news teaches supply, demand, risk, and profit in plain language.',
+        category: 'Simulation',
+        difficulty: 'Easy',
+        icon: 'GSM',
+        tags: ['simulation', 'economy', 'trading', 'fantasy', 'beginner-friendly'],
+        author: 'GameHub',
+        estimatedPlayTime: 12,
+        aiEffortRating: 4,
+        defaultRating: 2,
+        input: 'Mouse',
+        rendering: 'HTML/CSS + Canvas',
+        saveSupport: 'None',
+        libraryList: 'ai-slope'
+    },
+    {
         folder: 'the_gravity_locksmith',
         name: 'The Gravity Locksmith',
         description: 'Break into impossible sky-vaults by stealing the direction of falling. Flip gravity, dodge spikes, outrun the shadow.',
