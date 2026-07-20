@@ -30,7 +30,7 @@
 
   function chakramRicochet(state) {
     const tower = state.tower;
-    return 2 + Math.floor(tower.chakram) + (tower.turretModes.chakram === 'crescentChakram' ? 2 : 0);
+    return Math.min(9, 2 + Math.floor(tower.chakram) + (tower.turretModes.chakram === 'crescentChakram' ? 2 : 0));
   }
 
   function chakramLife(state) {
@@ -158,6 +158,11 @@
     return state.camera;
   }
 
+  function openingDifficultyRamp(state) {
+    if (!state) return 1;
+    return acd.clamp((state.time - acd.OPENING.invulnerableSeconds) / 30, 0, 1);
+  }
+
   function openingProtectionState(state) {
     if (!state) return 'none';
     if (state.time < acd.OPENING.invulnerableSeconds) return 'invulnerable';
@@ -197,7 +202,8 @@
     const powerScore = Math.max(0, totalFamilyRank - 7) * 0.012
       + Math.max(0, ownedFamilies.length - 3) * 0.04
       + Math.max(0, talentRanks - 7) * 0.007
-      + relicCount * 0.025;
+      + relicCount * 0.025
+      + Math.max(0, state.tower.damage - 20) * 0.002;
 
     return 1 + Math.min(0.28, powerScore) * timeGate;
   }
@@ -240,6 +246,7 @@
   acd.nPulseCooldown = nPulseCooldown;
   acd.cameraProgressionTargets = cameraProgressionTargets;
   acd.updateCameraProgression = updateCameraProgression;
+  acd.openingDifficultyRamp = openingDifficultyRamp;
   acd.openingProtectionState = openingProtectionState;
   acd.pressureDisplay = pressureDisplay;
   acd.buildPressureScale = buildPressureScale;

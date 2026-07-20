@@ -86,11 +86,14 @@
       row.className = 'towerSystem';
       row.dataset.family = familyId;
 
+      const suppressed = !acd.isFamilyActive(state, familyId);
       const header = dom.towerStatsList.ownerDocument.createElement('div');
       header.className = 'towerSystemHeader';
       appendTextElement(header, 'b', '', familyConfig.name);
       appendTextElement(header, 'span', '', `LV ${acd.formatNumber(family.level, 1)}`);
+      if (suppressed) appendTextElement(header, 'span', 'towerSuppressed', 'SUPPRESSED');
       row.appendChild(header);
+      row.classList.toggle('suppressed', suppressed);
 
       appendTowerLine(row, 'Output', familyOutputLine(state, familyId));
       appendTowerLine(row, 'Modules', familyModuleLine(state, familyId));

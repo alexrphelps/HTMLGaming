@@ -19,6 +19,7 @@
   }
 
   function roman(value) {
+    if (value > 10) return `X+${value - 10}`;
     return ROMANS[Math.min(10, value)] || String(value);
   }
 

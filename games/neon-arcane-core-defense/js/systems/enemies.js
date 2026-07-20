@@ -50,9 +50,9 @@
     if (time > 135) weights.push(['harbinger', Math.max(0, (time - 126) / 90)]);
     if (time > 102 && mutationLevel(state, 'shields')) weights.push(['shieldbearer', 10]);
     if (time > 108 && mutationLevel(state, 'regen')) weights.push(['healer', 9]);
-    if (time > 116) weights.push(['blink', Math.max(0, (time - 106) / 36)]);
+    if (time > 120) weights.push(['blink', Math.max(0, (time - 106) / 36)]);
     if (time > 120 && mutationLevel(state, 'hexproofStrain')) weights.push(['hexproof', 12]);
-    if (time > 96 && mutationLevel(state, 'fractureBloom')) weights.push(['carrier', 12]);
+    if (time > 96 && mutationLevel(state, 'fractureBloom')) { weights.push(['carrier', 12]); weights.push(['splitter', 10]); }
     if (mutationLevel(state, 'splitters') && time > 70) weights.push(['splitter', 14]);
     if (mutationLevel(state, 'shieldChoir') && time > 95) weights.push(['warden', 12]);
 
@@ -67,31 +67,25 @@
     return 'basic';
   }
 
+  function pickEdgePoint(state, margin) {
+    const bounds = visibleWorldBounds(state, margin);
+    const side = state.rng.int(4);
+
+    if (side === 0) return { x: state.rng.range(bounds.right, bounds.left), y: bounds.top };
+    if (side === 1) return { x: bounds.right, y: state.rng.range(bounds.bottom, bounds.top) };
+    if (side === 2) return { x: state.rng.range(bounds.right, bounds.left), y: bounds.bottom };
+    return { x: bounds.left, y: state.rng.range(bounds.bottom, bounds.top) };
+  }
+
   function spawnEnemy(state, type, opts) {
     const spawnType = type || pickWeightedType(state);
     const options = opts || {};
     if (state.time < acd.OPENING.protectedSeconds && acd.OPENING.forbiddenEnemies.includes(spawnType)) {
       return spawnEnemy(state, 'basic', options);
     }
-    const margin = 36;
-    const bounds = visibleWorldBounds(state, margin);
-    const side = state.rng.int(4);
-    let x;
-    let y;
-
-    if (side === 0) {
-      x = state.rng.range(bounds.right, bounds.left);
-      y = bounds.top;
-    } else if (side === 1) {
-      x = bounds.right;
-      y = state.rng.range(bounds.bottom, bounds.top);
-    } else if (side === 2) {
-      x = state.rng.range(bounds.right, bounds.left);
-      y = bounds.bottom;
-    } else {
-      x = bounds.left;
-      y = state.rng.range(bounds.bottom, bounds.top);
-    }
+    const edgePoint = pickEdgePoint(state, 36);
+    let x = edgePoint.x;
+    let y = edgePoint.y;
 
     if (options.x !== undefined) {
       x = options.x;
@@ -105,6 +99,7 @@
     const packBonus = mutationLevel(state, 'coordinatedPack') ? 1.08 : 1;
     const haste = mutationLevel(state, 'haste') ? 1.14 : 1;
     const armor = mutationLevel(state, 'armor') ? 1.17 : 1;
+    const rotatingBonus = mutationLevel(state, 'rotatingPressure') ? 1.06 : 1;
     const shielded = (mutationLevel(state, 'shields') || mutationLevel(state, 'shieldChoir')) && state.time > acd.OPENING.protectedSeconds ? 0.25 : 0;
     const enemy = {
       id: state.rng.id('enemy'),
@@ -114,7 +109,7 @@
       vx: 0,
       vy: 0,
       radius: base.radius,
-      speed: base.speed * haste * packBonus,
+      speed: base.speed * haste * packBonus * rotatingBonus,
       hp: base.hp * difficulty * armor,
       maxHp: base.hp * difficulty * armor,
       damage: (base.damage + state.threat * (base.boss ? 1.5 : spawnType === 'tank' ? 0.9 : spawnType === 'splitter' ? 0.75 : spawnType === 'swarm' ? 0.4 : 0.65)) * Math.sqrt(pressureScale),
@@ -185,7 +180,10 @@
       return;
     }
 
-    if (state.time < acd.OPENING.protectedSeconds) remaining *= 0.28;
+    if (state.time < 75) {
+      const ramp = acd.openingDifficultyRamp(state);
+      remaining *= 0.28 + 0.72 * ramp;
+    }
     if (mutationLevel(state, 'brittleRunes') && tower.shield <= 0) remaining *= 1.18;
 
     if (tower.shield > 0) {
@@ -275,9 +273,14 @@
         pressure += 4;
         enemy.touchTimer -= dt;
         if (enemy.touchTimer <= 0) {
+          const hadShield = state.tower.shield > 0;
           damageTower(state, enemy.damage);
           enemy.touchTimer = 0.55;
           acd.addFloatText(state, center.x + state.rng.range(38, -38), center.y + state.rng.range(38, -38), `-${Math.round(enemy.damage)}`, acd.PALETTE.enemy.red, 13);
+
+          if (hadShield && mutationLevel(state, 'leeching')) {
+            enemy.hp = Math.min(enemy.maxHp, enemy.hp + enemy.damage * 0.3);
+          }
 
           if (mutationLevel(state, 'exploders') && !acd.ENEMY_TYPES[enemy.type].boss && state.rng.random() < 0.15) {
             acd.explode(state, enemy.x, enemy.y, 46, enemy.damage * 1.4, acd.PALETTE.enemy.red, true);
@@ -294,6 +297,7 @@
   acd.mutationLevel = mutationLevel;
   acd.syncDrones = syncDrones;
   acd.visibleWorldBounds = visibleWorldBounds;
+  acd.pickEdgePoint = pickEdgePoint;
   acd.pickWeightedType = pickWeightedType;
   acd.spawnEnemy = spawnEnemy;
   acd.damageTower = damageTower;

@@ -79,15 +79,10 @@
     return !!state && !!state.tower && state.tower.level > 1 && state.tower.level % 5 === 0;
   }
 
-  function isWeaponScalingUpgrade(upgrade) {
-    return !!upgrade && upgrade.kind === 'scaling' && !!acd.WEAPON_FAMILIES[upgrade.family];
-  }
-
   function normalDraftPool(state) {
     return acd.UPGRADES.filter(upgrade => (
       upgrade.kind !== 'relic'
       && upgrade.draft !== false
-      && !isWeaponScalingUpgrade(upgrade)
       && isUpgradeUseful(state, upgrade)
     ));
   }
@@ -219,7 +214,6 @@
   acd.rarityColor = rarityColor;
   acd.rollRarity = rollRarity;
   acd.isRelicLevel = isRelicLevel;
-  acd.isWeaponScalingUpgrade = isWeaponScalingUpgrade;
   acd.relicPowerScale = relicPowerScale;
   acd.isUpgradeUseful = isUpgradeUseful;
   acd.generateRelicChoices = generateRelicChoices;

@@ -368,7 +368,7 @@
     }
     state.totalDamageDealt = (state.totalDamageDealt || 0) + Math.max(0, dealt);
     recordFamilyDamage(state, options.family, Math.max(0, dealt));
-    if (!options.noText && (options.crit || remaining > state.tower.damage * 2.2)) {
+    if (!options.noText) {
       addFloatText(state, enemy.x, enemy.y - enemy.radius - 12, options.crit ? 'CRIT' : Math.round(remaining), options.crit ? '#d9a6ff' : '#eafcff', options.crit ? 15 : 11);
     }
     if (options.explosive) {
@@ -477,6 +477,12 @@
     if (enemy.type === 'splitter') {
       for (let i = 0; i < 3; i++) {
         acd.spawnEnemy(state, 'swarm', { x: enemy.x + state.rng.range(20, -20), y: enemy.y + state.rng.range(20, -20) });
+      }
+    }
+
+    if (enemy.type === 'carrier') {
+      for (let i = 0; i < 2; i++) {
+        acd.spawnEnemy(state, 'basic', { x: enemy.x + state.rng.range(24, -24), y: enemy.y + state.rng.range(24, -24) });
       }
     }
 
@@ -637,6 +643,15 @@
 
   function spawnWave(state, count) {
     const spawnCount = count || (1 + (state.time > 75 ? Math.floor(state.threat / 3) : 0) + (state.time > 55 ? acd.mutationLevel(state, 'swarm') : 0));
+
+    if (spawnCount > 1 && acd.mutationLevel(state, 'portalBloom') && acd.pickEdgePoint) {
+      const cluster = acd.pickEdgePoint(state, 36);
+      for (let i = 0; i < spawnCount; i++) {
+        acd.spawnEnemy(state, undefined, { x: cluster.x + state.rng.range(60, -60), y: cluster.y + state.rng.range(60, -60) });
+      }
+      return;
+    }
+
     for (let i = 0; i < spawnCount; i++) acd.spawnEnemy(state);
   }
 
@@ -664,7 +679,8 @@
       state.bossTimer = Math.max(48, 82 - state.threat * 1.7);
     }
 
-    const openingFactor = state.time < acd.OPENING.protectedSeconds ? 2.0 - state.time / 210 : 1;
+    const openingRamp = acd.openingDifficultyRamp(state);
+    const openingFactor = state.time < 75 ? (2.0 - state.time / 210) * (1 - openingRamp) + openingRamp : 1;
     const buildPressure = acd.buildPressureScale ? acd.buildPressureScale(state) : 1;
     const spawnInterval = Math.max(0.34, (1.55 - Math.max(0, state.time - 35) * 0.0024 - state.threat * 0.014) * openingFactor / Math.min(1.12, buildPressure));
     if (state.spawnTimer <= 0) {

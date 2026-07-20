@@ -150,7 +150,7 @@
       if (!target) return;
       state.beams.push({ x1: state.center.x, y1: state.center.y, x2: target.x, y2: target.y, life: 0.08, maxLife: 0.08, color: acd.PALETTE.player.purple, width: 2 + tower.laser * 0.12 });
       acd.playSound(state, 'beam', 0.55);
-      acd.damageEnemy(state, target, tower.laser * dt, { noText: true, source: 'laser', family: 'laser' });
+      acd.damageEnemy(state, target, (tower.laser + tower.damage * 0.08) * dt, { noText: true, source: 'laser', family: 'laser' });
       if (acd.hasEvolution(state, 'laser', 'splitBeam') || tower.turretModes.laser === 'latticeLaser') {
         const next = acd.nearestEnemy(state, target, 220, new Set([target.id]));
         if (next) {
@@ -160,7 +160,7 @@
       }
     },
     getOutputStats(state, helpers) {
-      return `Beam ${helpers.formatNumber(state.tower.laser, 1)} DPS${helpers.modeSuffix}`;
+      return `Beam ${helpers.formatNumber(state.tower.laser + state.tower.damage * 0.08, 1)} DPS${helpers.modeSuffix}`;
     }
   });
 
@@ -172,14 +172,14 @@
       for (const enemy of state.enemies) {
         const distance = Math.hypot(enemy.x - state.center.x, enemy.y - state.center.y);
         if (distance < ringRadius + enemy.radius) {
-          acd.damageEnemy(state, enemy, tower.flameRing * dt, { noText: true, source: 'flame', family: 'aura' });
+          acd.damageEnemy(state, enemy, (tower.flameRing + tower.damage * 0.06) * dt, { noText: true, source: 'flame', family: 'aura' });
           if (tower.turretModes.aura === 'cryoAura') enemy.slowTimer = Math.max(enemy.slowTimer || 0, 0.5);
           if (state.rng.random() < 0.12) acd.sparkle(state, enemy.x, enemy.y, tower.turretModes.aura === 'cryoAura' ? acd.PALETTE.player.blue : acd.PALETTE.player.purple);
         }
       }
     },
     getOutputStats(state, helpers) {
-      return `Ring ${helpers.formatNumber(state.tower.flameRing, 1)} DPS / slow ${helpers.formatNumber(state.tower.slowField * 100, 0)}%${helpers.modeSuffix}`;
+      return `Ring ${helpers.formatNumber(state.tower.flameRing + state.tower.damage * 0.06, 1)} DPS / slow ${helpers.formatNumber(state.tower.slowField * 100, 0)}%${helpers.modeSuffix}`;
     }
   });
 
