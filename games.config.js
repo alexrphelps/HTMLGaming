@@ -410,5 +410,23 @@ window.GAMEHUB_GAMES = [
         rendering: 'Canvas',
         saveSupport: 'Campaign',
         libraryList: 'ai-slope'
+    },
+    {
+        folder: 'atc_sim',
+        name: 'ATC Sim',
+        description: 'Work the tower at Ridgeport Regional: taxi departures, sequence arrivals, and keep the runway clear under the clock.',
+        category: 'Simulation',
+        difficulty: 'Hard',
+        icon: 'ATC',
+        tags: ['simulation', 'aviation', 'strategy', 'career', 'management'],
+        version: '0.1.0',
+        author: 'GameHub',
+        estimatedPlayTime: 20,
+        aiEffortRating: 5,
+        defaultRating: 3,
+        input: 'Mouse + Keyboard',
+        rendering: 'Canvas',
+        saveSupport: 'Local',
+        libraryList: 'ai-slope'
     }
 ];

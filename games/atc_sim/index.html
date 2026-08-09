@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ATC Sim</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="atc-app" id="atc-app">
+
+        <header class="app-bar">
+            <div class="app-identity">
+                <span class="app-name">ATC Sim</span>
+                <span class="app-facility">Ridgeport Regional &middot; Tower</span>
+            </div>
+            <div class="app-clock">
+                <span class="clock-value" id="sim-clock">09:12:00</span>
+                <span class="clock-scale" id="clock-scale">2&times;</span>
+            </div>
+            <div class="app-actions">
+                <button type="button" class="chrome-btn" id="pause-btn">Pause <kbd>Space</kbd></button>
+                <button type="button" class="chrome-btn" id="speed-btn">Speed <kbd>S</kbd></button>
+                <button type="button" class="chrome-btn" id="help-btn">Commands <kbd>?</kbd></button>
+            </div>
+        </header>
+
+        <section class="screen visible" id="briefing-screen" data-screen="briefing">
+            <div class="briefing-card">
+                <p class="briefing-eyebrow">Pre-shift briefing</p>
+                <h1 class="briefing-title" id="briefing-title">Ridgeport Tower</h1>
+                <p class="briefing-summary" id="briefing-summary"></p>
+
+                <div class="briefing-grid">
+                    <div class="briefing-block">
+                        <h2 class="briefing-heading">Weather</h2>
+                        <p class="briefing-text" id="briefing-weather"></p>
+                    </div>
+                    <div class="briefing-block">
+                        <h2 class="briefing-heading">Equipment</h2>
+                        <p class="briefing-text" id="briefing-equipment"></p>
+                    </div>
+                    <div class="briefing-block">
+                        <h2 class="briefing-heading">Staffing</h2>
+                        <p class="briefing-text" id="briefing-staffing"></p>
+                    </div>
+                </div>
+
+                <h2 class="briefing-heading">Objectives</h2>
+                <ul class="objective-list" id="objective-list"></ul>
+
+                <div class="briefing-actions">
+                    <button type="button" class="primary-btn" id="start-shift-btn">Take the position</button>
+                </div>
+
+                <p class="briefing-footnote">
+                    Click an aircraft or a strip to select it. Use the instruction buttons, or type
+                    shorthand such as <code>RDG412 TAXI 09</code> and press Enter.
+                    <kbd>Tab</kbd> cycles aircraft &middot; <kbd>/</kbd> jumps to the command line
+                    &middot; <kbd>?</kbd> lists every instruction.
+                </p>
+            </div>
+        </section>
+
+        <section class="screen" id="play-screen" data-screen="play">
+            <div class="play-grid">
+                <div class="scope-wrap">
+                    <canvas id="scope-canvas"></canvas>
+                </div>
+
+                <aside class="side-panel">
+                    <h2 class="panel-heading">Flight strips</h2>
+                    <div class="strip-board" id="strip-board"></div>
+                    <h2 class="panel-heading">Selected</h2>
+                    <div class="selected-panel" id="selected-panel"></div>
+                </aside>
+            </div>
+
+            <div class="command-bar">
+                <div class="command-row">
+                    <span class="command-prompt" id="command-prompt">no aircraft selected</span>
+                    <div class="command-buttons" id="command-buttons"></div>
+                </div>
+                <div class="command-args" id="command-args"></div>
+                <div class="command-entry">
+                    <label class="command-label" for="command-input">Instruction</label>
+                    <input type="text" class="command-input" id="command-input"
+                           placeholder="RDG412 TAXI 09" autocomplete="off" spellcheck="false">
+                </div>
+                <p class="command-feedback" id="command-feedback"></p>
+            </div>
+
+            <div class="comms-log" id="comms-log"></div>
+        </section>
+
+        <div class="help-panel" id="help-panel" hidden>
+            <div class="help-card">
+                <h2 class="help-title">Instructions</h2>
+                <ul class="help-list" id="help-list"></ul>
+                <p class="help-note">
+                    The callsign is optional when an aircraft is already selected.
+                    Altitudes may be typed in thousands &mdash; <code>CM 5</code> is 5,000 feet.
+                </p>
+                <button type="button" class="primary-btn" id="help-close-btn">Close</button>
+            </div>
+        </div>
+
+        <div class="toast" id="toast"></div>
+    </div>
+
+    <script src="js/namespace.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/core/rng.js"></script>
+    <script src="js/core/geo.js"></script>
+    <script src="js/core/clock.js"></script>
+    <script src="js/core/eventLog.js"></script>
+    <script src="js/data/aircraftTypes.js"></script>
+    <script src="js/data/airports.js"></script>
+    <script src="js/sim/aircraft.js"></script>
+    <script src="js/sim/world.js"></script>
+    <script src="js/commands/vocabulary.js"></script>
+    <script src="js/commands/parser.js"></script>
+    <script src="js/commands/pipeline.js"></script>
+    <script src="js/scenarios/schema.js"></script>
+    <script src="js/scenarios/tower_intro.js"></script>
+    <script src="js/render/towerView.js"></script>
+    <script src="js/ui/hud.js"></script>
+    <script src="js/ui/commandBar.js"></script>
+    <script src="js/input.js"></script>
+    <script src="js/game.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>

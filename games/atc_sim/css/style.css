@@ -1,0 +1,729 @@
+/* ATC Sim - Ridgeport Tower.
+   Palette is a night-shift control room: near-black slate, phosphor green for the ground,
+   sky blue for airborne traffic, and amber for anything the controller has committed to. */
+
+:root {
+    --backdrop: #070b10;
+    --backdrop-glow: #0e161f;
+    --panel: rgba(16, 24, 33, 0.92);
+    --panel-edge: rgba(96, 124, 154, 0.28);
+    --panel-edge-strong: rgba(120, 154, 190, 0.5);
+    --ink: #dde7f2;
+    --ink-dim: #8296ac;
+    --ink-faint: #5d6f83;
+    --amber: #f0b429;
+    --amber-soft: rgba(240, 180, 41, 0.14);
+    --green: #7fd4a8;
+    --sky: #8fd0ff;
+    --danger: #ff7a70;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background:
+        radial-gradient(circle at 50% 0%, var(--backdrop-glow) 0%, var(--backdrop) 68%),
+        var(--backdrop);
+    color: var(--ink);
+    font-family: "Segoe UI", "Trebuchet MS", system-ui, sans-serif;
+    /* The scope is dragged and tapped on touch devices; the browser must not treat those as
+       scroll or zoom gestures. */
+    touch-action: none;
+    overscroll-behavior: none;
+}
+
+.atc-app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    gap: 10px;
+    padding: 10px 12px 12px;
+}
+
+/* ---- App bar ------------------------------------------------------------------------ */
+
+.app-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex: 0 0 auto;
+    padding: 8px 14px;
+    background: var(--panel);
+    border: 1px solid var(--panel-edge);
+    border-radius: 8px;
+}
+
+.app-identity {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+}
+
+.app-name {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.app-facility {
+    font-size: 11px;
+    color: var(--ink-dim);
+}
+
+.app-clock {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+
+.clock-value {
+    font-family: "Consolas", "SF Mono", monospace;
+    font-size: 22px;
+    font-variant-numeric: tabular-nums;
+    color: var(--amber);
+}
+
+.clock-scale {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-dim);
+    letter-spacing: 0.08em;
+}
+
+.clock-scale.is-paused {
+    color: var(--danger);
+}
+
+.app-actions {
+    display: flex;
+    gap: 8px;
+}
+
+/* ---- Buttons ------------------------------------------------------------------------- */
+
+.chrome-btn,
+.primary-btn,
+.command-btn,
+.arg-chip,
+.strip {
+    font-family: inherit;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.chrome-btn {
+    padding: 6px 10px;
+    font-size: 11px;
+    color: var(--ink-dim);
+    background: transparent;
+    border: 1px solid var(--panel-edge);
+}
+
+.chrome-btn:hover {
+    color: var(--ink);
+    border-color: var(--panel-edge-strong);
+}
+
+.primary-btn {
+    padding: 10px 20px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #10161d;
+    background: var(--amber);
+    border: 1px solid var(--amber);
+}
+
+.primary-btn:hover {
+    background: #ffc94d;
+}
+
+kbd {
+    font-family: "Consolas", monospace;
+    font-size: 9px;
+    padding: 1px 4px;
+    margin-left: 4px;
+    color: var(--ink-faint);
+    border: 1px solid var(--panel-edge);
+    border-radius: 3px;
+}
+
+code {
+    font-family: "Consolas", monospace;
+    font-size: 0.92em;
+    color: var(--amber);
+}
+
+/* ---- Screens ------------------------------------------------------------------------- */
+
+/* Exactly one screen is `.visible`; the visible one absorbs the app's leftover height, which
+   is what gives the scope canvas something definite to size against. */
+.screen {
+    display: none;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+}
+
+.screen.visible {
+    display: flex;
+}
+
+/* ---- Briefing ------------------------------------------------------------------------- */
+
+#briefing-screen {
+    overflow-y: auto;
+    align-items: center;
+    justify-content: center;
+}
+
+.briefing-card {
+    width: min(760px, 100%);
+    padding: 26px 30px 22px;
+    background: var(--panel);
+    border: 1px solid var(--panel-edge);
+    border-radius: 10px;
+}
+
+.briefing-eyebrow {
+    margin: 0 0 4px;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--amber);
+}
+
+.briefing-title {
+    margin: 0 0 10px;
+    font-size: 24px;
+    font-weight: 600;
+}
+
+.briefing-summary {
+    margin: 0 0 20px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--ink-dim);
+}
+
+.briefing-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.briefing-heading {
+    margin: 0 0 6px;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+}
+
+.briefing-text {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--ink);
+}
+
+.objective-list {
+    margin: 0 0 22px;
+    padding-left: 18px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--ink);
+}
+
+.briefing-actions {
+    display: flex;
+    justify-content: flex-start;
+    margin-bottom: 18px;
+}
+
+.briefing-footnote {
+    margin: 0;
+    padding-top: 14px;
+    border-top: 1px solid var(--panel-edge);
+    font-size: 11px;
+    line-height: 1.7;
+    color: var(--ink-faint);
+}
+
+/* ---- Play layout ----------------------------------------------------------------------- */
+
+.play-grid {
+    display: flex;
+    gap: 10px;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.scope-wrap {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    background: #070b10;
+    border: 1px solid var(--panel-edge);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+#scope-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+}
+
+.side-panel {
+    flex: 0 0 250px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+    padding: 10px;
+    background: var(--panel);
+    border: 1px solid var(--panel-edge);
+    border-radius: 8px;
+    overflow-y: auto;
+}
+
+.panel-heading {
+    margin: 4px 0 2px;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+}
+
+/* ---- Flight strips ---------------------------------------------------------------------- */
+
+.strip-board {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.strip {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    gap: 1px 8px;
+    padding: 6px 8px;
+    text-align: left;
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--panel-edge);
+    border-left: 3px solid var(--green);
+}
+
+.strip-arrival {
+    border-left-color: var(--sky);
+}
+
+.strip:hover {
+    background: rgba(255, 255, 255, 0.07);
+}
+
+.strip.is-selected {
+    border-color: var(--amber);
+    border-left-color: var(--amber);
+    background: var(--amber-soft);
+}
+
+.strip-callsign {
+    font-family: "Consolas", monospace;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.strip-type {
+    font-size: 10px;
+    color: var(--ink-faint);
+    text-align: right;
+}
+
+.strip-status {
+    font-size: 11px;
+    color: var(--ink-dim);
+}
+
+.strip-detail {
+    font-family: "Consolas", monospace;
+    font-size: 10px;
+    color: var(--ink-faint);
+    text-align: right;
+}
+
+.strip-empty,
+.panel-hint,
+.command-empty {
+    margin: 4px 0;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--ink-faint);
+}
+
+/* ---- Selected panel ---------------------------------------------------------------------- */
+
+.selected-panel {
+    padding: 8px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--panel-edge);
+    border-radius: 6px;
+}
+
+.panel-title {
+    margin: 0;
+    font-family: "Consolas", monospace;
+    font-size: 15px;
+    color: var(--amber);
+}
+
+.panel-subtitle {
+    margin: 2px 0 8px;
+    font-size: 10px;
+    color: var(--ink-faint);
+}
+
+.detail-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 0;
+    font-size: 11px;
+}
+
+.detail-label {
+    color: var(--ink-faint);
+}
+
+.detail-value {
+    font-family: "Consolas", monospace;
+    color: var(--ink);
+}
+
+/* ---- Command bar ------------------------------------------------------------------------- */
+
+.command-bar {
+    flex: 0 0 auto;
+    padding: 8px 10px;
+    background: var(--panel);
+    border: 1px solid var(--panel-edge);
+    border-radius: 8px;
+}
+
+.command-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.command-prompt {
+    flex: 0 0 auto;
+    padding: 5px 8px;
+    font-family: "Consolas", monospace;
+    font-size: 12px;
+    color: var(--ink-faint);
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 5px;
+}
+
+.command-prompt.is-active {
+    color: var(--amber);
+    background: var(--amber-soft);
+}
+
+.command-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    flex: 1 1 auto;
+}
+
+.command-btn {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 5px 9px;
+    font-size: 11px;
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--panel-edge);
+}
+
+.command-btn:hover {
+    border-color: var(--panel-edge-strong);
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.command-btn.is-expanded {
+    border-color: var(--amber);
+    background: var(--amber-soft);
+}
+
+/* The shorthand rides along on every button so the typed path is learned by osmosis. */
+.command-btn-hint {
+    font-family: "Consolas", monospace;
+    font-size: 9px;
+    color: var(--ink-faint);
+}
+
+.command-args:empty {
+    display: none;
+}
+
+.arg-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 6px 8px;
+    background: rgba(240, 180, 41, 0.07);
+    border: 1px dashed rgba(240, 180, 41, 0.35);
+    border-radius: 6px;
+}
+
+.arg-caption {
+    font-size: 11px;
+    color: var(--amber);
+}
+
+.arg-chip {
+    padding: 3px 9px;
+    font-family: "Consolas", monospace;
+    font-size: 11px;
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--panel-edge);
+}
+
+.arg-chip:hover {
+    border-color: var(--amber);
+    background: var(--amber-soft);
+}
+
+.arg-hint {
+    font-size: 10px;
+    color: var(--ink-faint);
+}
+
+.command-entry {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 7px;
+}
+
+.command-label {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+}
+
+.command-input {
+    flex: 1 1 auto;
+    padding: 7px 10px;
+    font-family: "Consolas", monospace;
+    font-size: 13px;
+    color: var(--ink);
+    background: rgba(0, 0, 0, 0.45);
+    border: 1px solid var(--panel-edge);
+    border-radius: 5px;
+}
+
+.command-input:focus {
+    outline: none;
+    border-color: var(--amber);
+}
+
+.command-input::placeholder {
+    color: var(--ink-faint);
+}
+
+.command-feedback {
+    min-height: 15px;
+    margin: 6px 0 0;
+    font-size: 11px;
+    color: var(--ink-faint);
+}
+
+.command-feedback.is-ok {
+    color: var(--green);
+}
+
+.command-feedback.is-error {
+    color: var(--danger);
+}
+
+/* ---- Comms log --------------------------------------------------------------------------- */
+
+.comms-log {
+    flex: 0 0 116px;
+    overflow-y: auto;
+    padding: 8px 10px;
+    background: var(--panel);
+    border: 1px solid var(--panel-edge);
+    border-radius: 8px;
+}
+
+.log-line {
+    display: flex;
+    gap: 10px;
+    margin: 0 0 2px;
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+.log-time {
+    flex: 0 0 auto;
+    font-family: "Consolas", monospace;
+    font-size: 10px;
+    color: var(--ink-faint);
+}
+
+.log-transmission .log-message {
+    color: var(--amber);
+}
+
+.log-readback .log-message {
+    color: var(--ink);
+}
+
+.log-flight .log-message {
+    color: var(--ink-dim);
+    font-style: italic;
+}
+
+.log-rejection .log-message,
+.log-alert .log-message {
+    color: var(--danger);
+}
+
+.log-note .log-message {
+    color: var(--sky);
+}
+
+/* ---- Help panel --------------------------------------------------------------------------- */
+
+.help-panel {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(4, 7, 11, 0.82);
+    z-index: 40;
+}
+
+.help-panel[hidden] {
+    display: none;
+}
+
+.help-card {
+    width: min(520px, 100%);
+    max-height: 80vh;
+    overflow-y: auto;
+    padding: 22px 24px;
+    background: var(--panel);
+    border: 1px solid var(--panel-edge-strong);
+    border-radius: 10px;
+}
+
+.help-title {
+    margin: 0 0 14px;
+    font-size: 16px;
+}
+
+.help-list {
+    margin: 0 0 14px;
+    padding: 0;
+    list-style: none;
+}
+
+.help-list li {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(96, 124, 154, 0.12);
+}
+
+.help-syntax {
+    flex: 0 0 132px;
+    font-size: 11px;
+    color: var(--amber);
+}
+
+.help-label {
+    font-size: 12px;
+    color: var(--ink-dim);
+}
+
+.help-note {
+    margin: 0 0 16px;
+    font-size: 11px;
+    line-height: 1.6;
+    color: var(--ink-faint);
+}
+
+/* ---- Toast -------------------------------------------------------------------------------- */
+
+.toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translate(-50%, 12px);
+    padding: 9px 16px;
+    font-size: 12px;
+    color: var(--ink);
+    background: rgba(20, 29, 39, 0.96);
+    border: 1px solid var(--panel-edge-strong);
+    border-radius: 6px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    z-index: 50;
+}
+
+.toast.is-visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+.toast-error {
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+/* ---- Narrow layouts ------------------------------------------------------------------------ */
+
+@media (max-width: 900px) {
+    .play-grid {
+        flex-direction: column;
+    }
+
+    .side-panel {
+        flex: 0 0 auto;
+        max-height: 190px;
+    }
+
+    .comms-log {
+        flex: 0 0 86px;
+    }
+}

@@ -1,0 +1,179 @@
+(function initAtcSimScenarioSchema(root) {
+  'use strict';
+
+  const AtcSim = root.AtcSim;
+
+  // One scenario format for the whole game.
+  //
+  // Academy lessons (Phase 2), career shifts (Phase 3), the escalating-complexity modules
+  // (Phase 6) and anything the scenario editor exports (Phase 8) are all this same object. That
+  // is deliberate: defining it once, now, means the editor later is a UI over an existing format
+  // instead of a second format that has to be kept in step.
+  //
+  // Shape:
+  // {
+  //   id, title, discipline, tier,
+  //   airport, activeRunway, wind: { directionDeg, speedKt },
+  //   seed,
+  //   briefing: { summary, weather, equipment, staffing, objectives: [] },
+  //   durationSeconds,          // 0 = runs until the traffic is done
+  //   traffic: [ { callsign, type, flight, spawnAt, gate, runway, finalDistanceNm, ... } ],
+  //   injects: [ { at, type, payload } ],   // the Section 8 complication hooks
+  //   evaluation: { ... },                  // scoring thresholds, filled in from Phase 3
+  //   config: { ... }                       // per-scenario CONFIG overrides
+  // }
+
+  const SCHEMA_VERSION = 1;
+
+  const DISCIPLINES = ['tower', 'tracon', 'enroute'];
+  const TIERS = ['academy', 'developmental', 'cpc', 'supervisor', 'manager'];
+
+  function defaults() {
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      id: 'untitled',
+      title: 'Untitled scenario',
+      discipline: 'tower',
+      tier: 'academy',
+      airport: 'RDG',
+      activeRunway: '09',
+      wind: { directionDeg: 90, speedKt: 8 },
+      seed: 'atc_sim',
+      startTimeSeconds: 9 * 3600,
+      durationSeconds: 0,
+      briefing: {
+        summary: '',
+        weather: '',
+        equipment: '',
+        staffing: '',
+        objectives: []
+      },
+      traffic: [],
+      injects: [],
+      evaluation: null,
+      config: null
+    };
+  }
+
+  function normalizeTrafficEntry(entry, index) {
+    const normalized = Object.assign({}, entry);
+    normalized.callsign = String(normalized.callsign || ('UNK' + index)).toUpperCase();
+    normalized.id = normalized.id || normalized.callsign;
+    normalized.type = normalized.type || 'E175';
+    normalized.flight = normalized.flight === 'arrival' ? 'arrival' : 'departure';
+    normalized.spawnAt = Number(normalized.spawnAt) || 0;
+    normalized.tags = Array.isArray(normalized.tags) ? normalized.tags.slice() : [];
+    return normalized;
+  }
+
+  function normalizeInject(inject, index) {
+    const normalized = Object.assign({}, inject);
+    normalized.id = normalized.id || ('inject-' + index);
+    normalized.at = Number(normalized.at) || 0;
+    normalized.type = String(normalized.type || 'note');
+    normalized.payload = normalized.payload || {};
+    normalized.fired = false;
+    return normalized;
+  }
+
+  // Returns a complete scenario with every field present, plus a list of problems found. The
+  // problems are warnings, not exceptions: a scenario that is slightly wrong should still load
+  // (and say so at boot) rather than blanking the screen - especially once players are authoring
+  // their own in Phase 8.
+  function normalize(input) {
+    const problems = [];
+    const source = input || {};
+    const scenario = defaults();
+
+    Object.keys(scenario).forEach(key => {
+      if (source[key] === undefined) return;
+      if (key === 'wind' || key === 'briefing') {
+        scenario[key] = Object.assign({}, scenario[key], source[key]);
+      } else {
+        scenario[key] = source[key];
+      }
+    });
+
+    if (DISCIPLINES.indexOf(scenario.discipline) === -1) {
+      problems.push('unknown discipline "' + scenario.discipline + '", defaulting to tower');
+      scenario.discipline = 'tower';
+    }
+    if (TIERS.indexOf(scenario.tier) === -1) {
+      problems.push('unknown tier "' + scenario.tier + '", defaulting to academy');
+      scenario.tier = 'academy';
+    }
+
+    const airport = AtcSim.Airports.get(scenario.airport);
+    if (!AtcSim.Airports.getRunwayEnd(airport, scenario.activeRunway)) {
+      problems.push('active runway "' + scenario.activeRunway + '" is not at ' + airport.id);
+      scenario.activeRunway = airport.runways[0].ends[0].id;
+    }
+
+    scenario.briefing.objectives = Array.isArray(scenario.briefing.objectives)
+      ? scenario.briefing.objectives.slice()
+      : [];
+
+    scenario.traffic = (Array.isArray(scenario.traffic) ? scenario.traffic : [])
+      .map(normalizeTrafficEntry);
+    scenario.injects = (Array.isArray(scenario.injects) ? scenario.injects : [])
+      .map(normalizeInject);
+
+    // Callsigns are the primary key for typed commands, so duplicates are a real bug rather
+    // than a cosmetic one.
+    const seen = {};
+    scenario.traffic.forEach(entry => {
+      if (seen[entry.callsign]) problems.push('duplicate callsign ' + entry.callsign);
+      seen[entry.callsign] = true;
+      if (entry.gate && !AtcSim.Airports.getNode(airport, entry.gate)) {
+        problems.push(entry.callsign + ' assigned to unknown gate ' + entry.gate);
+        entry.gate = null;
+      }
+      if (!AtcSim.AircraftTypes.TYPES[entry.type]) {
+        problems.push(entry.callsign + ' uses unknown type ' + entry.type);
+      }
+    });
+
+    return { scenario, problems };
+  }
+
+  // Round-trips through JSON. Phase 8's sharing feature is exactly this pair plus a file picker,
+  // which is why they live here rather than in the editor.
+  function serialize(scenario) {
+    return JSON.stringify(normalize(scenario).scenario, null, 2);
+  }
+
+  function deserialize(text) {
+    let parsed = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch (error) {
+      return { scenario: null, problems: ['not valid JSON: ' + error.message] };
+    }
+    return normalize(parsed);
+  }
+
+  AtcSim.ScenarioSchema = {
+    SCHEMA_VERSION,
+    DISCIPLINES,
+    TIERS,
+    defaults,
+    normalize,
+    serialize,
+    deserialize
+  };
+
+  // Scenarios register themselves here at load time so the game can look them up by id.
+  AtcSim.Scenarios = AtcSim.Scenarios || {
+    registry: {},
+    register(scenario) {
+      const result = normalize(scenario);
+      result.problems.forEach(problem => {
+        console.warn('⚠️ ATC Sim scenario "' + result.scenario.id + '": ' + problem);
+      });
+      this.registry[result.scenario.id] = result.scenario;
+      return result.scenario;
+    },
+    get(id) { return this.registry[id] || null; },
+    list() { return Object.keys(this.registry).map(id => this.registry[id]); }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
