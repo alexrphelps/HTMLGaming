@@ -23,30 +23,30 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">63.93% </span>
+                <span class="strong">60.37% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>39/61</span>
+                <span class='fraction'>32/53</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">52% </span>
+                <span class="strong">42.85% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>13/25</span>
+                <span class='fraction'>9/21</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">60% </span>
+                <span class="strong">70% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>6/10</span>
+                <span class='fraction'>7/10</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">63.15% </span>
+                <span class="strong">59.18% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>36/57</span>
+                <span class='fraction'>29/49</span>
             </div>
         
             
@@ -234,23 +234,7 @@
 <a name='L169'></a><a href='#L169'>169</a>
 <a name='L170'></a><a href='#L170'>170</a>
 <a name='L171'></a><a href='#L171'>171</a>
-<a name='L172'></a><a href='#L172'>172</a>
-<a name='L173'></a><a href='#L173'>173</a>
-<a name='L174'></a><a href='#L174'>174</a>
-<a name='L175'></a><a href='#L175'>175</a>
-<a name='L176'></a><a href='#L176'>176</a>
-<a name='L177'></a><a href='#L177'>177</a>
-<a name='L178'></a><a href='#L178'>178</a>
-<a name='L179'></a><a href='#L179'>179</a>
-<a name='L180'></a><a href='#L180'>180</a>
-<a name='L181'></a><a href='#L181'>181</a>
-<a name='L182'></a><a href='#L182'>182</a>
-<a name='L183'></a><a href='#L183'>183</a>
-<a name='L184'></a><a href='#L184'>184</a>
-<a name='L185'></a><a href='#L185'>185</a>
-<a name='L186'></a><a href='#L186'>186</a>
-<a name='L187'></a><a href='#L187'>187</a>
-<a name='L188'></a><a href='#L188'>188</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L172'></a><a href='#L172'>172</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -325,25 +309,11 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
@@ -383,8 +353,6 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
@@ -410,7 +378,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -512,31 +480,17 @@ class Obstacle {
    * @returns {Object|null} Collision info or null
    */
   checkCollision(player) {
-    // Simple AABB (Axis-Aligned Bounding Box) collision detection
-    // Use player's world coordinates for collision detection
-    // Player Y position now represents the bottom of the player
-    const playerHeight = player.normalHeight + (player.crouchHeight - player.normalHeight) * player.crouchTransition;
-    const playerLeft = player.worldX - player.width / 2;
-    const playerRight = player.worldX + player.width / 2;
-    const playerTop = player.y - playerHeight; // Top of player
-    const playerBottom = player.y; // Bottom of player
-    
-    const obstacleLeft = this.x;
-    const obstacleRight = this.x + this.width;
-    const obstacleTop = this.y;
-    const obstacleBottom = this.y + this.height;
+    const playerBounds = StickpersonGeometry.getPlayerBounds(player);
+    const obstacleBounds = this.getBounds();
     
     // Check if rectangles overlap
-    <span class="missing-if-branch" title="else path not taken" >E</span>if (playerRight &gt; obstacleLeft &amp;&amp; 
-        playerLeft &lt; obstacleRight &amp;&amp; 
-        playerBottom &gt; obstacleTop &amp;&amp; 
-        playerTop &lt; obstacleBottom) {
+    <span class="missing-if-branch" title="else path not taken" >E</span>if (StickpersonGeometry.overlaps(playerBounds, obstacleBounds)) {
       
       // Determine collision type and direction
-      const overlapLeft = playerRight - obstacleLeft;
-      const overlapRight = obstacleRight - playerLeft;
-      const overlapTop = playerBottom - obstacleTop;
-      const overlapBottom = obstacleBottom - playerTop;
+      const overlapLeft = playerBounds.right - obstacleBounds.left;
+      const overlapRight = obstacleBounds.right - playerBounds.left;
+      const overlapTop = playerBounds.bottom - obstacleBounds.top;
+      const overlapBottom = obstacleBounds.bottom - playerBounds.top;
       
       // Find the smallest overlap (collision direction)
       const minOverlap = Math.min(overlapLeft, overlapRight, overlapTop, overlapBottom);
@@ -570,18 +524,16 @@ class Obstacle {
   canStandOn(player) {
     <span class="missing-if-branch" title="if path not taken" >I</span>if (this.type !== 'platform') <span class="cstat-no" title="statement not covered" >return false;</span>
     
-    // Use player's world coordinates for collision detection
-    const playerLeft = player.worldX - player.width / 2;
-    const playerRight = player.worldX + player.width / 2;
+    const playerBounds = StickpersonGeometry.getPlayerBounds(player);
     const platformLeft = this.x;
     const platformRight = this.x + this.width;
     
     // Check if player is above the platform and within its horizontal bounds
     // Player Y position is now the bottom, so check if player bottom is near platform top
     // Player can stand if any part of their body is on the platform
-    return playerRight &gt; platformLeft &amp;&amp; 
-           playerLeft &lt; platformRight &amp;&amp; 
-           Math.abs(player.y - this.y) &lt;= 10; // Small tolerance
+    return playerBounds.right &gt; platformLeft &amp;&amp;
+           playerBounds.left &lt; platformRight &amp;&amp;
+           Math.abs(playerBounds.bottom - this.y) &lt;= 10; // Small tolerance
   }
 &nbsp;
   /**
@@ -596,8 +548,8 @@ class Obstacle {
    * Get obstacle bounds for advanced collision detection
    * @returns {Object} Bounds {left, right, top, bottom}
    */
-<span class="fstat-no" title="function not covered" >  ge</span>tBounds() {
-<span class="cstat-no" title="statement not covered" >    return {</span>
+  getBounds() {
+    return {
       left: this.x,
       right: this.x + this.width,
       top: this.y,
@@ -631,7 +583,7 @@ class Obstacle {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-05-24T09:10:17.550Z
+                at 2026-08-10T12:03:03.640Z
             </div>
         <script src="../../../prettify.js"></script>
         <script>

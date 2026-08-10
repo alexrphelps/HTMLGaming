@@ -66,6 +66,13 @@
       headingDeg: Geo.normalizeHeading(spec.headingDeg || 0),
       speedKt: spec.speedKt || 0,
 
+      // The previous tick's pose, for render-time interpolation (render/towerView.js). Starts
+      // equal to the spawn pose so the very first frame never interpolates from a stale value.
+      prevX: spec.x || 0,
+      prevY: spec.y || 0,
+      prevHeadingDeg: Geo.normalizeHeading(spec.headingDeg || 0),
+      prevAltitudeFt: spec.altitudeFt || 0,
+
       state: spec.state || 'parked',
       domain: 'ground',
 
@@ -93,8 +100,16 @@
       assignedGate: spec.gate || null,
       holdShortOf: null,
 
+      // Set once an arrival reaches its gate; see the 'arrived' case in update() below.
+      arrivedAt: null,
+
       // Whether the aircraft is currently obeying a hold instruction on the ground.
       holding: false,
+
+      // Set by the `handoff` instruction once a departure has been told to contact departure
+      // control. Purely a log/metrics distinction - handoffRangeFt retires the aircraft either
+      // way (see stepCruise).
+      handedOff: false,
 
       trail: [],
       trailTimer: 0,
@@ -155,7 +170,12 @@
     if (!node) return false;
 
     const remaining = Geo.distance(aircraft.x, aircraft.y, node.x, node.y);
-    if (remaining > config.ground.captureRadiusFt) return false;
+    // Lead the turn by roughly the turn radius, the same fix air waypoints already needed
+    // (see stepAirMovement) - a fixed capture radius only works by coincidence once turn radius
+    // catches up to it, and taxi speed is a scenario/config knob, not a guarantee.
+    const turnRadiusFt = Geo.ktToFps(aircraft.speedKt) / (config.ground.turnRateDegPerSec * Math.PI / 180);
+    const captureFt = Math.max(config.ground.captureRadiusFt, turnRadiusFt * 1.1);
+    if (remaining > captureFt) return false;
 
     aircraft.routeIndex += 1;
     const finished = aircraft.routeIndex >= aircraft.route.length;
@@ -255,8 +275,10 @@
   function beginTakeoffRoll(aircraft, world) {
     const end = Airports.getRunwayEnd(world.airport, aircraft.assignedRunway);
     aircraft.state = 'takeoffRoll';
-    aircraft.headingDeg = end ? end.heading : aircraft.headingDeg;
-    aircraft.targetHeading = aircraft.headingDeg;
+    // Chased smoothly by stepTakeoffRoll below, not snapped - by the time the roll actually
+    // starts the aircraft has usually already settled onto this heading anyway (see
+    // holdingShort/lineUpWait's own chase), so this is a safety net more than a correction.
+    aircraft.targetHeading = end ? end.heading : aircraft.headingDeg;
     aircraft.route = null;
     aircraft.routeIndex = 0;
     world.log(world.log.KIND.FLIGHT, aircraft.callsign + ' rolling runway ' + aircraft.assignedRunway, {
@@ -266,6 +288,9 @@
 
   function stepTakeoffRoll(aircraft, dt, world) {
     const config = world.config;
+    aircraft.headingDeg = Geo.stepHeading(
+      aircraft.headingDeg, aircraft.targetHeading, config.ground.turnRateDegPerSec * dt, null
+    );
     aircraft.speedKt += config.air.takeoffAccelKtPerSec * dt;
 
     const feet = Geo.ktToFps(aircraft.speedKt) * dt;
@@ -296,14 +321,19 @@
     stepAirMovement(aircraft, dt, world);
     recordTrail(aircraft, dt);
 
-    // Phase 1 has no neighbouring sector to hand off to, so an aircraft that flies out of the
-    // tower's area is simply retired. Phase 3 replaces this with a real handoff step.
+    // There is still no neighbouring sector to hand off to (that is TRACON/En Route content,
+    // out of this build's scope), but from Phase 3 a departure is expected to be told to contact
+    // departure control (commands/vocabulary.js's `handoff` instruction) before it leaves - the
+    // 'handoff' FLIGHT event that instruction logs is what the debrief scores. handoffRangeFt
+    // stays a hard outer bound regardless, so an aircraft the player forgets about does not fly
+    // forever; its retirement is logged distinctly as 'departedArea' rather than 'handoff' so
+    // the two are never conflated.
     const range = Geo.distance(0, 0, aircraft.x, aircraft.y);
     if (range > world.config.air.handoffRangeFt) {
       aircraft.done = true;
       aircraft.doneReason = 'departed';
       world.log(world.log.KIND.FLIGHT, aircraft.callsign + ' clear of the area', {
-        callsign: aircraft.callsign, event: 'handoff'
+        callsign: aircraft.callsign, event: 'departedArea'
       });
     }
   }
@@ -406,7 +436,9 @@
       aircraft.domain = 'ground';
       aircraft.altitudeFt = 0;
       aircraft.targetAltitudeFt = 0;
-      aircraft.headingDeg = end.heading;
+      // Chased smoothly by stepRollout below, not snapped - the aircraft has been tracking the
+      // extended centreline all the way down final, so it is already close to this heading.
+      aircraft.targetHeading = end.heading;
       aircraft.waypoints = null;
       aircraft.waypointIndex = 0;
       aircraft.clearances.land = false;
@@ -439,6 +471,9 @@
 
   function stepRollout(aircraft, dt, world) {
     const config = world.config;
+    aircraft.headingDeg = Geo.stepHeading(
+      aircraft.headingDeg, aircraft.targetHeading, config.ground.turnRateDegPerSec * dt, null
+    );
     const taxiSpeed = Math.min(aircraft.type.taxiSpeedKt, config.ground.taxiSpeedKt);
 
     aircraft.speedKt = Math.max(taxiSpeed, aircraft.speedKt - config.air.rolloutDecelKtPerSec * dt);
@@ -479,8 +514,9 @@
         const end = Airports.getRunwayEnd(world.airport, aircraft.assignedRunway);
         const entry = end ? Airports.getNode(world.airport, end.entryNode) : null;
         // Face the runway while holding short - it reads correctly and it means the aircraft
-        // does not have to pivot before it can line up.
-        if (entry) aircraft.headingDeg = Geo.bearing(aircraft.x, aircraft.y, entry.x, entry.y);
+        // does not have to pivot before it can line up. Chased smoothly (see the holdingShort/
+        // lineUpWait branch of update() below), not snapped.
+        if (entry) aircraft.targetHeading = Geo.bearing(aircraft.x, aircraft.y, entry.x, entry.y);
         world.log(world.log.KIND.FLIGHT, aircraft.callsign + ' holding short ' + node.label, {
           callsign: aircraft.callsign, event: 'holdingShort', node: node.id
         });
@@ -494,8 +530,9 @@
 
     if (aircraft.state === 'enteringRunway') {
       const end = Airports.getRunwayEnd(world.airport, aircraft.assignedRunway);
-      aircraft.headingDeg = end ? end.heading : aircraft.headingDeg;
-      aircraft.targetHeading = aircraft.headingDeg;
+      // Chased smoothly (see the lineUpWait branch of update() below, and stepTakeoffRoll), not
+      // snapped.
+      aircraft.targetHeading = end ? end.heading : aircraft.headingDeg;
       aircraft.route = null;
       if (aircraft.clearances.takeoff) {
         beginTakeoffRoll(aircraft, world);
@@ -510,6 +547,7 @@
 
     if (aircraft.state === 'taxiIn') {
       aircraft.state = 'arrived';
+      aircraft.arrivedAt = world.simTime;
       aircraft.route = null;
       world.log(world.log.KIND.FLIGHT, aircraft.callsign + ' at the gate', {
         callsign: aircraft.callsign, event: 'gate', gate: aircraft.assignedGate
@@ -524,13 +562,31 @@
 
   function update(aircraft, dt, world) {
     if (aircraft.done) return;
+
+    // Snapshot before anything below mutates x/y/headingDeg/altitudeFt, so `prev*` always holds
+    // exactly the previous tick's final pose for the renderer to interpolate from.
+    aircraft.prevX = aircraft.x;
+    aircraft.prevY = aircraft.y;
+    aircraft.prevHeadingDeg = aircraft.headingDeg;
+    aircraft.prevAltitudeFt = aircraft.altitudeFt;
+
     aircraft._config = world.config;
     aircraft.domain = GROUND_STATES[aircraft.state] ? 'ground' : 'air';
 
     switch (aircraft.state) {
       case 'parked':
+        // Never auto-despawns - a parked departure waits indefinitely to be taxied.
+        aircraft.speedKt = 0;
+        break;
       case 'arrived':
         aircraft.speedKt = 0;
+        // Done a short while after reaching the gate, not the instant it does - marking it done
+        // immediately would remove it from world.aircraft in the same tick, before it was ever
+        // actually rendered as "at the gate".
+        if (world.simTime - aircraft.arrivedAt >= world.config.ground.gateDwellSeconds) {
+          aircraft.done = true;
+          aircraft.doneReason = 'arrived';
+        }
         break;
       case 'taxiOut':
       case 'enteringRunway':
@@ -540,6 +596,13 @@
       case 'holdingShort':
       case 'lineUpWait':
         aircraft.speedKt = 0;
+        // Neither state calls stepGroundMovement, which is otherwise the only place ground
+        // heading gets chased - without this the aircraft would just sit at whatever heading it
+        // arrived with instead of smoothly swinging onto the one it needs (facing the runway,
+        // then aligned with it).
+        aircraft.headingDeg = Geo.stepHeading(
+          aircraft.headingDeg, aircraft.targetHeading, world.config.ground.turnRateDegPerSec * dt, null
+        );
         // A takeoff clearance issued while already lined up starts the roll immediately.
         if (aircraft.state === 'lineUpWait' && aircraft.clearances.takeoff) {
           beginTakeoffRoll(aircraft, world);

@@ -21,7 +21,9 @@
     rejection: 'log-rejection',
     flight: 'log-flight',
     note: 'log-note',
-    alert: 'log-alert'
+    alert: 'log-alert',
+    caught: 'log-caught',
+    missed: 'log-missed'
   };
 
   function createHud(doc, game) {
@@ -32,10 +34,19 @@
       selectedPanel: doc.getElementById('selected-panel'),
       commsLog: doc.getElementById('comms-log'),
       toast: doc.getElementById('toast'),
-      objectives: doc.getElementById('objective-list')
+      objectives: doc.getElementById('objective-list'),
+      readbackPanel: doc.getElementById('readback-panel')
     };
 
     let toastTimer = null;
+    // aircraft.id -> { el, callsign, type, status, detail }. Kept across renderStrips() calls so
+    // a tick that changes nothing about a given strip never touches its DOM node - see the note
+    // above renderStrips().
+    const stripElements = new Map();
+    // transmission.id -> { el, text, acceptBtn, challengeBtn }. Same reconciliation-by-id
+    // reasoning as stripElements - a card should not flicker out from under the player's cursor
+    // just because the panel re-rendered on the next tick.
+    const readbackElements = new Map();
 
     // ---- Clock ---------------------------------------------------------------------------
 
@@ -51,9 +62,7 @@
 
     // ---- Flight strips ---------------------------------------------------------------------
 
-    // Strips are rebuilt whole rather than diffed. The board holds a handful of aircraft even in
-    // the busiest planned scenario, and rebuilding keeps ordering rules (arrivals first, then by
-    // how soon they need something) in one obvious place.
+    // Strip ordering rule (arrivals first, then by how soon they need something).
     function stripPriority(aircraft) {
       const order = {
         approach: 0, goAround: 1, rollout: 2, lineUpWait: 3, holdingShort: 4,
@@ -64,6 +73,51 @@
       return rank === undefined ? 99 : rank;
     }
 
+    function buildStripEntry(aircraft) {
+      const strip = doc.createElement('button');
+      strip.type = 'button';
+      strip.setAttribute('data-callsign', aircraft.callsign);
+
+      const callsign = doc.createElement('span');
+      callsign.className = 'strip-callsign';
+
+      const type = doc.createElement('span');
+      type.className = 'strip-type';
+
+      const status = doc.createElement('span');
+      status.className = 'strip-status';
+
+      const detail = doc.createElement('span');
+      detail.className = 'strip-detail';
+
+      strip.appendChild(callsign);
+      strip.appendChild(type);
+      strip.appendChild(status);
+      strip.appendChild(detail);
+
+      return { el: strip, callsign, type, status, detail };
+    }
+
+    // Only touches text/class content that actually changed, so an unchanged strip's DOM node -
+    // and any :hover/pending-click state the player has on it - is left completely alone.
+    function updateStripEntry(entry, aircraft) {
+      const className = 'strip strip-' + aircraft.flight + (aircraft.id === game.selectedId ? ' is-selected' : '');
+      if (entry.el.className !== className) entry.el.className = className;
+
+      if (entry.callsign.textContent !== aircraft.callsign) entry.callsign.textContent = aircraft.callsign;
+      if (entry.type.textContent !== aircraft.typeId) entry.type.textContent = aircraft.typeId;
+
+      const status = Aircraft.describeState(aircraft);
+      if (entry.status.textContent !== status) entry.status.textContent = status;
+
+      const detail = Aircraft.describeIntent(aircraft);
+      if (entry.detail.textContent !== detail) entry.detail.textContent = detail;
+    }
+
+    // Reconciled against `stripElements` (keyed by aircraft id) rather than rebuilt from scratch:
+    // this runs 5x/second (game.js's frame loop), and destroying/recreating every button on every
+    // tick was resetting :hover state (a visible "flash") and occasionally dropping a click whose
+    // mousedown/mouseup straddled a rebuild.
     function renderStrips() {
       if (!elements.stripBoard) return;
 
@@ -72,43 +126,41 @@
         return delta !== 0 ? delta : a.callsign.localeCompare(b.callsign);
       });
 
-      elements.stripBoard.innerHTML = '';
       if (sorted.length === 0) {
-        const empty = doc.createElement('p');
-        empty.className = 'strip-empty';
-        empty.textContent = 'No traffic on frequency.';
-        elements.stripBoard.appendChild(empty);
+        stripElements.forEach(entry => entry.el.remove());
+        stripElements.clear();
+        if (!elements.stripBoard.querySelector('.strip-empty')) {
+          elements.stripBoard.innerHTML = '';
+          const empty = doc.createElement('p');
+          empty.className = 'strip-empty';
+          empty.textContent = 'No traffic on frequency.';
+          elements.stripBoard.appendChild(empty);
+        }
         return;
       }
 
+      if (stripElements.size === 0) elements.stripBoard.innerHTML = '';
+
+      const seen = new Set();
+      let previousEl = null;
       sorted.forEach(aircraft => {
-        const strip = doc.createElement('button');
-        strip.type = 'button';
-        strip.className = 'strip strip-' + aircraft.flight;
-        if (aircraft.id === game.selectedId) strip.classList.add('is-selected');
-        strip.setAttribute('data-callsign', aircraft.callsign);
+        seen.add(aircraft.id);
+        let entry = stripElements.get(aircraft.id);
+        if (!entry) {
+          entry = buildStripEntry(aircraft);
+          stripElements.set(aircraft.id, entry);
+        }
+        updateStripEntry(entry, aircraft);
 
-        const callsign = doc.createElement('span');
-        callsign.className = 'strip-callsign';
-        callsign.textContent = aircraft.callsign;
+        const expectedNext = previousEl ? previousEl.nextSibling : elements.stripBoard.firstChild;
+        if (expectedNext !== entry.el) elements.stripBoard.insertBefore(entry.el, expectedNext);
+        previousEl = entry.el;
+      });
 
-        const type = doc.createElement('span');
-        type.className = 'strip-type';
-        type.textContent = aircraft.typeId;
-
-        const status = doc.createElement('span');
-        status.className = 'strip-status';
-        status.textContent = Aircraft.describeState(aircraft);
-
-        const detail = doc.createElement('span');
-        detail.className = 'strip-detail';
-        detail.textContent = Aircraft.describeIntent(aircraft);
-
-        strip.appendChild(callsign);
-        strip.appendChild(type);
-        strip.appendChild(status);
-        strip.appendChild(detail);
-        elements.stripBoard.appendChild(strip);
+      stripElements.forEach((entry, id) => {
+        if (seen.has(id)) return;
+        entry.el.remove();
+        stripElements.delete(id);
       });
     }
 
@@ -187,6 +239,87 @@
       );
     }
 
+    // ---- Read-back review -----------------------------------------------------------------
+
+    // Deliberately does not render `readbackCorrect`/`corruptedField` anywhere in the DOM - that
+    // would hand the player the answer and defeat the whole Academy mechanic (design doc S4,
+    // Stage B). The player has to judge the read-back text against what they issued.
+    function buildReadbackEntry(transmission) {
+      const card = doc.createElement('div');
+      card.className = 'readback-card';
+      card.setAttribute('data-transmission-id', String(transmission.id));
+
+      const text = doc.createElement('p');
+      text.className = 'readback-text';
+
+      const actions = doc.createElement('div');
+      actions.className = 'readback-actions';
+
+      const acceptBtn = doc.createElement('button');
+      acceptBtn.type = 'button';
+      acceptBtn.className = 'chrome-btn readback-accept';
+      acceptBtn.setAttribute('data-transmission-id', String(transmission.id));
+      acceptBtn.setAttribute('data-action', 'accept');
+      acceptBtn.textContent = 'Accept';
+
+      const challengeBtn = doc.createElement('button');
+      challengeBtn.type = 'button';
+      challengeBtn.className = 'chrome-btn readback-challenge';
+      challengeBtn.setAttribute('data-transmission-id', String(transmission.id));
+      challengeBtn.setAttribute('data-action', 'challenge');
+      challengeBtn.textContent = 'Challenge';
+
+      actions.appendChild(acceptBtn);
+      actions.appendChild(challengeBtn);
+      card.appendChild(text);
+      card.appendChild(actions);
+
+      return { el: card, text };
+    }
+
+    function renderReadbacks() {
+      if (!elements.readbackPanel) return;
+      const pending = game.pipeline.pending();
+
+      if (pending.length === 0) {
+        readbackElements.forEach(entry => entry.el.remove());
+        readbackElements.clear();
+        if (!elements.readbackPanel.querySelector('.panel-hint')) {
+          elements.readbackPanel.innerHTML = '';
+          const hint = doc.createElement('p');
+          hint.className = 'panel-hint';
+          hint.textContent = 'No read-backs awaiting review.';
+          elements.readbackPanel.appendChild(hint);
+        }
+        return;
+      }
+
+      if (readbackElements.size === 0) elements.readbackPanel.innerHTML = '';
+
+      const seen = new Set();
+      let previousEl = null;
+      pending.forEach(transmission => {
+        seen.add(transmission.id);
+        let entry = readbackElements.get(transmission.id);
+        if (!entry) {
+          entry = buildReadbackEntry(transmission);
+          readbackElements.set(transmission.id, entry);
+        }
+        const label = transmission.callsign + ': "' + transmission.readbackText + '"';
+        if (entry.text.textContent !== label) entry.text.textContent = label;
+
+        const expectedNext = previousEl ? previousEl.nextSibling : elements.readbackPanel.firstChild;
+        if (expectedNext !== entry.el) elements.readbackPanel.insertBefore(entry.el, expectedNext);
+        previousEl = entry.el;
+      });
+
+      readbackElements.forEach((entry, id) => {
+        if (seen.has(id)) return;
+        entry.el.remove();
+        readbackElements.delete(id);
+      });
+    }
+
     // ---- Comms log -----------------------------------------------------------------------
 
     // Appended entry by entry from the event log's callback rather than rebuilt, so the panel
@@ -249,6 +382,7 @@
       renderClock();
       renderStrips();
       renderSelected();
+      renderReadbacks();
     }
 
     return {
@@ -257,10 +391,12 @@
       renderClock,
       renderStrips,
       renderSelected,
+      renderReadbacks,
       renderObjectives,
       appendLogEntry,
       clearLog,
       toast,
+      row,
       KIND: EventLog.KIND
     };
   }

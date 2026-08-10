@@ -22,12 +22,14 @@
                 <button type="button" class="chrome-btn" id="pause-btn">Pause <kbd>Space</kbd></button>
                 <button type="button" class="chrome-btn" id="speed-btn">Speed <kbd>S</kbd></button>
                 <button type="button" class="chrome-btn" id="help-btn">Commands <kbd>?</kbd></button>
+                <button type="button" class="chrome-btn" id="tutorial-btn">Tutorial</button>
             </div>
         </header>
 
         <section class="screen visible" id="briefing-screen" data-screen="briefing">
             <div class="briefing-card">
                 <p class="briefing-eyebrow">Pre-shift briefing</p>
+                <p class="briefing-eyebrow" id="briefing-career-tier"></p>
                 <h1 class="briefing-title" id="briefing-title">Ridgeport Tower</h1>
                 <p class="briefing-summary" id="briefing-summary"></p>
 
@@ -73,6 +75,8 @@
                     <div class="strip-board" id="strip-board"></div>
                     <h2 class="panel-heading">Selected</h2>
                     <div class="selected-panel" id="selected-panel"></div>
+                    <h2 class="panel-heading">Read-back review</h2>
+                    <div class="readback-panel" id="readback-panel"></div>
                 </aside>
             </div>
 
@@ -93,6 +97,27 @@
             <div class="comms-log" id="comms-log"></div>
         </section>
 
+        <section class="screen" id="debrief-screen" data-screen="debrief">
+            <div class="briefing-card">
+                <p class="briefing-eyebrow" id="debrief-outcome">Shift complete</p>
+                <h1 class="briefing-title">Debrief</h1>
+
+                <div class="briefing-grid" id="debrief-scores"></div>
+
+                <h2 class="briefing-heading">Metrics</h2>
+                <div class="selected-panel" id="debrief-metrics"></div>
+
+                <h2 class="briefing-heading">Career</h2>
+                <p class="briefing-eyebrow" id="debrief-career-note"></p>
+                <div class="selected-panel" id="debrief-career"></div>
+
+                <div class="briefing-actions">
+                    <button type="button" class="primary-btn" id="debrief-close-btn">Back to briefing</button>
+                    <button type="button" class="primary-btn" id="debrief-new-career-btn" hidden>Start new career</button>
+                </div>
+            </div>
+        </section>
+
         <div class="help-panel" id="help-panel" hidden>
             <div class="help-card">
                 <h2 class="help-title">Instructions</h2>
@@ -106,6 +131,24 @@
         </div>
 
         <div class="toast" id="toast"></div>
+
+        <div class="tutorial-overlay" id="tutorial-overlay" hidden>
+            <div class="tutorial-mask" data-tutorial-part="top"></div>
+            <div class="tutorial-mask" data-tutorial-part="bottom"></div>
+            <div class="tutorial-mask" data-tutorial-part="left"></div>
+            <div class="tutorial-mask" data-tutorial-part="right"></div>
+            <div class="tutorial-ring" id="tutorial-ring"></div>
+            <div class="tutorial-callout" id="tutorial-callout">
+                <p class="tutorial-step-count" id="tutorial-step-count"></p>
+                <h3 class="tutorial-title" id="tutorial-title"></h3>
+                <p class="tutorial-body" id="tutorial-body"></p>
+                <p class="tutorial-hint" id="tutorial-hint"></p>
+                <div class="tutorial-actions">
+                    <button type="button" class="chrome-btn" id="tutorial-skip-btn">Skip tutorial</button>
+                    <button type="button" class="primary-btn" id="tutorial-next-btn">Next</button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script src="js/namespace.js"></script>
@@ -123,11 +166,16 @@
     <script src="js/commands/pipeline.js"></script>
     <script src="js/scenarios/schema.js"></script>
     <script src="js/scenarios/tower_intro.js"></script>
+    <script src="js/scoring/evaluation.js"></script>
+    <script src="js/career/record.js"></script>
     <script src="js/render/towerView.js"></script>
     <script src="js/ui/hud.js"></script>
     <script src="js/ui/commandBar.js"></script>
+    <script src="js/ui/debrief.js"></script>
     <script src="js/input.js"></script>
     <script src="js/game.js"></script>
+    <script src="js/tutorial/steps.js"></script>
+    <script src="js/tutorial/tutorial.js"></script>
     <script src="js/main.js"></script>
 </body>
 </html>

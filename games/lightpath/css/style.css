@@ -1,0 +1,527 @@
+:root {
+    --backdrop: #0b0716;
+    --backdrop-glow: #17102c;
+    --panel: rgba(28, 21, 49, 0.82);
+    --panel-edge: rgba(122, 96, 172, 0.34);
+    --ink: #f2e6ff;
+    --ink-dim: #a595c4;
+    --gold: #ffcf7d;
+    --gold-soft: rgba(255, 207, 125, 0.16);
+    --violet: #c9a4ff;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background:
+        radial-gradient(circle at 50% 0%, var(--backdrop-glow) 0%, var(--backdrop) 62%),
+        var(--backdrop);
+    color: var(--ink);
+    font-family: "Segoe UI", "Trebuchet MS", system-ui, sans-serif;
+}
+
+.lightpath-app {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px 18px;
+    height: 100vh;
+    height: 100dvh;
+}
+
+/* Exactly one screen is `.visible` at a time. The visible one is the flex child that absorbs
+   the app's leftover height, which is what gives the board something definite to size against. */
+.screen {
+    display: none;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    min-height: 0;
+    width: 100%;
+}
+
+.screen.visible {
+    display: flex;
+}
+
+/* The menu and the dashboard can outgrow a short viewport, so they scroll inside themselves.
+   The play screen never may: the board is sized from the space that is actually left. */
+#mode-screen,
+#stats-screen {
+    overflow-y: auto;
+    justify-content: center;
+}
+
+.game-title {
+    margin: 0;
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--gold);
+}
+
+.screen-lede {
+    max-width: 46ch;
+    margin: 0;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--ink-dim);
+}
+
+.menu-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    max-width: 620px;
+}
+
+.menu-heading {
+    margin: 0;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+}
+
+.menu-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+}
+
+.menu-btn {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1 1 220px;
+    max-width: 300px;
+    padding: 12px 16px;
+    text-align: left;
+    font: inherit;
+    color: var(--ink);
+    background: var(--panel);
+    border: 1px solid var(--panel-edge);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.menu-list-compact .menu-btn {
+    flex: 1 1 150px;
+    max-width: 200px;
+}
+
+.menu-btn:hover {
+    border-color: var(--gold);
+}
+
+/* The chosen row is marked by its border and a gold label rather than a fill, so the picker
+   still reads as a list of options rather than one active button. */
+.menu-btn.selected {
+    border-color: var(--gold);
+    background: var(--gold-soft);
+}
+
+.menu-btn-label {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.menu-btn.selected .menu-btn-label {
+    color: var(--gold);
+}
+
+.menu-btn-blurb {
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--ink-dim);
+}
+
+.menu-btn-note {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: var(--violet);
+}
+
+.screen-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+}
+
+.stats-body {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    width: 100%;
+    max-width: 680px;
+}
+
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 10px;
+}
+
+.stat-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 14px;
+    background: var(--panel);
+    border: 1px solid var(--panel-edge);
+    border-radius: 12px;
+}
+
+.stat-label {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+}
+
+.stat-value {
+    font-size: 19px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--gold);
+}
+
+.stat-heading {
+    margin: 4px 0 0;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+}
+
+.stat-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-table th {
+    padding: 6px 8px;
+    text-align: left;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    border-bottom: 1px solid var(--panel-edge);
+}
+
+.stat-table td {
+    padding: 6px 8px;
+    color: var(--ink);
+    border-bottom: 1px solid rgba(122, 96, 172, 0.16);
+}
+
+.stat-empty {
+    margin: 0;
+    text-align: center;
+    font-size: 13px;
+    color: var(--ink-dim);
+}
+
+.hud {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    max-width: 720px;
+}
+
+.hud-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    flex: 1 1 92px;
+    padding: 8px 14px;
+    background: var(--panel);
+    border: 1px solid var(--panel-edge);
+    border-radius: 12px;
+}
+
+.hud-label {
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+}
+
+.hud-value {
+    font-size: 20px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--gold);
+}
+
+/* The board takes whatever square is left once the HUD, controls and hints have taken their
+   share, so the page never needs to scroll to reach the grid. The row absorbs the slack and
+   the square is derived from its height - measuring the leftover space rather than
+   subtracting a hard-coded guess at how tall the surrounding chrome happens to be. */
+.board-row {
+    display: flex;
+    flex: 1 1 auto;
+    justify-content: center;
+    align-items: center;
+    min-height: 0;
+    width: 100%;
+}
+
+/* Both budgets are folded into the *height*, and the width is derived from it. Clamping
+   width separately would not work: aspect-ratio only ever derives one axis from the other,
+   so a max-width would narrow the box without shortening it and the square would be lost. */
+.board-wrap {
+    position: relative;
+    height: min(100%, 92vw, 720px);
+    aspect-ratio: 1 / 1;
+    width: auto;
+}
+
+#board-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 18px;
+    border: 1px solid var(--panel-edge);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    /* Drawing the trail must not scroll or zoom the page under the finger. */
+    touch-action: none;
+    cursor: crosshair;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.result-overlay {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(9, 5, 18, 0.76);
+    border-radius: 18px;
+}
+
+.result-overlay.visible {
+    display: flex;
+}
+
+.result-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 26px 30px;
+    text-align: center;
+    background: var(--panel);
+    border: 1px solid rgba(255, 207, 125, 0.4);
+    border-radius: 16px;
+    box-shadow: 0 0 48px rgba(255, 176, 74, 0.22);
+}
+
+.result-title {
+    margin: 0;
+    font-size: 24px;
+    color: var(--gold);
+}
+
+.result-detail {
+    margin: 0;
+    max-width: 34ch;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ink-dim);
+}
+
+.result-score {
+    margin: 0;
+    max-width: 34ch;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: var(--gold);
+}
+
+.result-score:empty {
+    display: none;
+}
+
+/* A failed round drops the gold entirely so the outcome is unmistakable. */
+.result-overlay.failed .result-panel {
+    border-color: rgba(255, 138, 138, 0.45);
+    box-shadow: 0 0 48px rgba(255, 90, 90, 0.18);
+}
+
+.result-overlay.failed .result-title {
+    color: #ff9a9a;
+}
+
+.result-overlay.failed .primary-btn {
+    background: #ff9a9a;
+    border-color: #ff9a9a;
+    color: #3a0d0d;
+}
+
+.result-overlay.failed .primary-btn:hover {
+    background: #ffb8b8;
+}
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+}
+
+.primary-btn,
+.ghost-btn,
+.quiet-btn {
+    font: inherit;
+    padding: 10px 20px;
+    border-radius: 11px;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.primary-btn {
+    background: var(--gold);
+    border: 1px solid var(--gold);
+    color: #2b1a05;
+    font-weight: 600;
+}
+
+.primary-btn:hover {
+    background: #ffe0a6;
+}
+
+.ghost-btn {
+    background: var(--gold-soft);
+    border: 1px solid var(--panel-edge);
+    color: var(--ink);
+}
+
+.ghost-btn:hover:not(:disabled) {
+    border-color: var(--gold);
+    color: var(--gold);
+}
+
+.ghost-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.quiet-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--ink-dim);
+    font-size: 13px;
+}
+
+.quiet-btn:hover {
+    color: var(--violet);
+}
+
+.quiet-btn.armed {
+    color: #ff9a9a;
+    border-color: rgba(255, 154, 154, 0.5);
+}
+
+.hint-line {
+    max-width: 660px;
+    margin: 0;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--ink-dim);
+}
+
+.hint-line strong {
+    color: var(--gold);
+    font-weight: 600;
+}
+
+kbd {
+    display: inline-block;
+    padding: 1px 6px;
+    border: 1px solid var(--panel-edge);
+    border-radius: 5px;
+    background: rgba(0, 0, 0, 0.28);
+    font-family: inherit;
+    font-size: 0.85em;
+    line-height: 1.5;
+    color: inherit;
+}
+
+.ghost-btn kbd {
+    margin-left: 4px;
+    opacity: 0.7;
+}
+
+.toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translate(-50%, 12px);
+    padding: 9px 18px;
+    border-radius: 999px;
+    background: var(--panel);
+    border: 1px solid var(--panel-edge);
+    color: var(--ink);
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.toast.visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+@media (max-width: 520px) {
+    .lightpath-app {
+        gap: 10px;
+        padding: 12px 10px 20px;
+    }
+
+    .board-wrap {
+        height: min(100%, 96vw, 720px);
+    }
+
+    .hud-block {
+        flex: 1 1 68px;
+        padding: 6px 8px;
+    }
+
+    .hud-value {
+        font-size: 17px;
+    }
+
+    .hint-line {
+        font-size: 12px;
+    }
+}

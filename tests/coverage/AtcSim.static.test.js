@@ -27,11 +27,16 @@ const expectedScripts = [
   'js/commands/pipeline.js',
   'js/scenarios/schema.js',
   'js/scenarios/tower_intro.js',
+  'js/scoring/evaluation.js',
+  'js/career/record.js',
   'js/render/towerView.js',
   'js/ui/hud.js',
   'js/ui/commandBar.js',
+  'js/ui/debrief.js',
   'js/input.js',
   'js/game.js',
+  'js/tutorial/steps.js',
+  'js/tutorial/tutorial.js',
   'js/main.js'
 ];
 
@@ -74,10 +79,15 @@ describe('ATC Sim static structure', () => {
 
   test('declares the elements the UI binds to', () => {
     [
-      'scope-canvas', 'strip-board', 'selected-panel', 'comms-log', 'toast',
+      'scope-canvas', 'strip-board', 'selected-panel', 'comms-log', 'toast', 'readback-panel',
+      'debrief-outcome', 'debrief-scores', 'debrief-metrics', 'debrief-close-btn',
+      'debrief-career', 'debrief-career-note', 'debrief-new-career-btn', 'briefing-career-tier',
       'command-buttons', 'command-args', 'command-input', 'command-prompt', 'command-feedback',
       'sim-clock', 'clock-scale', 'pause-btn', 'speed-btn', 'help-btn', 'help-list',
-      'start-shift-btn', 'objective-list', 'briefing-title'
+      'start-shift-btn', 'objective-list', 'briefing-title',
+      'tutorial-btn', 'tutorial-overlay', 'tutorial-ring', 'tutorial-callout',
+      'tutorial-step-count', 'tutorial-title', 'tutorial-body', 'tutorial-hint',
+      'tutorial-skip-btn', 'tutorial-next-btn'
     ].forEach(id => {
       expect(html).toContain('id="' + id + '"');
     });

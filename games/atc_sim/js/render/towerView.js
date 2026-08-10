@@ -27,9 +27,12 @@
     function config() { return world.config; }
 
     // Matches the drawing buffer to the element's CSS size so the field stays crisp on high-DPI
-    // displays and the projection stays correct after a window resize.
+    // displays and the projection stays correct after a window resize. Capped the same way the
+    // rest of the hub's canvas games are (e.g. games/lightpath/js/render.js) - page zoom
+    // multiplies devicePixelRatio in Chrome, so an uncapped ratio lets the physical backing store
+    // grow without bound at high zoom on a high-DPI display.
     function resize() {
-      const ratio = root.devicePixelRatio || 1;
+      const ratio = Math.min(3, Math.max(1, root.devicePixelRatio || 1));
       const width = canvas.clientWidth || canvas.width;
       const height = canvas.clientHeight || canvas.height;
 
@@ -40,6 +43,29 @@
       canvas.height = Math.round(height * ratio);
       state.scale = width / config().view.widthFt;
       return state;
+    }
+
+    // Window resize only ever fires for window-level changes - it misses trackpad/pinch zoom,
+    // which is a visual-viewport zoom in most browsers and never touches window size. A
+    // ResizeObserver on the canvas's own container catches every cause of a box-size change
+    // (window resize, Ctrl +/- zoom, pinch zoom, sidebar layout changes) through one mechanism.
+    // Batched through rAF so a smooth zoom gesture - which can fire many observer callbacks in a
+    // few frames - clears and resizes the canvas at most once per rendered frame instead of
+    // flickering; `resize()` itself stays synchronous, since game.js needs an immediate resize on
+    // screen transitions.
+    let resizeScheduled = false;
+    function scheduleResize() {
+      if (resizeScheduled) return;
+      resizeScheduled = true;
+      root.requestAnimationFrame(() => {
+        resizeScheduled = false;
+        resize();
+      });
+    }
+
+    if (typeof root.ResizeObserver !== 'undefined' && canvas.parentElement) {
+      const observer = new root.ResizeObserver(scheduleResize);
+      observer.observe(canvas.parentElement);
     }
 
     function toScreen(worldX, worldY) {
@@ -210,7 +236,22 @@
 
     // ---- Aircraft ---------------------------------------------------------------------------
 
-    function drawTrail(aircraft) {
+    // The sim advances in fixed 1/30s ticks but the canvas draws on every animation frame, which
+    // is typically faster. Drawing the raw tick-boundary pose every frame would make motion look
+    // like ~30fps steps regardless of the display's actual rate. Interpolating between the
+    // previous and current tick's pose - the standard fixed-timestep-simulation technique - fills
+    // in the gap smoothly. `alpha` (from the clock) is how far real time has already progressed
+    // into the next, not-yet-run tick; `aircraft.prev*` is written once per tick, right before the
+    // sim mutates the "current" fields, by sim/aircraft.js's update().
+    function interpolatedPose(aircraft, alpha) {
+      return {
+        x: aircraft.prevX + (aircraft.x - aircraft.prevX) * alpha,
+        y: aircraft.prevY + (aircraft.y - aircraft.prevY) * alpha,
+        headingDeg: Geo.lerpHeading(aircraft.prevHeadingDeg, aircraft.headingDeg, alpha)
+      };
+    }
+
+    function drawTrail(aircraft, pose) {
       if (!aircraft.trail || aircraft.trail.length < 2) return;
       const colors = config().colors;
       context.strokeStyle = colors.trail;
@@ -221,7 +262,7 @@
         if (index === 0) context.moveTo(screen.x, screen.y);
         else context.lineTo(screen.x, screen.y);
       });
-      const head = toScreen(aircraft.x, aircraft.y);
+      const head = toScreen(pose.x, pose.y);
       context.lineTo(head.x, head.y);
       context.stroke();
     }
@@ -232,8 +273,8 @@
       return Aircraft.isAirborne(aircraft) ? colors.aircraftAir : colors.aircraftGround;
     }
 
-    function drawAircraftSymbol(aircraft, selected) {
-      const point = toScreen(aircraft.x, aircraft.y);
+    function drawAircraftSymbol(aircraft, selected, pose) {
+      const point = toScreen(pose.x, pose.y);
       const color = symbolColor(aircraft, selected);
       const airborne = Aircraft.isAirborne(aircraft);
       const size = airborne ? 7 : 6;
@@ -242,7 +283,7 @@
       context.translate(point.x, point.y);
       // Canvas rotation is clockwise from the +x axis; headings are clockwise from north, so
       // the symbol just needs the heading applied directly to a north-pointing shape.
-      context.rotate(Geo.normalizeHeading(aircraft.headingDeg) * Math.PI / 180);
+      context.rotate(Geo.normalizeHeading(pose.headingDeg) * Math.PI / 180);
 
       context.fillStyle = color;
       context.strokeStyle = color;
@@ -377,7 +418,9 @@
 
     // ---- Frame ---------------------------------------------------------------------------
 
-    function render(selectedId) {
+    function render(selectedId, alpha) {
+      const clampedAlpha = Geo.clamp(alpha === undefined ? 1 : alpha, 0, 1);
+
       context.setTransform(state.ratio, 0, 0, state.ratio, 0, 0);
       drawBackground();
       drawRampApron();
@@ -387,11 +430,14 @@
       drawGates();
 
       world.aircraft.forEach(aircraft => {
-        if (Aircraft.isAirborne(aircraft)) drawTrail(aircraft);
+        if (Aircraft.isAirborne(aircraft)) drawTrail(aircraft, interpolatedPose(aircraft, clampedAlpha));
       });
       world.aircraft.forEach(aircraft => {
         const selected = aircraft.id === selectedId;
-        const point = drawAircraftSymbol(aircraft, selected);
+        const pose = interpolatedPose(aircraft, clampedAlpha);
+        const point = drawAircraftSymbol(aircraft, selected, pose);
+        // Text stays on the raw, non-interpolated fields - a rounded readout does not need
+        // sub-tick smoothness, only the moving glyph does.
         drawDataBlock(aircraft, point, selected);
       });
 
@@ -415,6 +461,7 @@
       pickRadiusFt,
       feetToPixels,
       pixelsToFeet,
+      interpolatedPose,
       get state() { return state; }
     };
   }

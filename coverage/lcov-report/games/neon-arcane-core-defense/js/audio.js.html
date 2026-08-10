@@ -1,0 +1,556 @@
+
+<!doctype html>
+<html lang="en">
+
+<head>
+    <title>Code coverage report for games/neon-arcane-core-defense/js/audio.js</title>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../../../prettify.css" />
+    <link rel="stylesheet" href="../../../base.css" />
+    <link rel="shortcut icon" type="image/x-icon" href="../../../favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style type='text/css'>
+        .coverage-summary .sorter {
+            background-image: url(../../../sort-arrow-sprite.png);
+        }
+    </style>
+</head>
+    
+<body>
+<div class='wrapper'>
+    <div class='pad1'>
+        <h1><a href="../../../index.html">All files</a> / <a href="index.html">games/neon-arcane-core-defense/js</a> audio.js</h1>
+        <div class='clearfix'>
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">34.14% </span>
+                <span class="quiet">Statements</span>
+                <span class='fraction'>42/123</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">32.32% </span>
+                <span class="quiet">Branches</span>
+                <span class='fraction'>32/99</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">80% </span>
+                <span class="quiet">Functions</span>
+                <span class='fraction'>8/10</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">33.98% </span>
+                <span class="quiet">Lines</span>
+                <span class='fraction'>35/103</span>
+            </div>
+        
+            
+        </div>
+        <p class="quiet">
+            Press <em>n</em> or <em>j</em> to go to the next uncovered block, <em>b</em>, <em>p</em> or <em>k</em> for the previous block.
+        </p>
+        <template id="filterTemplate">
+            <div class="quiet">
+                Filter:
+                <input type="search" id="fileSearch">
+            </div>
+        </template>
+    </div>
+    <div class='status-line low'></div>
+    <pre><table class="coverage">
+<tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
+<a name='L2'></a><a href='#L2'>2</a>
+<a name='L3'></a><a href='#L3'>3</a>
+<a name='L4'></a><a href='#L4'>4</a>
+<a name='L5'></a><a href='#L5'>5</a>
+<a name='L6'></a><a href='#L6'>6</a>
+<a name='L7'></a><a href='#L7'>7</a>
+<a name='L8'></a><a href='#L8'>8</a>
+<a name='L9'></a><a href='#L9'>9</a>
+<a name='L10'></a><a href='#L10'>10</a>
+<a name='L11'></a><a href='#L11'>11</a>
+<a name='L12'></a><a href='#L12'>12</a>
+<a name='L13'></a><a href='#L13'>13</a>
+<a name='L14'></a><a href='#L14'>14</a>
+<a name='L15'></a><a href='#L15'>15</a>
+<a name='L16'></a><a href='#L16'>16</a>
+<a name='L17'></a><a href='#L17'>17</a>
+<a name='L18'></a><a href='#L18'>18</a>
+<a name='L19'></a><a href='#L19'>19</a>
+<a name='L20'></a><a href='#L20'>20</a>
+<a name='L21'></a><a href='#L21'>21</a>
+<a name='L22'></a><a href='#L22'>22</a>
+<a name='L23'></a><a href='#L23'>23</a>
+<a name='L24'></a><a href='#L24'>24</a>
+<a name='L25'></a><a href='#L25'>25</a>
+<a name='L26'></a><a href='#L26'>26</a>
+<a name='L27'></a><a href='#L27'>27</a>
+<a name='L28'></a><a href='#L28'>28</a>
+<a name='L29'></a><a href='#L29'>29</a>
+<a name='L30'></a><a href='#L30'>30</a>
+<a name='L31'></a><a href='#L31'>31</a>
+<a name='L32'></a><a href='#L32'>32</a>
+<a name='L33'></a><a href='#L33'>33</a>
+<a name='L34'></a><a href='#L34'>34</a>
+<a name='L35'></a><a href='#L35'>35</a>
+<a name='L36'></a><a href='#L36'>36</a>
+<a name='L37'></a><a href='#L37'>37</a>
+<a name='L38'></a><a href='#L38'>38</a>
+<a name='L39'></a><a href='#L39'>39</a>
+<a name='L40'></a><a href='#L40'>40</a>
+<a name='L41'></a><a href='#L41'>41</a>
+<a name='L42'></a><a href='#L42'>42</a>
+<a name='L43'></a><a href='#L43'>43</a>
+<a name='L44'></a><a href='#L44'>44</a>
+<a name='L45'></a><a href='#L45'>45</a>
+<a name='L46'></a><a href='#L46'>46</a>
+<a name='L47'></a><a href='#L47'>47</a>
+<a name='L48'></a><a href='#L48'>48</a>
+<a name='L49'></a><a href='#L49'>49</a>
+<a name='L50'></a><a href='#L50'>50</a>
+<a name='L51'></a><a href='#L51'>51</a>
+<a name='L52'></a><a href='#L52'>52</a>
+<a name='L53'></a><a href='#L53'>53</a>
+<a name='L54'></a><a href='#L54'>54</a>
+<a name='L55'></a><a href='#L55'>55</a>
+<a name='L56'></a><a href='#L56'>56</a>
+<a name='L57'></a><a href='#L57'>57</a>
+<a name='L58'></a><a href='#L58'>58</a>
+<a name='L59'></a><a href='#L59'>59</a>
+<a name='L60'></a><a href='#L60'>60</a>
+<a name='L61'></a><a href='#L61'>61</a>
+<a name='L62'></a><a href='#L62'>62</a>
+<a name='L63'></a><a href='#L63'>63</a>
+<a name='L64'></a><a href='#L64'>64</a>
+<a name='L65'></a><a href='#L65'>65</a>
+<a name='L66'></a><a href='#L66'>66</a>
+<a name='L67'></a><a href='#L67'>67</a>
+<a name='L68'></a><a href='#L68'>68</a>
+<a name='L69'></a><a href='#L69'>69</a>
+<a name='L70'></a><a href='#L70'>70</a>
+<a name='L71'></a><a href='#L71'>71</a>
+<a name='L72'></a><a href='#L72'>72</a>
+<a name='L73'></a><a href='#L73'>73</a>
+<a name='L74'></a><a href='#L74'>74</a>
+<a name='L75'></a><a href='#L75'>75</a>
+<a name='L76'></a><a href='#L76'>76</a>
+<a name='L77'></a><a href='#L77'>77</a>
+<a name='L78'></a><a href='#L78'>78</a>
+<a name='L79'></a><a href='#L79'>79</a>
+<a name='L80'></a><a href='#L80'>80</a>
+<a name='L81'></a><a href='#L81'>81</a>
+<a name='L82'></a><a href='#L82'>82</a>
+<a name='L83'></a><a href='#L83'>83</a>
+<a name='L84'></a><a href='#L84'>84</a>
+<a name='L85'></a><a href='#L85'>85</a>
+<a name='L86'></a><a href='#L86'>86</a>
+<a name='L87'></a><a href='#L87'>87</a>
+<a name='L88'></a><a href='#L88'>88</a>
+<a name='L89'></a><a href='#L89'>89</a>
+<a name='L90'></a><a href='#L90'>90</a>
+<a name='L91'></a><a href='#L91'>91</a>
+<a name='L92'></a><a href='#L92'>92</a>
+<a name='L93'></a><a href='#L93'>93</a>
+<a name='L94'></a><a href='#L94'>94</a>
+<a name='L95'></a><a href='#L95'>95</a>
+<a name='L96'></a><a href='#L96'>96</a>
+<a name='L97'></a><a href='#L97'>97</a>
+<a name='L98'></a><a href='#L98'>98</a>
+<a name='L99'></a><a href='#L99'>99</a>
+<a name='L100'></a><a href='#L100'>100</a>
+<a name='L101'></a><a href='#L101'>101</a>
+<a name='L102'></a><a href='#L102'>102</a>
+<a name='L103'></a><a href='#L103'>103</a>
+<a name='L104'></a><a href='#L104'>104</a>
+<a name='L105'></a><a href='#L105'>105</a>
+<a name='L106'></a><a href='#L106'>106</a>
+<a name='L107'></a><a href='#L107'>107</a>
+<a name='L108'></a><a href='#L108'>108</a>
+<a name='L109'></a><a href='#L109'>109</a>
+<a name='L110'></a><a href='#L110'>110</a>
+<a name='L111'></a><a href='#L111'>111</a>
+<a name='L112'></a><a href='#L112'>112</a>
+<a name='L113'></a><a href='#L113'>113</a>
+<a name='L114'></a><a href='#L114'>114</a>
+<a name='L115'></a><a href='#L115'>115</a>
+<a name='L116'></a><a href='#L116'>116</a>
+<a name='L117'></a><a href='#L117'>117</a>
+<a name='L118'></a><a href='#L118'>118</a>
+<a name='L119'></a><a href='#L119'>119</a>
+<a name='L120'></a><a href='#L120'>120</a>
+<a name='L121'></a><a href='#L121'>121</a>
+<a name='L122'></a><a href='#L122'>122</a>
+<a name='L123'></a><a href='#L123'>123</a>
+<a name='L124'></a><a href='#L124'>124</a>
+<a name='L125'></a><a href='#L125'>125</a>
+<a name='L126'></a><a href='#L126'>126</a>
+<a name='L127'></a><a href='#L127'>127</a>
+<a name='L128'></a><a href='#L128'>128</a>
+<a name='L129'></a><a href='#L129'>129</a>
+<a name='L130'></a><a href='#L130'>130</a>
+<a name='L131'></a><a href='#L131'>131</a>
+<a name='L132'></a><a href='#L132'>132</a>
+<a name='L133'></a><a href='#L133'>133</a>
+<a name='L134'></a><a href='#L134'>134</a>
+<a name='L135'></a><a href='#L135'>135</a>
+<a name='L136'></a><a href='#L136'>136</a>
+<a name='L137'></a><a href='#L137'>137</a>
+<a name='L138'></a><a href='#L138'>138</a>
+<a name='L139'></a><a href='#L139'>139</a>
+<a name='L140'></a><a href='#L140'>140</a>
+<a name='L141'></a><a href='#L141'>141</a>
+<a name='L142'></a><a href='#L142'>142</a>
+<a name='L143'></a><a href='#L143'>143</a>
+<a name='L144'></a><a href='#L144'>144</a>
+<a name='L145'></a><a href='#L145'>145</a>
+<a name='L146'></a><a href='#L146'>146</a>
+<a name='L147'></a><a href='#L147'>147</a>
+<a name='L148'></a><a href='#L148'>148</a>
+<a name='L149'></a><a href='#L149'>149</a>
+<a name='L150'></a><a href='#L150'>150</a>
+<a name='L151'></a><a href='#L151'>151</a>
+<a name='L152'></a><a href='#L152'>152</a>
+<a name='L153'></a><a href='#L153'>153</a>
+<a name='L154'></a><a href='#L154'>154</a>
+<a name='L155'></a><a href='#L155'>155</a>
+<a name='L156'></a><a href='#L156'>156</a>
+<a name='L157'></a><a href='#L157'>157</a>
+<a name='L158'></a><a href='#L158'>158</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">18x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">10x</span>
+<span class="cline-any cline-yes">10x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">10x</span>
+<span class="cline-any cline-yes">10x</span>
+<span class="cline-any cline-yes">10x</span>
+<span class="cline-any cline-yes">10x</span>
+<span class="cline-any cline-yes">9x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">8x</span>
+<span class="cline-any cline-yes">8x</span>
+<span class="cline-any cline-yes">8x</span>
+<span class="cline-any cline-yes">8x</span>
+<span class="cline-any cline-yes">8x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">41x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">(function installNeonArcaneCoreDefenseAudio(global) {
+  'use strict';
+&nbsp;
+  const acd = global.NeonArcaneCoreDefense;
+  const STORAGE_KEY = 'neonArcaneCoreDefense.volume';
+&nbsp;
+  function <span class="fstat-no" title="function not covered" >clampVolume(</span>value) {
+    const amount = <span class="cstat-no" title="statement not covered" >Number(value);</span>
+<span class="cstat-no" title="statement not covered" >    if (!Number.isFinite(amount)) <span class="cstat-no" title="statement not covered" >return 0.55;</span></span>
+<span class="cstat-no" title="statement not covered" >    return acd.clamp(amount, 0, 1);</span>
+  }
+&nbsp;
+  function readStoredVolume(hostWindow) {
+    try {
+      const stored = hostWindow.localStorage &amp;&amp; hostWindow.localStorage.getItem(STORAGE_KEY);
+      return stored === null ? 0.55 : <span class="branch-1 cbranch-no" title="branch not covered" >clampVolume(stored);</span>
+    } catch (error) {
+<span class="cstat-no" title="statement not covered" >      return 0.55;</span>
+    }
+  }
+&nbsp;
+  function createAudio(hostWindow) {
+    const win = hostWindow || <span class="branch-1 cbranch-no" title="branch not covered" >global;</span>
+    const AudioContextClass = win.AudioContext || win.webkitAudioContext;
+    const audio = {
+      context: null,
+      master: null,
+      volume: readStoredVolume(win),
+      lastPlayed: {},
+      enabled: Boolean(AudioContextClass)
+    };
+&nbsp;
+    function ensureContext() {
+      <span class="missing-if-branch" title="else path not taken" >E</span>if (!audio.enabled) return null;
+<span class="cstat-no" title="statement not covered" >      if (!audio.context) {</span>
+<span class="cstat-no" title="statement not covered" >        audio.context = new AudioContextClass();</span>
+<span class="cstat-no" title="statement not covered" >        audio.master = audio.context.createGain();</span>
+<span class="cstat-no" title="statement not covered" >        audio.master.gain.value = audio.volume;</span>
+<span class="cstat-no" title="statement not covered" >        audio.master.connect(audio.context.destination);</span>
+      }
+<span class="cstat-no" title="statement not covered" >      if (audio.context.state === 'suspended' &amp;&amp; audio.context.resume) {</span>
+<span class="cstat-no" title="statement not covered" >        audio.context.resume();</span>
+      }
+<span class="cstat-no" title="statement not covered" >      return audio.context;</span>
+    }
+&nbsp;
+    function <span class="fstat-no" title="function not covered" >setVolume(</span>value) {
+<span class="cstat-no" title="statement not covered" >      audio.volume = clampVolume(value);</span>
+<span class="cstat-no" title="statement not covered" >      if (audio.master) <span class="cstat-no" title="statement not covered" >audio.master.gain.setTargetAtTime(audio.volume, audio.context.currentTime, 0.015);</span></span>
+<span class="cstat-no" title="statement not covered" >      try {</span>
+<span class="cstat-no" title="statement not covered" >        if (win.localStorage) <span class="cstat-no" title="statement not covered" >win.localStorage.setItem(STORAGE_KEY, String(audio.volume));</span></span>
+      } catch (error) {
+        // Storage is optional; sound should still work in private or sandboxed contexts.
+      }
+<span class="cstat-no" title="statement not covered" >      return audio.volume;</span>
+    }
+&nbsp;
+    function tone(options) {
+      const ctx = ensureContext();
+      <span class="missing-if-branch" title="else path not taken" >E</span>if (!ctx || <span class="branch-1 cbranch-no" title="branch not covered" >audio.volume &lt;= 0)</span> return false;
+&nbsp;
+      const now = <span class="cstat-no" title="statement not covered" >ctx.currentTime;</span>
+      const key = <span class="cstat-no" title="statement not covered" >options.key || 'tone';</span>
+      const gap = <span class="cstat-no" title="statement not covered" >options.gap || 0.018;</span>
+<span class="cstat-no" title="statement not covered" >      if (audio.lastPlayed[key] &amp;&amp; now - audio.lastPlayed[key] &lt; gap) <span class="cstat-no" title="statement not covered" >return false;</span></span>
+<span class="cstat-no" title="statement not covered" >      audio.lastPlayed[key] = now;</span>
+&nbsp;
+      const osc = <span class="cstat-no" title="statement not covered" >ctx.createOscillator();</span>
+      const gain = <span class="cstat-no" title="statement not covered" >ctx.createGain();</span>
+      const filter = <span class="cstat-no" title="statement not covered" >ctx.createBiquadFilter();</span>
+      const duration = <span class="cstat-no" title="statement not covered" >options.duration || 0.08;</span>
+      const startFreq = <span class="cstat-no" title="statement not covered" >options.frequency || 440;</span>
+      const endFreq = <span class="cstat-no" title="statement not covered" >options.endFrequency || startFreq;</span>
+      const level = <span class="cstat-no" title="statement not covered" >options.gain || 0.08;</span>
+&nbsp;
+<span class="cstat-no" title="statement not covered" >      osc.type = options.type || 'sine';</span>
+<span class="cstat-no" title="statement not covered" >      osc.frequency.setValueAtTime(startFreq, now);</span>
+<span class="cstat-no" title="statement not covered" >      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);</span>
+<span class="cstat-no" title="statement not covered" >      filter.type = options.filterType || 'lowpass';</span>
+<span class="cstat-no" title="statement not covered" >      filter.frequency.value = options.filterFrequency || 5000;</span>
+<span class="cstat-no" title="statement not covered" >      gain.gain.setValueAtTime(0.0001, now);</span>
+<span class="cstat-no" title="statement not covered" >      gain.gain.exponentialRampToValueAtTime(level, now + 0.008);</span>
+<span class="cstat-no" title="statement not covered" >      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);</span>
+&nbsp;
+<span class="cstat-no" title="statement not covered" >      osc.connect(filter);</span>
+<span class="cstat-no" title="statement not covered" >      filter.connect(gain);</span>
+<span class="cstat-no" title="statement not covered" >      gain.connect(audio.master);</span>
+<span class="cstat-no" title="statement not covered" >      osc.start(now);</span>
+<span class="cstat-no" title="statement not covered" >      osc.stop(now + duration + 0.02);</span>
+<span class="cstat-no" title="statement not covered" >      return true;</span>
+    }
+&nbsp;
+    function noise(options) {
+      const ctx = ensureContext();
+      <span class="missing-if-branch" title="else path not taken" >E</span>if (!ctx || <span class="branch-1 cbranch-no" title="branch not covered" >audio.volume &lt;= 0)</span> return false;
+&nbsp;
+      const now = <span class="cstat-no" title="statement not covered" >ctx.currentTime;</span>
+      const key = <span class="cstat-no" title="statement not covered" >options.key || 'noise';</span>
+      const gap = <span class="cstat-no" title="statement not covered" >options.gap || 0.035;</span>
+<span class="cstat-no" title="statement not covered" >      if (audio.lastPlayed[key] &amp;&amp; now - audio.lastPlayed[key] &lt; gap) <span class="cstat-no" title="statement not covered" >return false;</span></span>
+<span class="cstat-no" title="statement not covered" >      audio.lastPlayed[key] = now;</span>
+&nbsp;
+      const duration = <span class="cstat-no" title="statement not covered" >options.duration || 0.12;</span>
+      const buffer = <span class="cstat-no" title="statement not covered" >ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * duration)), ctx.sampleRate);</span>
+      const data = <span class="cstat-no" title="statement not covered" >buffer.getChannelData(0);</span>
+<span class="cstat-no" title="statement not covered" >      for (let i = <span class="cstat-no" title="statement not covered" >0;</span> i &lt; data.length; i++) <span class="cstat-no" title="statement not covered" >data[i] = Math.random() * 2 - 1;</span></span>
+&nbsp;
+      const source = <span class="cstat-no" title="statement not covered" >ctx.createBufferSource();</span>
+      const filter = <span class="cstat-no" title="statement not covered" >ctx.createBiquadFilter();</span>
+      const gain = <span class="cstat-no" title="statement not covered" >ctx.createGain();</span>
+<span class="cstat-no" title="statement not covered" >      source.buffer = buffer;</span>
+<span class="cstat-no" title="statement not covered" >      filter.type = options.filterType || 'bandpass';</span>
+<span class="cstat-no" title="statement not covered" >      filter.frequency.value = options.filterFrequency || 900;</span>
+<span class="cstat-no" title="statement not covered" >      filter.Q.value = options.q || 1.6;</span>
+<span class="cstat-no" title="statement not covered" >      gain.gain.setValueAtTime(options.gain || 0.06, now);</span>
+<span class="cstat-no" title="statement not covered" >      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);</span>
+&nbsp;
+<span class="cstat-no" title="statement not covered" >      source.connect(filter);</span>
+<span class="cstat-no" title="statement not covered" >      filter.connect(gain);</span>
+<span class="cstat-no" title="statement not covered" >      gain.connect(audio.master);</span>
+<span class="cstat-no" title="statement not covered" >      source.start(now);</span>
+<span class="cstat-no" title="statement not covered" >      source.stop(now + duration);</span>
+<span class="cstat-no" title="statement not covered" >      return true;</span>
+    }
+&nbsp;
+    function play(name, intensity) {
+      const power = acd.clamp(intensity || 1, 0.35, 2.4);
+      <span class="missing-if-branch" title="if path not taken" >I</span>if (name === 'shot') <span class="cstat-no" title="statement not covered" >return tone({ key: 'shot', type: 'square', frequency: 560 + power * 80, endFrequency: 220, duration: 0.045, gain: 0.035 * power, filterFrequency: 3600, gap: 0.022 });</span>
+      <span class="missing-if-branch" title="if path not taken" >I</span>if (name === 'xp') <span class="cstat-no" title="statement not covered" >return tone({ key: 'xp', type: 'sine', frequency: 900 + power * 90, endFrequency: 1450 + power * 140, duration: 0.055, gain: 0.032 * power, filterFrequency: 5200, gap: 0.012 });</span>
+      if (name === 'levelUp') return tone({ key: 'levelUp', type: 'triangle', frequency: 420, endFrequency: 1180, duration: 0.42, gain: 0.12, filterFrequency: 6000, gap: 0.2 });
+      if (name === 'enemyDestroyed') {
+        tone({ key: 'destroyTone', type: 'sawtooth', frequency: 210 + power * 55, endFrequency: 70, duration: 0.13, gain: 0.05 * power, filterFrequency: 2200, gap: 0.018 });
+        return noise({ key: 'destroyNoise', duration: 0.11, gain: 0.035 * power, filterFrequency: 1050 + power * 260, gap: 0.018 });
+      }
+      <span class="missing-if-branch" title="if path not taken" >I</span>if (name === 'blast') <span class="cstat-no" title="statement not covered" >return noise({ key: 'blast', duration: 0.16, gain: 0.06 * power, filterFrequency: 360 + power * 120, q: 1.1, gap: 0.045 });</span>
+      <span class="missing-if-branch" title="if path not taken" >I</span>if (name === 'beam') <span class="cstat-no" title="statement not covered" >return tone({ key: 'beam', type: 'sawtooth', frequency: 180 + power * 90, endFrequency: 520 + power * 120, duration: 0.07, gain: 0.036 * power, filterFrequency: 4200, gap: 0.075 });</span>
+      <span class="missing-if-branch" title="if path not taken" >I</span>if (name === 'pulse') <span class="cstat-no" title="statement not covered" >return tone({ key: 'pulse', type: 'triangle', frequency: 130, endFrequency: 760, duration: 0.22, gain: 0.09 * power, filterFrequency: 5200, gap: 0.18 });</span>
+      <span class="missing-if-branch" title="if path not taken" >I</span>if (name === 'hit') <span class="cstat-no" title="statement not covered" >return noise({ key: 'hit', duration: 0.08, gain: 0.045 * power, filterFrequency: 520, gap: 0.06 });</span>
+      if (name === 'upgrade') return tone({ key: 'upgrade', type: 'triangle', frequency: 620, endFrequency: 980, duration: 0.16, gain: 0.07, filterFrequency: 5200, gap: 0.08 });
+      <span class="missing-if-branch" title="else path not taken" >E</span>if (name === 'start') return tone({ key: 'start', type: 'sine', frequency: 260, endFrequency: 720, duration: 0.28, gain: 0.075, filterFrequency: 5000, gap: 0.12 });
+<span class="cstat-no" title="statement not covered" >      return false;</span>
+    }
+&nbsp;
+    audio.ensureContext = ensureContext;
+    audio.setVolume = setVolume;
+    audio.play = play;
+    return audio;
+  }
+&nbsp;
+  function playSound(state, name, intensity) {
+    if (!state || !state.audio || !state.audio.play) return false;
+    return state.audio.play(name, intensity);
+  }
+&nbsp;
+  acd.createAudio = createAudio;
+  acd.playSound = playSound;
+})(typeof window !== 'undefined' ? window : <span class="branch-1 cbranch-no" title="branch not covered" >globalThis)</span>;
+&nbsp;</pre></td></tr></table></pre>
+
+                <div class='push'></div><!-- for sticky footer -->
+            </div><!-- /wrapper -->
+            <div class='footer quiet pad2 space-top1 center small'>
+                Code coverage generated by
+                <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
+                at 2026-08-10T12:03:03.640Z
+            </div>
+        <script src="../../../prettify.js"></script>
+        <script>
+            window.onload = function () {
+                prettyPrint();
+            };
+        </script>
+        <script src="../../../sorter.js"></script>
+        <script src="../../../block-navigation.js"></script>
+    </body>
+</html>
+    

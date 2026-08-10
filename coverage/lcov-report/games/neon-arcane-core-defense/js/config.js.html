@@ -1,0 +1,1387 @@
+
+<!doctype html>
+<html lang="en">
+
+<head>
+    <title>Code coverage report for games/neon-arcane-core-defense/js/config.js</title>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../../../prettify.css" />
+    <link rel="stylesheet" href="../../../base.css" />
+    <link rel="shortcut icon" type="image/x-icon" href="../../../favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style type='text/css'>
+        .coverage-summary .sorter {
+            background-image: url(../../../sort-arrow-sprite.png);
+        }
+    </style>
+</head>
+    
+<body>
+<div class='wrapper'>
+    <div class='pad1'>
+        <h1><a href="../../../index.html">All files</a> / <a href="index.html">games/neon-arcane-core-defense/js</a> config.js</h1>
+        <div class='clearfix'>
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">61.87% </span>
+                <span class="quiet">Statements</span>
+                <span class='fraction'>172/278</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">64.02% </span>
+                <span class="quiet">Branches</span>
+                <span class='fraction'>105/164</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">65.51% </span>
+                <span class="quiet">Functions</span>
+                <span class='fraction'>95/145</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">76.6% </span>
+                <span class="quiet">Lines</span>
+                <span class='fraction'>131/171</span>
+            </div>
+        
+            
+        </div>
+        <p class="quiet">
+            Press <em>n</em> or <em>j</em> to go to the next uncovered block, <em>b</em>, <em>p</em> or <em>k</em> for the previous block.
+        </p>
+        <template id="filterTemplate">
+            <div class="quiet">
+                Filter:
+                <input type="search" id="fileSearch">
+            </div>
+        </template>
+    </div>
+    <div class='status-line medium'></div>
+    <pre><table class="coverage">
+<tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
+<a name='L2'></a><a href='#L2'>2</a>
+<a name='L3'></a><a href='#L3'>3</a>
+<a name='L4'></a><a href='#L4'>4</a>
+<a name='L5'></a><a href='#L5'>5</a>
+<a name='L6'></a><a href='#L6'>6</a>
+<a name='L7'></a><a href='#L7'>7</a>
+<a name='L8'></a><a href='#L8'>8</a>
+<a name='L9'></a><a href='#L9'>9</a>
+<a name='L10'></a><a href='#L10'>10</a>
+<a name='L11'></a><a href='#L11'>11</a>
+<a name='L12'></a><a href='#L12'>12</a>
+<a name='L13'></a><a href='#L13'>13</a>
+<a name='L14'></a><a href='#L14'>14</a>
+<a name='L15'></a><a href='#L15'>15</a>
+<a name='L16'></a><a href='#L16'>16</a>
+<a name='L17'></a><a href='#L17'>17</a>
+<a name='L18'></a><a href='#L18'>18</a>
+<a name='L19'></a><a href='#L19'>19</a>
+<a name='L20'></a><a href='#L20'>20</a>
+<a name='L21'></a><a href='#L21'>21</a>
+<a name='L22'></a><a href='#L22'>22</a>
+<a name='L23'></a><a href='#L23'>23</a>
+<a name='L24'></a><a href='#L24'>24</a>
+<a name='L25'></a><a href='#L25'>25</a>
+<a name='L26'></a><a href='#L26'>26</a>
+<a name='L27'></a><a href='#L27'>27</a>
+<a name='L28'></a><a href='#L28'>28</a>
+<a name='L29'></a><a href='#L29'>29</a>
+<a name='L30'></a><a href='#L30'>30</a>
+<a name='L31'></a><a href='#L31'>31</a>
+<a name='L32'></a><a href='#L32'>32</a>
+<a name='L33'></a><a href='#L33'>33</a>
+<a name='L34'></a><a href='#L34'>34</a>
+<a name='L35'></a><a href='#L35'>35</a>
+<a name='L36'></a><a href='#L36'>36</a>
+<a name='L37'></a><a href='#L37'>37</a>
+<a name='L38'></a><a href='#L38'>38</a>
+<a name='L39'></a><a href='#L39'>39</a>
+<a name='L40'></a><a href='#L40'>40</a>
+<a name='L41'></a><a href='#L41'>41</a>
+<a name='L42'></a><a href='#L42'>42</a>
+<a name='L43'></a><a href='#L43'>43</a>
+<a name='L44'></a><a href='#L44'>44</a>
+<a name='L45'></a><a href='#L45'>45</a>
+<a name='L46'></a><a href='#L46'>46</a>
+<a name='L47'></a><a href='#L47'>47</a>
+<a name='L48'></a><a href='#L48'>48</a>
+<a name='L49'></a><a href='#L49'>49</a>
+<a name='L50'></a><a href='#L50'>50</a>
+<a name='L51'></a><a href='#L51'>51</a>
+<a name='L52'></a><a href='#L52'>52</a>
+<a name='L53'></a><a href='#L53'>53</a>
+<a name='L54'></a><a href='#L54'>54</a>
+<a name='L55'></a><a href='#L55'>55</a>
+<a name='L56'></a><a href='#L56'>56</a>
+<a name='L57'></a><a href='#L57'>57</a>
+<a name='L58'></a><a href='#L58'>58</a>
+<a name='L59'></a><a href='#L59'>59</a>
+<a name='L60'></a><a href='#L60'>60</a>
+<a name='L61'></a><a href='#L61'>61</a>
+<a name='L62'></a><a href='#L62'>62</a>
+<a name='L63'></a><a href='#L63'>63</a>
+<a name='L64'></a><a href='#L64'>64</a>
+<a name='L65'></a><a href='#L65'>65</a>
+<a name='L66'></a><a href='#L66'>66</a>
+<a name='L67'></a><a href='#L67'>67</a>
+<a name='L68'></a><a href='#L68'>68</a>
+<a name='L69'></a><a href='#L69'>69</a>
+<a name='L70'></a><a href='#L70'>70</a>
+<a name='L71'></a><a href='#L71'>71</a>
+<a name='L72'></a><a href='#L72'>72</a>
+<a name='L73'></a><a href='#L73'>73</a>
+<a name='L74'></a><a href='#L74'>74</a>
+<a name='L75'></a><a href='#L75'>75</a>
+<a name='L76'></a><a href='#L76'>76</a>
+<a name='L77'></a><a href='#L77'>77</a>
+<a name='L78'></a><a href='#L78'>78</a>
+<a name='L79'></a><a href='#L79'>79</a>
+<a name='L80'></a><a href='#L80'>80</a>
+<a name='L81'></a><a href='#L81'>81</a>
+<a name='L82'></a><a href='#L82'>82</a>
+<a name='L83'></a><a href='#L83'>83</a>
+<a name='L84'></a><a href='#L84'>84</a>
+<a name='L85'></a><a href='#L85'>85</a>
+<a name='L86'></a><a href='#L86'>86</a>
+<a name='L87'></a><a href='#L87'>87</a>
+<a name='L88'></a><a href='#L88'>88</a>
+<a name='L89'></a><a href='#L89'>89</a>
+<a name='L90'></a><a href='#L90'>90</a>
+<a name='L91'></a><a href='#L91'>91</a>
+<a name='L92'></a><a href='#L92'>92</a>
+<a name='L93'></a><a href='#L93'>93</a>
+<a name='L94'></a><a href='#L94'>94</a>
+<a name='L95'></a><a href='#L95'>95</a>
+<a name='L96'></a><a href='#L96'>96</a>
+<a name='L97'></a><a href='#L97'>97</a>
+<a name='L98'></a><a href='#L98'>98</a>
+<a name='L99'></a><a href='#L99'>99</a>
+<a name='L100'></a><a href='#L100'>100</a>
+<a name='L101'></a><a href='#L101'>101</a>
+<a name='L102'></a><a href='#L102'>102</a>
+<a name='L103'></a><a href='#L103'>103</a>
+<a name='L104'></a><a href='#L104'>104</a>
+<a name='L105'></a><a href='#L105'>105</a>
+<a name='L106'></a><a href='#L106'>106</a>
+<a name='L107'></a><a href='#L107'>107</a>
+<a name='L108'></a><a href='#L108'>108</a>
+<a name='L109'></a><a href='#L109'>109</a>
+<a name='L110'></a><a href='#L110'>110</a>
+<a name='L111'></a><a href='#L111'>111</a>
+<a name='L112'></a><a href='#L112'>112</a>
+<a name='L113'></a><a href='#L113'>113</a>
+<a name='L114'></a><a href='#L114'>114</a>
+<a name='L115'></a><a href='#L115'>115</a>
+<a name='L116'></a><a href='#L116'>116</a>
+<a name='L117'></a><a href='#L117'>117</a>
+<a name='L118'></a><a href='#L118'>118</a>
+<a name='L119'></a><a href='#L119'>119</a>
+<a name='L120'></a><a href='#L120'>120</a>
+<a name='L121'></a><a href='#L121'>121</a>
+<a name='L122'></a><a href='#L122'>122</a>
+<a name='L123'></a><a href='#L123'>123</a>
+<a name='L124'></a><a href='#L124'>124</a>
+<a name='L125'></a><a href='#L125'>125</a>
+<a name='L126'></a><a href='#L126'>126</a>
+<a name='L127'></a><a href='#L127'>127</a>
+<a name='L128'></a><a href='#L128'>128</a>
+<a name='L129'></a><a href='#L129'>129</a>
+<a name='L130'></a><a href='#L130'>130</a>
+<a name='L131'></a><a href='#L131'>131</a>
+<a name='L132'></a><a href='#L132'>132</a>
+<a name='L133'></a><a href='#L133'>133</a>
+<a name='L134'></a><a href='#L134'>134</a>
+<a name='L135'></a><a href='#L135'>135</a>
+<a name='L136'></a><a href='#L136'>136</a>
+<a name='L137'></a><a href='#L137'>137</a>
+<a name='L138'></a><a href='#L138'>138</a>
+<a name='L139'></a><a href='#L139'>139</a>
+<a name='L140'></a><a href='#L140'>140</a>
+<a name='L141'></a><a href='#L141'>141</a>
+<a name='L142'></a><a href='#L142'>142</a>
+<a name='L143'></a><a href='#L143'>143</a>
+<a name='L144'></a><a href='#L144'>144</a>
+<a name='L145'></a><a href='#L145'>145</a>
+<a name='L146'></a><a href='#L146'>146</a>
+<a name='L147'></a><a href='#L147'>147</a>
+<a name='L148'></a><a href='#L148'>148</a>
+<a name='L149'></a><a href='#L149'>149</a>
+<a name='L150'></a><a href='#L150'>150</a>
+<a name='L151'></a><a href='#L151'>151</a>
+<a name='L152'></a><a href='#L152'>152</a>
+<a name='L153'></a><a href='#L153'>153</a>
+<a name='L154'></a><a href='#L154'>154</a>
+<a name='L155'></a><a href='#L155'>155</a>
+<a name='L156'></a><a href='#L156'>156</a>
+<a name='L157'></a><a href='#L157'>157</a>
+<a name='L158'></a><a href='#L158'>158</a>
+<a name='L159'></a><a href='#L159'>159</a>
+<a name='L160'></a><a href='#L160'>160</a>
+<a name='L161'></a><a href='#L161'>161</a>
+<a name='L162'></a><a href='#L162'>162</a>
+<a name='L163'></a><a href='#L163'>163</a>
+<a name='L164'></a><a href='#L164'>164</a>
+<a name='L165'></a><a href='#L165'>165</a>
+<a name='L166'></a><a href='#L166'>166</a>
+<a name='L167'></a><a href='#L167'>167</a>
+<a name='L168'></a><a href='#L168'>168</a>
+<a name='L169'></a><a href='#L169'>169</a>
+<a name='L170'></a><a href='#L170'>170</a>
+<a name='L171'></a><a href='#L171'>171</a>
+<a name='L172'></a><a href='#L172'>172</a>
+<a name='L173'></a><a href='#L173'>173</a>
+<a name='L174'></a><a href='#L174'>174</a>
+<a name='L175'></a><a href='#L175'>175</a>
+<a name='L176'></a><a href='#L176'>176</a>
+<a name='L177'></a><a href='#L177'>177</a>
+<a name='L178'></a><a href='#L178'>178</a>
+<a name='L179'></a><a href='#L179'>179</a>
+<a name='L180'></a><a href='#L180'>180</a>
+<a name='L181'></a><a href='#L181'>181</a>
+<a name='L182'></a><a href='#L182'>182</a>
+<a name='L183'></a><a href='#L183'>183</a>
+<a name='L184'></a><a href='#L184'>184</a>
+<a name='L185'></a><a href='#L185'>185</a>
+<a name='L186'></a><a href='#L186'>186</a>
+<a name='L187'></a><a href='#L187'>187</a>
+<a name='L188'></a><a href='#L188'>188</a>
+<a name='L189'></a><a href='#L189'>189</a>
+<a name='L190'></a><a href='#L190'>190</a>
+<a name='L191'></a><a href='#L191'>191</a>
+<a name='L192'></a><a href='#L192'>192</a>
+<a name='L193'></a><a href='#L193'>193</a>
+<a name='L194'></a><a href='#L194'>194</a>
+<a name='L195'></a><a href='#L195'>195</a>
+<a name='L196'></a><a href='#L196'>196</a>
+<a name='L197'></a><a href='#L197'>197</a>
+<a name='L198'></a><a href='#L198'>198</a>
+<a name='L199'></a><a href='#L199'>199</a>
+<a name='L200'></a><a href='#L200'>200</a>
+<a name='L201'></a><a href='#L201'>201</a>
+<a name='L202'></a><a href='#L202'>202</a>
+<a name='L203'></a><a href='#L203'>203</a>
+<a name='L204'></a><a href='#L204'>204</a>
+<a name='L205'></a><a href='#L205'>205</a>
+<a name='L206'></a><a href='#L206'>206</a>
+<a name='L207'></a><a href='#L207'>207</a>
+<a name='L208'></a><a href='#L208'>208</a>
+<a name='L209'></a><a href='#L209'>209</a>
+<a name='L210'></a><a href='#L210'>210</a>
+<a name='L211'></a><a href='#L211'>211</a>
+<a name='L212'></a><a href='#L212'>212</a>
+<a name='L213'></a><a href='#L213'>213</a>
+<a name='L214'></a><a href='#L214'>214</a>
+<a name='L215'></a><a href='#L215'>215</a>
+<a name='L216'></a><a href='#L216'>216</a>
+<a name='L217'></a><a href='#L217'>217</a>
+<a name='L218'></a><a href='#L218'>218</a>
+<a name='L219'></a><a href='#L219'>219</a>
+<a name='L220'></a><a href='#L220'>220</a>
+<a name='L221'></a><a href='#L221'>221</a>
+<a name='L222'></a><a href='#L222'>222</a>
+<a name='L223'></a><a href='#L223'>223</a>
+<a name='L224'></a><a href='#L224'>224</a>
+<a name='L225'></a><a href='#L225'>225</a>
+<a name='L226'></a><a href='#L226'>226</a>
+<a name='L227'></a><a href='#L227'>227</a>
+<a name='L228'></a><a href='#L228'>228</a>
+<a name='L229'></a><a href='#L229'>229</a>
+<a name='L230'></a><a href='#L230'>230</a>
+<a name='L231'></a><a href='#L231'>231</a>
+<a name='L232'></a><a href='#L232'>232</a>
+<a name='L233'></a><a href='#L233'>233</a>
+<a name='L234'></a><a href='#L234'>234</a>
+<a name='L235'></a><a href='#L235'>235</a>
+<a name='L236'></a><a href='#L236'>236</a>
+<a name='L237'></a><a href='#L237'>237</a>
+<a name='L238'></a><a href='#L238'>238</a>
+<a name='L239'></a><a href='#L239'>239</a>
+<a name='L240'></a><a href='#L240'>240</a>
+<a name='L241'></a><a href='#L241'>241</a>
+<a name='L242'></a><a href='#L242'>242</a>
+<a name='L243'></a><a href='#L243'>243</a>
+<a name='L244'></a><a href='#L244'>244</a>
+<a name='L245'></a><a href='#L245'>245</a>
+<a name='L246'></a><a href='#L246'>246</a>
+<a name='L247'></a><a href='#L247'>247</a>
+<a name='L248'></a><a href='#L248'>248</a>
+<a name='L249'></a><a href='#L249'>249</a>
+<a name='L250'></a><a href='#L250'>250</a>
+<a name='L251'></a><a href='#L251'>251</a>
+<a name='L252'></a><a href='#L252'>252</a>
+<a name='L253'></a><a href='#L253'>253</a>
+<a name='L254'></a><a href='#L254'>254</a>
+<a name='L255'></a><a href='#L255'>255</a>
+<a name='L256'></a><a href='#L256'>256</a>
+<a name='L257'></a><a href='#L257'>257</a>
+<a name='L258'></a><a href='#L258'>258</a>
+<a name='L259'></a><a href='#L259'>259</a>
+<a name='L260'></a><a href='#L260'>260</a>
+<a name='L261'></a><a href='#L261'>261</a>
+<a name='L262'></a><a href='#L262'>262</a>
+<a name='L263'></a><a href='#L263'>263</a>
+<a name='L264'></a><a href='#L264'>264</a>
+<a name='L265'></a><a href='#L265'>265</a>
+<a name='L266'></a><a href='#L266'>266</a>
+<a name='L267'></a><a href='#L267'>267</a>
+<a name='L268'></a><a href='#L268'>268</a>
+<a name='L269'></a><a href='#L269'>269</a>
+<a name='L270'></a><a href='#L270'>270</a>
+<a name='L271'></a><a href='#L271'>271</a>
+<a name='L272'></a><a href='#L272'>272</a>
+<a name='L273'></a><a href='#L273'>273</a>
+<a name='L274'></a><a href='#L274'>274</a>
+<a name='L275'></a><a href='#L275'>275</a>
+<a name='L276'></a><a href='#L276'>276</a>
+<a name='L277'></a><a href='#L277'>277</a>
+<a name='L278'></a><a href='#L278'>278</a>
+<a name='L279'></a><a href='#L279'>279</a>
+<a name='L280'></a><a href='#L280'>280</a>
+<a name='L281'></a><a href='#L281'>281</a>
+<a name='L282'></a><a href='#L282'>282</a>
+<a name='L283'></a><a href='#L283'>283</a>
+<a name='L284'></a><a href='#L284'>284</a>
+<a name='L285'></a><a href='#L285'>285</a>
+<a name='L286'></a><a href='#L286'>286</a>
+<a name='L287'></a><a href='#L287'>287</a>
+<a name='L288'></a><a href='#L288'>288</a>
+<a name='L289'></a><a href='#L289'>289</a>
+<a name='L290'></a><a href='#L290'>290</a>
+<a name='L291'></a><a href='#L291'>291</a>
+<a name='L292'></a><a href='#L292'>292</a>
+<a name='L293'></a><a href='#L293'>293</a>
+<a name='L294'></a><a href='#L294'>294</a>
+<a name='L295'></a><a href='#L295'>295</a>
+<a name='L296'></a><a href='#L296'>296</a>
+<a name='L297'></a><a href='#L297'>297</a>
+<a name='L298'></a><a href='#L298'>298</a>
+<a name='L299'></a><a href='#L299'>299</a>
+<a name='L300'></a><a href='#L300'>300</a>
+<a name='L301'></a><a href='#L301'>301</a>
+<a name='L302'></a><a href='#L302'>302</a>
+<a name='L303'></a><a href='#L303'>303</a>
+<a name='L304'></a><a href='#L304'>304</a>
+<a name='L305'></a><a href='#L305'>305</a>
+<a name='L306'></a><a href='#L306'>306</a>
+<a name='L307'></a><a href='#L307'>307</a>
+<a name='L308'></a><a href='#L308'>308</a>
+<a name='L309'></a><a href='#L309'>309</a>
+<a name='L310'></a><a href='#L310'>310</a>
+<a name='L311'></a><a href='#L311'>311</a>
+<a name='L312'></a><a href='#L312'>312</a>
+<a name='L313'></a><a href='#L313'>313</a>
+<a name='L314'></a><a href='#L314'>314</a>
+<a name='L315'></a><a href='#L315'>315</a>
+<a name='L316'></a><a href='#L316'>316</a>
+<a name='L317'></a><a href='#L317'>317</a>
+<a name='L318'></a><a href='#L318'>318</a>
+<a name='L319'></a><a href='#L319'>319</a>
+<a name='L320'></a><a href='#L320'>320</a>
+<a name='L321'></a><a href='#L321'>321</a>
+<a name='L322'></a><a href='#L322'>322</a>
+<a name='L323'></a><a href='#L323'>323</a>
+<a name='L324'></a><a href='#L324'>324</a>
+<a name='L325'></a><a href='#L325'>325</a>
+<a name='L326'></a><a href='#L326'>326</a>
+<a name='L327'></a><a href='#L327'>327</a>
+<a name='L328'></a><a href='#L328'>328</a>
+<a name='L329'></a><a href='#L329'>329</a>
+<a name='L330'></a><a href='#L330'>330</a>
+<a name='L331'></a><a href='#L331'>331</a>
+<a name='L332'></a><a href='#L332'>332</a>
+<a name='L333'></a><a href='#L333'>333</a>
+<a name='L334'></a><a href='#L334'>334</a>
+<a name='L335'></a><a href='#L335'>335</a>
+<a name='L336'></a><a href='#L336'>336</a>
+<a name='L337'></a><a href='#L337'>337</a>
+<a name='L338'></a><a href='#L338'>338</a>
+<a name='L339'></a><a href='#L339'>339</a>
+<a name='L340'></a><a href='#L340'>340</a>
+<a name='L341'></a><a href='#L341'>341</a>
+<a name='L342'></a><a href='#L342'>342</a>
+<a name='L343'></a><a href='#L343'>343</a>
+<a name='L344'></a><a href='#L344'>344</a>
+<a name='L345'></a><a href='#L345'>345</a>
+<a name='L346'></a><a href='#L346'>346</a>
+<a name='L347'></a><a href='#L347'>347</a>
+<a name='L348'></a><a href='#L348'>348</a>
+<a name='L349'></a><a href='#L349'>349</a>
+<a name='L350'></a><a href='#L350'>350</a>
+<a name='L351'></a><a href='#L351'>351</a>
+<a name='L352'></a><a href='#L352'>352</a>
+<a name='L353'></a><a href='#L353'>353</a>
+<a name='L354'></a><a href='#L354'>354</a>
+<a name='L355'></a><a href='#L355'>355</a>
+<a name='L356'></a><a href='#L356'>356</a>
+<a name='L357'></a><a href='#L357'>357</a>
+<a name='L358'></a><a href='#L358'>358</a>
+<a name='L359'></a><a href='#L359'>359</a>
+<a name='L360'></a><a href='#L360'>360</a>
+<a name='L361'></a><a href='#L361'>361</a>
+<a name='L362'></a><a href='#L362'>362</a>
+<a name='L363'></a><a href='#L363'>363</a>
+<a name='L364'></a><a href='#L364'>364</a>
+<a name='L365'></a><a href='#L365'>365</a>
+<a name='L366'></a><a href='#L366'>366</a>
+<a name='L367'></a><a href='#L367'>367</a>
+<a name='L368'></a><a href='#L368'>368</a>
+<a name='L369'></a><a href='#L369'>369</a>
+<a name='L370'></a><a href='#L370'>370</a>
+<a name='L371'></a><a href='#L371'>371</a>
+<a name='L372'></a><a href='#L372'>372</a>
+<a name='L373'></a><a href='#L373'>373</a>
+<a name='L374'></a><a href='#L374'>374</a>
+<a name='L375'></a><a href='#L375'>375</a>
+<a name='L376'></a><a href='#L376'>376</a>
+<a name='L377'></a><a href='#L377'>377</a>
+<a name='L378'></a><a href='#L378'>378</a>
+<a name='L379'></a><a href='#L379'>379</a>
+<a name='L380'></a><a href='#L380'>380</a>
+<a name='L381'></a><a href='#L381'>381</a>
+<a name='L382'></a><a href='#L382'>382</a>
+<a name='L383'></a><a href='#L383'>383</a>
+<a name='L384'></a><a href='#L384'>384</a>
+<a name='L385'></a><a href='#L385'>385</a>
+<a name='L386'></a><a href='#L386'>386</a>
+<a name='L387'></a><a href='#L387'>387</a>
+<a name='L388'></a><a href='#L388'>388</a>
+<a name='L389'></a><a href='#L389'>389</a>
+<a name='L390'></a><a href='#L390'>390</a>
+<a name='L391'></a><a href='#L391'>391</a>
+<a name='L392'></a><a href='#L392'>392</a>
+<a name='L393'></a><a href='#L393'>393</a>
+<a name='L394'></a><a href='#L394'>394</a>
+<a name='L395'></a><a href='#L395'>395</a>
+<a name='L396'></a><a href='#L396'>396</a>
+<a name='L397'></a><a href='#L397'>397</a>
+<a name='L398'></a><a href='#L398'>398</a>
+<a name='L399'></a><a href='#L399'>399</a>
+<a name='L400'></a><a href='#L400'>400</a>
+<a name='L401'></a><a href='#L401'>401</a>
+<a name='L402'></a><a href='#L402'>402</a>
+<a name='L403'></a><a href='#L403'>403</a>
+<a name='L404'></a><a href='#L404'>404</a>
+<a name='L405'></a><a href='#L405'>405</a>
+<a name='L406'></a><a href='#L406'>406</a>
+<a name='L407'></a><a href='#L407'>407</a>
+<a name='L408'></a><a href='#L408'>408</a>
+<a name='L409'></a><a href='#L409'>409</a>
+<a name='L410'></a><a href='#L410'>410</a>
+<a name='L411'></a><a href='#L411'>411</a>
+<a name='L412'></a><a href='#L412'>412</a>
+<a name='L413'></a><a href='#L413'>413</a>
+<a name='L414'></a><a href='#L414'>414</a>
+<a name='L415'></a><a href='#L415'>415</a>
+<a name='L416'></a><a href='#L416'>416</a>
+<a name='L417'></a><a href='#L417'>417</a>
+<a name='L418'></a><a href='#L418'>418</a>
+<a name='L419'></a><a href='#L419'>419</a>
+<a name='L420'></a><a href='#L420'>420</a>
+<a name='L421'></a><a href='#L421'>421</a>
+<a name='L422'></a><a href='#L422'>422</a>
+<a name='L423'></a><a href='#L423'>423</a>
+<a name='L424'></a><a href='#L424'>424</a>
+<a name='L425'></a><a href='#L425'>425</a>
+<a name='L426'></a><a href='#L426'>426</a>
+<a name='L427'></a><a href='#L427'>427</a>
+<a name='L428'></a><a href='#L428'>428</a>
+<a name='L429'></a><a href='#L429'>429</a>
+<a name='L430'></a><a href='#L430'>430</a>
+<a name='L431'></a><a href='#L431'>431</a>
+<a name='L432'></a><a href='#L432'>432</a>
+<a name='L433'></a><a href='#L433'>433</a>
+<a name='L434'></a><a href='#L434'>434</a>
+<a name='L435'></a><a href='#L435'>435</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">47x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2992x</span>
+<span class="cline-any cline-yes">2992x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">449x</span>
+<span class="cline-any cline-yes">268x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">14x</span>
+<span class="cline-any cline-yes">14x</span>
+<span class="cline-any cline-yes">14x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">95x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">616x</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-yes">61x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-yes">19x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">17x</span>
+<span class="cline-any cline-yes">17x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-yes">18x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">17x</span>
+<span class="cline-any cline-yes">17x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">17x</span>
+<span class="cline-any cline-yes">17x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-yes">18x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">12x</span>
+<span class="cline-any cline-yes">12x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">12x</span>
+<span class="cline-any cline-yes">11424x</span>
+<span class="cline-any cline-yes">168x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">456x</span>
+<span class="cline-any cline-yes">84x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">444x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">660x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">12x</span>
+<span class="cline-any cline-yes">168x</span>
+<span class="cline-any cline-yes">168x</span>
+<span class="cline-any cline-yes">5220x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">12x</span>
+<span class="cline-any cline-yes">816x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">12x</span>
+<span class="cline-any cline-yes">252x</span>
+<span class="cline-any cline-yes">252x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">252x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">12x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">(function installNeonArcaneCoreDefenseConfig(global) {
+  'use strict';
+&nbsp;
+  const acd = global.NeonArcaneCoreDefense;
+&nbsp;
+  acd.PALETTE = {
+    enemy: {
+      red: '#ff335c',
+      orange: '#ff8a3d',
+      amber: '#ffd166',
+      yellow: '#fff176',
+      white: '#ffffff'
+    },
+    player: {
+      green: '#5dff9f',
+      blue: '#68f5ff',
+      purple: '#b36cff',
+      violet: '#d9a6ff',
+      teal: '#9bf6ff'
+    }
+  };
+&nbsp;
+  acd.OPENING = {
+    invulnerableSeconds: 45,
+    protectedSeconds: 60,
+    firstMutationAt: 76,
+    firstBossAt: 96,
+    safeHpFloor: 1,
+    spawnCap: 1,
+    safetyPulseCooldown: 5.5,
+    safetyPulseRadius: 285,
+    safetyPulseDamage: 72,
+    forbiddenEnemies: ['tank', 'splitter', 'warden', 'phaser', 'leecher', 'sparkcaster', 'sunSpitter', 'prismAcolyte', 'artillery', 'nullMoth', 'harbinger', 'glider', 'shieldbearer', 'healer', 'blink', 'hexproof', 'carrier'],
+    forbiddenMutations: ['armor', 'splitters', 'shields', 'exploders', 'regen', 'jammedLeylines', 'droneStatic', 'brittleRunes', 'arcaneFog', 'coordinatedPack', 'shieldChoir', 'blinkFever', 'bossHerald', 'rotatingPressure', 'unstableXp', 'adaptive', 'portalBloom', 'hexproofStrain', 'eliteGeometry', 'leeching', 'fractureBloom']
+  };
+&nbsp;
+  acd.DEATH_LINES = [
+    'The tower experienced rapid unscheduled arcane disassembly.',
+    'The core tried diplomacy. The horde misunderstood it as a snack invitation.',
+    'A tiny committee of hostile algorithms has voted your tower out of existence.',
+    'The containment rune held bravely until it very much did not.',
+    'Your defense grid has become a decorative crater with excellent neon ambience.',
+    'The void sends condolences and an invoice for the broken magic.'
+  ];
+&nbsp;
+  acd.RARITIES = [
+    { key: 'common', label: 'Common', weight: 62, mult: 1.0 },
+    { key: 'rare', label: 'Rare', weight: 25, mult: 1.35 },
+    { key: 'epic', label: 'Epic', weight: 10, mult: 1.85 },
+    { key: 'legendary', label: 'Legendary', weight: 3, mult: 2.7 }
+  ];
+&nbsp;
+  acd.MUTATIONS = [
+    { id: 'haste', name: 'Haste Sigils', desc: 'Enemies move faster.', minTime: 0 },
+    { id: 'armor', name: 'Chrome Carapace', desc: 'Enemies gain extra health.', minTime: 95 },
+    { id: 'swarm', name: 'Swarm Census', desc: 'More enemies spawn per wave.', minTime: 0 },
+    { id: 'splitters', name: 'Fractal Bodies', desc: 'More splitters appear.', minTime: 70 },
+    { id: 'shields', name: 'Void Shields', desc: 'Enemies spawn with shields.', minTime: 95 },
+    { id: 'exploders', name: 'Nova Blood', desc: 'Some enemies burst on death.', minTime: 95 },
+    { id: 'regen', name: 'Witchcode Regen', desc: 'Enemies slowly regenerate.', minTime: 95 },
+    { id: 'jammedLeylines', name: 'Jammed Leylines', desc: 'Rail and beam weapons occasionally stutter.', minTime: 80 },
+    { id: 'droneStatic', name: 'Drone Static', desc: 'Drone fire control slows down.', minTime: 95 },
+    { id: 'brittleRunes', name: 'Brittle Runes', desc: 'Core hits bite harder after shields fall.', minTime: 110 },
+    { id: 'arcaneFog', name: 'Arcane Fog', desc: 'Targeting range is compressed.', minTime: 85 },
+    { id: 'coordinatedPack', name: 'Coordinated Pack', desc: 'Enemies accelerate near one another.', minTime: 70 },
+    { id: 'shieldChoir', name: 'Shield Choir', desc: 'Support enemies are more likely to appear.', minTime: 95 },
+    { id: 'blinkFever', name: 'Blink Fever', desc: 'Phasing enemies enter the wave mix.', minTime: 80 },
+    { id: 'bossHerald', name: 'Boss Herald', desc: 'The next boss arrives sooner.', minTime: 120 },
+    { id: 'rotatingPressure', name: 'Rotating Pressure Rings', desc: 'The danger rings pulse and rotate.', minTime: 90 },
+    { id: 'unstableXp', name: 'Unstable XP', desc: 'XP drops are larger but decay faster.', minTime: 100 },
+    { id: 'adaptive', name: 'Adaptive Plating', desc: 'Enemies slightly resist your most-used damage type.', minTime: 105 },
+    { id: 'portalBloom', name: 'Portal Bloom', desc: 'Enemies arrive from clustered edge portals.', minTime: 105 },
+    { id: 'hexproofStrain', name: 'Hexproof Strain', desc: 'Hexproof enemies enter the wave mix.', minTime: 115 },
+    { id: 'eliteGeometry', name: 'Elite Geometry', desc: 'Elite variants begin appearing.', minTime: 115 },
+    { id: 'leeching', name: 'Leeching Shells', desc: 'Enemies heal slightly when damaging shields.', minTime: 110 },
+    { id: 'fractureBloom', name: 'Fracture Bloom', desc: 'Carriers and splitters become more common.', minTime: 105 }
+  ];
+&nbsp;
+  acd.ENEMY_TYPES = {
+    basic: { radius: 12, speed: 36, hp: 10, damage: 2.6, xp: 5.5, shards: 1, shardChance: 0.16, color: acd.PALETTE.enemy.orange, shape: 3 },
+    fast: { radius: 9, speed: 72, hp: 7, damage: 2.8, xp: 5.5, shards: 1, shardChance: 0.18, color: acd.PALETTE.enemy.yellow, shape: 4 },
+    tank: { radius: 19, speed: 22, hp: 54, damage: 7, xp: 9, shards: 2, shardChance: 0.34, color: acd.PALETTE.enemy.red, shape: 6 },
+    swarm: { radius: 7, speed: 61, hp: 4, damage: 1.8, xp: 3, shards: 1, shardChance: 0.09, color: acd.PALETTE.enemy.amber, shape: 5 },
+    splitter: { radius: 14, speed: 38, hp: 20, damage: 5, xp: 8, shards: 2, shardChance: 0.28, color: acd.PALETTE.enemy.orange, shape: 5 },
+    glider: { radius: 13, speed: 44, hp: 18, damage: 3.8, xp: 7, shards: 2, shardChance: 0.24, color: acd.PALETTE.enemy.yellow, shape: 4, orbit: true },
+    shieldbearer: { radius: 17, speed: 28, hp: 42, damage: 5.5, xp: 11, shards: 3, shardChance: 0.42, color: acd.PALETTE.enemy.white, shape: 6, support: true },
+    healer: { radius: 15, speed: 31, hp: 34, damage: 4.5, xp: 10, shards: 3, shardChance: 0.42, color: acd.PALETTE.enemy.amber, shape: 5, healer: true },
+    blink: { radius: 11, speed: 45, hp: 21, damage: 6, xp: 9, shards: 2, shardChance: 0.34, color: acd.PALETTE.enemy.red, shape: 3, blink: true },
+    hexproof: { radius: 15, speed: 35, hp: 32, damage: 5, xp: 10, shards: 3, shardChance: 0.42, color: acd.PALETTE.enemy.white, shape: 7, slowImmune: true, auraResist: 0.55 },
+    carrier: { radius: 16, speed: 33, hp: 38, damage: 5.5, xp: 12, shards: 3, shardChance: 0.46, color: acd.PALETTE.enemy.orange, shape: 5, carrier: true },
+    warden: { radius: 16, speed: 28, hp: 42, damage: 4.5, xp: 11, shards: 3, shardChance: 0.44, color: acd.PALETTE.enemy.yellow, shape: 6, support: true },
+    phaser: { radius: 11, speed: 49, hp: 24, damage: 4.2, xp: 8, shards: 2, shardChance: 0.3, color: acd.PALETTE.enemy.orange, shape: 4 },
+    leecher: { radius: 13, speed: 42, hp: 31, damage: 5.5, xp: 9, shards: 2, shardChance: 0.34, color: acd.PALETTE.enemy.red, shape: 5 },
+    sparkcaster: { radius: 12, speed: 34, hp: 24, damage: 4.2, xp: 9, shards: 3, shardChance: 0.38, color: acd.PALETTE.enemy.yellow, shape: 5, ranged: true, shotRange: 285, shotSpeed: 165, shotCooldown: 2.45, shotRadius: 4, shotLife: 3.6, shotDamageMult: 0.85 },
+    sunSpitter: { radius: 14, speed: 29, hp: 36, damage: 5.4, xp: 11, shards: 4, shardChance: 0.46, color: acd.PALETTE.enemy.amber, shape: 6, ranged: true, shotRange: 305, shotSpeed: 138, shotCooldown: 3.05, shotRadius: 4.5, shotLife: 4, shotDamageMult: 0.7, shotCount: 3, shotSpread: 0.28 },
+    prismAcolyte: { radius: 16, speed: 24, hp: 48, damage: 7.2, xp: 13, shards: 5, shardChance: 0.56, color: acd.PALETTE.enemy.white, shape: 7, ranged: true, shotRange: 350, shotSpeed: 118, shotCooldown: 3.7, shotRadius: 6, shotLife: 4.8, shotDamageMult: 1.15 },
+    artillery: { radius: 18, speed: 19, hp: 55, damage: 6.5, xp: 12, shards: 4, shardChance: 0.52, color: acd.PALETTE.enemy.orange, shape: 4, ranged: true, shotRange: 330, shotSpeed: 145, shotCooldown: 3.2, shotRadius: 5, shotLife: 4.2, shotDamageMult: 1.1 },
+    nullMoth: { radius: 15, speed: 35, hp: 38, damage: 4.8, xp: 12, shards: 4, shardChance: 0.5, color: acd.PALETTE.enemy.white, shape: 7, support: true },
+    boss: { radius: 34, speed: 18, hp: 310, damage: 16, xp: 62, shards: 12, shardChance: 1, color: acd.PALETTE.enemy.white, shape: 8, boss: true },
+    harbinger: { radius: 39, speed: 17, hp: 380, damage: 18, xp: 82, shards: 18, shardChance: 1, color: acd.PALETTE.enemy.amber, shape: 9, boss: true }
+  };
+&nbsp;
+  acd.WEAPON_FAMILIES = {
+    railgun: { id: 'railgun', name: 'Railgun', startsOwned: false },
+    laser: { id: 'laser', name: 'Laser', startsOwned: false },
+    drones: { id: 'drones', name: 'Drones', startsOwned: false },
+    mines: { id: 'mines', name: 'Mines', startsOwned: false },
+    aura: { id: 'aura', name: 'Flame/Frost Aura', startsOwned: false },
+    sniper: { id: 'sniper', name: 'Sniper', startsOwned: false },
+    storm: { id: 'storm', name: 'Storm Conduit', startsOwned: false },
+    burstOdin: { id: 'burstOdin', name: 'Burst Odin', startsOwned: false },
+    nebulaCloud: { id: 'nebulaCloud', name: 'Nebula Cloud', startsOwned: false },
+    nPulse: { id: 'nPulse', name: 'N-Pulse', startsOwned: false },
+    chakram: { id: 'chakram', name: 'Void Chakram', startsOwned: false },
+    blades: { id: 'blades', name: 'Blades of Death', startsOwned: false },
+    mortar: { id: 'mortar', name: 'Prism Mortar', startsOwned: false },
+    aegis: { id: 'aegis', name: 'Aegis Lance', startsOwned: false }
+  };
+&nbsp;
+  acd.STARTER_WEAPONS = [
+    {
+      id: 'railgun',
+      family: 'railgun',
+      name: 'Railgun',
+      role: 'Precision star bolts',
+      desc: 'Fast direct shots with clean scaling into pierce, precision impact, and overcharged rail bursts.',
+      apply(state) {
+        acd.unlockFamily(state, 'railgun', 0);
+      }
+    },
+    {
+      id: 'chakram',
+      family: 'chakram',
+      name: 'Void Chakram',
+      role: 'Ricocheting heavy disc',
+      desc: 'A slower moon-blade that rebounds through packs and starts with immediate disc pressure.',
+      apply(state) {
+        acd.unlockFamily(state, 'chakram', 0);
+        state.tower.chakram = Math.max(state.tower.chakram, 1);
+        state.tower.chakramTimer = 0;
+      }
+    },
+    {
+      id: 'laser',
+      family: 'laser',
+      name: 'Laser',
+      role: 'Continuous beam focus',
+      desc: 'A steady leyline beam that burns the closest target and rewards range and split-beam upgrades.',
+      apply(state) {
+        acd.unlockFamily(state, 'laser', 0);
+        state.tower.laser = Math.max(state.tower.laser, 4);
+      }
+    },
+    {
+      id: 'drones',
+      family: 'drones',
+      name: '2 Drones',
+      role: 'Orbital familiar swarm',
+      desc: 'Two orbiting familiars cover angles around the core and scale into defensive support.',
+      apply(state) {
+        acd.unlockFamily(state, 'drones', 0);
+        state.tower.droneCount = Math.max(state.tower.droneCount, 2);
+        acd.syncDrones(state);
+      }
+    }
+  ];
+&nbsp;
+  acd.TURRET_MODES = {
+    overchargedRail: { family: 'railgun', name: 'Overcharged Rail' },
+    latticeLaser: { family: 'laser', name: 'Lattice Laser' },
+    medicDrones: { family: 'drones', name: 'Medic Familiar Command' },
+    clusterMines: { family: 'mines', name: 'Cluster Mine Lattice' },
+    cryoAura: { family: 'aura', name: 'Cryo Fortress Ring' },
+    oracleSniper: { family: 'sniper', name: 'Oracle Star Barrel' },
+    stormCapacitor: { family: 'storm', name: 'Storm Capacitor' },
+    odinOverdrive: { family: 'burstOdin', name: 'Odin Overdrive Core' },
+    nebulaBloom: { family: 'nebulaCloud', name: 'Nebula Bloom Core' },
+    pulseArray: { family: 'nPulse', name: 'N-Pulse Array Core' },
+    crescentChakram: { family: 'chakram', name: 'Crescent Return Engine' },
+    razorHalo: { family: 'blades', name: 'Razor Halo Engine' },
+    nebulaMortar: { family: 'mortar', name: 'Nebula Mortar Core' },
+    mirrorAegis: { family: 'aegis', name: 'Mirror Aegis Turret' }
+  };
+&nbsp;
+  function upgrade(id, family, kind, name, desc, flavour, apply, requires, options) {
+    const settings = options || {};
+    return {
+      id,
+      family,
+      kind,
+      role: settings.role || (kind === 'unlock' ? 'weapon' : kind === 'evolution' ? 'capstone' : (family === 'survival' ? 'defense' : family === 'economy' ? 'economy' : 'power')),
+      name,
+      desc,
+      flavour,
+      max: settings.max || (kind === 'unlock' || kind === 'evolution' ? 1 : 6),
+      minLevel: settings.minLevel || 1,
+      excludes: settings.excludes || [],
+      tags: settings.tags || [],
+      statLines: settings.statLines || [],
+      draft: settings.draft !== false,
+      isUseful: settings.isUseful || (() =&gt; true),
+      requires: requires || (state =&gt; kind === 'unlock' ? !acd.hasFamily(state, family) : family === 'relic' || acd.hasFamily(state, family)),
+      apply
+    };
+  }
+&nbsp;
+  function addTowerStat(state, stat, amount, cap) {
+    const next = (state.tower[stat] || 0) + amount;
+    state.tower[stat] = Number.isFinite(cap) ? <span class="branch-0 cbranch-no" title="branch not covered" >Math.min(cap, next) </span>: next;
+    return state.tower[stat];
+  }
+&nbsp;
+  function <span class="fstat-no" title="function not covered" >multiplyTowerStat(</span>state, stat, factor, cap) {
+    const next = <span class="cstat-no" title="statement not covered" >(state.tower[stat] || 0) * factor;</span>
+<span class="cstat-no" title="statement not covered" >    state.tower[stat] = Number.isFinite(cap) ? Math.min(cap, next) : next;</span>
+<span class="cstat-no" title="statement not covered" >    return state.tower[stat];</span>
+  }
+&nbsp;
+  function increaseTowerStat(stat, amount, cap) {
+    return (state, mult) =&gt; addTowerStat(state, stat, amount * mult, cap);
+  }
+&nbsp;
+  function <span class="fstat-no" title="function not covered" >multiplyTowerStatBy(</span>stat, amount, cap) {
+<span class="cstat-no" title="statement not covered" >    return <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; <span class="cstat-no" title="statement not covered" >multiplyTowerStat(state, stat, 1 + amount * mult, cap);</span></span>
+  }
+&nbsp;
+  function unlockFamilyWithStat(family, stat, amount) {
+    return (state, mult) =&gt; {
+      acd.unlockFamily(state, family, mult);
+      increaseTowerStat(stat, amount)(state, mult);
+    };
+  }
+&nbsp;
+  function <span class="fstat-no" title="function not covered" >levelFamilyWithStat(</span>family, stat, amount, cap) {
+<span class="cstat-no" title="statement not covered" >    return <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; {</span>
+<span class="cstat-no" title="statement not covered" >      increaseTowerStat(stat, amount, cap)(state, mult);</span>
+<span class="cstat-no" title="statement not covered" >      acd.levelFamily(state, family, mult);</span>
+    };
+  }
+&nbsp;
+  function addTurretMode(state, family, modeId) {
+    state.tower.turretModes[family] = modeId;
+    acd.evolveFamily(state, family, modeId);
+  }
+&nbsp;
+  function improveShield(state, maxAmount, currentAmount, regenAmount) {
+    state.tower.maxShield = (state.tower.maxShield || 0) + maxAmount;
+    state.tower.shield = Math.min(state.tower.maxShield, (state.tower.shield || 0) + currentAmount);
+    state.tower.shieldRegen = (state.tower.shieldRegen || 0) + (regenAmount || <span class="branch-1 cbranch-no" title="branch not covered" >0)</span>;
+  }
+&nbsp;
+  function modeUpgrade(id, family, modeId, name, desc, flavour, apply) {
+    return upgrade(id, family, 'evolution', name, desc, flavour, (state, mult) =&gt; {
+      addTurretMode(state, family, modeId);
+      <span class="missing-if-branch" title="else path not taken" >E</span>if (apply) apply(state, mult);
+    }, state =&gt; acd.hasFamily(state, family) &amp;&amp; !state.tower.turretModes[family], {
+      role: 'turret',
+      max: 1,
+      minLevel: 3,
+      tags: ['turret']
+    });
+  }
+&nbsp;
+  acd.UPGRADES = [
+    upgrade('railgunUnlock', 'railgun', 'unlock', 'Arcane Railgun', 'Unlock the precision railgun weapon system. Base damage 13.', 'A straight answer to a crowded magical problem.', (state, mult) =&gt; { acd.unlockFamily(state, 'railgun', mult); }, state =&gt; !acd.hasFamily(state, 'railgun')),
+    upgrade('railgunPierce', 'railgun', 'scaling', 'Piercing Star Bolts', 'Railgun shots pierce more enemies.', 'The projectile refuses to accept that matter is in its way.', (state, mult) =&gt; { state.tower.pierce += Math.max(1, Math.floor(mult)); acd.levelFamily(state, 'railgun', mult * 0.55); }),
+    upgrade('railgunRicochet', 'railgun', 'scaling', 'Ricochet Rune Rails', 'Railgun shots can rebound into another nearby enemy.', 'The shot learns the ancient art of second thoughts.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.ricochet += Math.max(1, Math.floor(mult)); <span class="cstat-no" title="statement not covered" ></span>acd.levelFamily(state, 'railgun', mult * 0.45); </span>}, state =&gt; acd.hasFamily(state, 'railgun') &amp;&amp; state.tower.ricochet &lt; 5, { max: 5 }),
+    upgrade('targetingRange', 'railgun', 'scaling', 'Far-Sight Targeting Sigil', 'Global targeting range expands for all weapon systems.', 'The tower sees farther into the dark and dislikes what it finds.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.range += 35 * mult; <span class="cstat-no" title="statement not covered" ></span>acd.levelFamily(state, 'railgun', mult * 0.35); </span>}, state =&gt; acd.hasFamily(state, 'railgun'), { max: 6 }),
+    upgrade('phaseLance', 'railgun', 'evolution', 'Phase Lance', 'Railgun shots partially ignore shields and punch harder.', 'The shot leaves before the armor realizes it has been hit.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >acd.evolveFamily(state, 'railgun', 'phaseLance'); <span class="cstat-no" title="statement not covered" ></span>state.tower.damage += 4 * mult; </span>}, state =&gt; acd.familyLevel(state, 'railgun') &gt;= 3 &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >!acd.hasEvolution(state, 'railgun', 'phaseLance'))</span>,
+    upgrade('starSplitter', 'railgun', 'evolution', 'Star Splitter', 'Railgun impact releases a secondary burst on the struck target.', 'The barrel draws a constellation inside one impossible shot.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >acd.evolveFamily(state, 'railgun', 'starSplitter'); <span class="cstat-no" title="statement not covered" ></span>state.tower.damage += 5 * mult; <span class="cstat-no" title="statement not covered" ></span>state.tower.explosive = Math.max(state.tower.explosive, 0.35); </span>}, state =&gt; acd.familyLevel(state, 'railgun') &gt;= 3 &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >!acd.hasEvolution(state, 'railgun', 'starSplitter'))</span>,
+    modeUpgrade('overchargedRail', 'railgun', 'overchargedRail', 'Overcharged Rail Core', 'Transforms the railgun into slower, heavier single-shot rail bursts.', 'The rail barrel becomes a storm door with a trigger.', (state, mult) =&gt; { state.tower.damage += 9 * mult; state.tower.fireRate *= 0.86; }),
+&nbsp;
+    upgrade('laserUnlock', 'laser', 'unlock', 'Continuous Leyline Laser', 'Unlock a continuous beam that burns the nearest enemy.', 'A straight line between science and witchcraft.', unlockFamilyWithStat('laser', 'laser', 4)),
+    upgrade('laserReach', 'laser', 'scaling', 'Leyline Range Lens', 'Laser reach and tower targeting range expand.', 'The beam finds a longer line through the night.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.range += 26 * mult; <span class="cstat-no" title="statement not covered" ></span>state.tower.laser += 0.85 * mult; <span class="cstat-no" title="statement not covered" ></span>acd.levelFamily(state, 'laser', mult * 0.4); </span>}, state =&gt; acd.hasFamily(state, 'laser'), { max: 5 }),
+    upgrade('laserPrism', 'laser', 'evolution', 'Prismatic Split Beam', 'Laser burns a second nearby enemy.', 'A single beam learns to become an argument.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >acd.evolveFamily(state, 'laser', 'splitBeam'); <span class="cstat-no" title="statement not covered" ></span>state.tower.laser += 2 * mult; </span>}, state =&gt; acd.familyLevel(state, 'laser') &gt;= 3 &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >!acd.hasEvolution(state, 'laser', 'splitBeam'))</span>,
+    modeUpgrade('latticeLaser', 'laser', 'latticeLaser', 'Lattice Laser Core', 'Transforms the beam turret into a multi-node lattice that tags nearby enemies.', 'The line becomes a net and the net has opinions.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.laser += 3.5 * mult; </span>}),
+&nbsp;
+    upgrade('droneUnlock', 'drones', 'unlock', 'Orbital Familiar Drone', 'Unlock an orbiting drone that shoots enemies.', 'A little machine familiar, loyal and deeply over-caffeinated.', (state) =&gt; { acd.unlockFamily(state, 'drones', 1); state.tower.droneCount += 1; acd.syncDrones(state); }),
+    upgrade('guardianSwarm', 'drones', 'evolution', 'Guardian Swarm', 'Drones also recharge a trickle of shield.', 'Tiny guardians orbit with worrying dedication.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >acd.evolveFamily(state, 'drones', 'guardianSwarm'); <span class="cstat-no" title="statement not covered" ></span>improveShield(state, 12 * mult, 12 * mult, 0); </span>}, state =&gt; acd.familyLevel(state, 'drones') &gt;= 3 &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >!acd.hasEvolution(state, 'drones', 'guardianSwarm'))</span>,
+    modeUpgrade('medicDrones', 'drones', 'medicDrones', 'Medic Familiar Command', 'Transforms drone command into a defensive swarm that restores shields while firing.', 'The familiars bring tiny repair kits and terrible confidence.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.droneCount += 1; <span class="cstat-no" title="statement not covered" ></span>improveShield(state, 16 * mult, 16 * mult, 0); <span class="cstat-no" title="statement not covered" ></span>acd.syncDrones(state); </span>}),
+&nbsp;
+    upgrade('mineUnlock', 'mines', 'unlock', 'Rune Mine Layer', 'Unlock periodic explosive mines around the core.', 'The floor becomes a bad place to make decisions.', (state) =&gt; { acd.unlockFamily(state, 'mines', 1); state.tower.mineLayer += 1; }),
+    upgrade('mineRadius', 'mines', 'scaling', 'Wide Rune Fuse', 'Mine blast radius expands.', 'The warning circle becomes more persuasive.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.explosiveRadius += 10 * mult; <span class="cstat-no" title="statement not covered" ></span>acd.levelFamily(state, 'mines', mult * 0.35); </span>}, state =&gt; acd.hasFamily(state, 'mines'), { max: 5 }),
+    upgrade('singularityMines', 'mines', 'evolution', 'Singularity Mines', 'Mines pull enemies before detonation.', 'Gravity briefly chooses a side.', <span class="fstat-no" title="function not covered" >(s</span>tate) =&gt; { <span class="cstat-no" title="statement not covered" >acd.evolveFamily(state, 'mines', 'singularityMines'); <span class="cstat-no" title="statement not covered" ></span>state.tower.mineLayer += 1; </span>}, state =&gt; acd.familyLevel(state, 'mines') &gt;= 3 &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >!acd.hasEvolution(state, 'mines', 'singularityMines'))</span>,
+    modeUpgrade('clusterMines', 'mines', 'clusterMines', 'Cluster Mine Lattice', 'Transforms the mine turret into denser mine clusters with faster deployment.', 'The floor stops being a place and becomes a warning.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.mineLayer += 1 * mult; </span>}),
+&nbsp;
+    upgrade('auraUnlock', 'aura', 'unlock', 'Solar Flame Ring', 'Unlock a damaging aura around the core.', 'A magic circle with serious personal-space issues.', (state, mult) =&gt; { acd.unlockFamily(state, 'aura', mult); state.tower.flameRing += 6 * mult; }),
+    upgrade('auraReach', 'aura', 'scaling', 'Widened Circle Script', 'Aura control expands global range and slowing reach.', 'The circle remembers it was once a horizon.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.range += 22 * mult; <span class="cstat-no" title="statement not covered" ></span>state.tower.slowField = Math.min(0.78, state.tower.slowField + 0.035 * mult); <span class="cstat-no" title="statement not covered" ></span>acd.levelFamily(state, 'aura', mult * 0.35); </span>}, state =&gt; acd.hasFamily(state, 'aura'), { max: 5 }),
+    upgrade('arcaneFortress', 'aura', 'evolution', 'Arcane Fortress', 'Aura expands and converts pressure into shield pulses.', 'The core becomes a castle with excellent lighting.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >acd.evolveFamily(state, 'aura', 'arcaneFortress'); <span class="cstat-no" title="statement not covered" ></span>state.tower.flameRing += 5 * mult; </span>}, state =&gt; acd.familyLevel(state, 'aura') &gt;= 3 &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >!acd.hasEvolution(state, 'aura', 'arcaneFortress'))</span>,
+    modeUpgrade('cryoAura', 'aura', 'cryoAura', 'Cryo Fortress Ring', 'Transforms the aura turret into a wider slowing field with steady core damage.', 'The battlefield learns to move through blue glass.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.flameRing += 2.5 * mult; <span class="cstat-no" title="statement not covered" ></span>state.tower.slowField = Math.min(0.78, state.tower.slowField + 0.16); </span>}),
+&nbsp;
+    upgrade('sniperUnlock', 'sniper', 'unlock', 'Sniper Barrel of the Ninth Star', 'Unlock a periodic devastating long-range shot.', 'Slow, rude, accurate, and extremely bright.', (state, mult) =&gt; { acd.unlockFamily(state, 'sniper', mult); state.tower.sniper += 1 * mult; }),
+    upgrade('glassStar', 'sniper', 'evolution', 'Glass Star Cannon', 'Sniper beams splash into nearby enemies.', 'One perfect shot becomes everyone else\'s problem.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >acd.evolveFamily(state, 'sniper', 'glassStar'); <span class="cstat-no" title="statement not covered" ></span>state.tower.sniper += 0.8 * mult; </span>}, state =&gt; acd.familyLevel(state, 'sniper') &gt;= 3 &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >!acd.hasEvolution(state, 'sniper', 'glassStar'))</span>,
+    modeUpgrade('oracleSniper', 'sniper', 'oracleSniper', 'Oracle Star Barrel', 'Transforms the sniper turret into a boss-hunting critical cannon.', 'The tower points at the future and embarrasses it.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.sniper += 0.7 * mult; <span class="cstat-no" title="statement not covered" ></span>state.tower.critChance = Math.min(0.78, state.tower.critChance + 0.09); </span>}),
+&nbsp;
+    upgrade('stormUnlock', 'storm', 'unlock', 'Shock Chain Glyph', 'Unlock a storm conduit orb that chains lightning from impact. Base damage 10.', 'The tower invents a group project for electricity.', (state, mult) =&gt; { acd.unlockFamily(state, 'storm', mult); state.tower.chain += Math.max(1, Math.floor(mult)); }),
+    upgrade('thunderWeb', 'storm', 'evolution', 'Thunder Web', 'Storm arcs periodically web whole clusters.', 'The battlefield becomes a circuit diagram.', <span class="fstat-no" title="function not covered" >(s</span>tate) =&gt; { <span class="cstat-no" title="statement not covered" >acd.evolveFamily(state, 'storm', 'thunderWeb'); <span class="cstat-no" title="statement not covered" ></span>state.tower.chain += 1; </span>}, state =&gt; acd.familyLevel(state, 'storm') &gt;= 3 &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >!acd.hasEvolution(state, 'storm', 'thunderWeb'))</span>,
+    modeUpgrade('stormCapacitor', 'storm', 'stormCapacitor', 'Storm Capacitor Core', 'Transforms the storm turret into faster, farther chain lightning.', 'Every enemy becomes a bad conductor.', <span class="fstat-no" title="function not covered" >(s</span>tate) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.chain += 2; </span>}),
+&nbsp;
+    upgrade('burstOdinUnlock', 'burstOdin', 'unlock', 'Burst Odin', 'Unlock a rail-like volley weapon that fires 3 projectiles per shot. Base damage 7 each.', 'The tower learns to say thunder three times.', (state, mult) =&gt; { acd.unlockFamily(state, 'burstOdin', mult); state.tower.burstOdin += 1 * mult; state.tower.burstOdinProjectiles = Math.max(state.tower.burstOdinProjectiles || <span class="branch-1 cbranch-no" title="branch not covered" >3,</span> 3); }),
+    upgrade('burstOdinFour', 'burstOdin', 'evolution', 'Fourfold Odin Volley', 'Burst Odin fires 4 projectiles in each shot.', 'The volley gains another voice.', <span class="fstat-no" title="function not covered" >(s</span>tate) =&gt; { <span class="cstat-no" title="statement not covered" >acd.evolveFamily(state, 'burstOdin', 'fourfold'); <span class="cstat-no" title="statement not covered" ></span>state.tower.burstOdinProjectiles = Math.max(state.tower.burstOdinProjectiles || 3, 4); </span>}, state =&gt; acd.hasFamily(state, 'burstOdin') &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >(state.tower.burstOdinProjectiles || 3) &lt; 4)</span>,
+    upgrade('burstOdinFive', 'burstOdin', 'evolution', 'Fivefold Odin Volley', 'Burst Odin fires 5 straight projectiles in each shot.', 'The sky starts counting impacts.', <span class="fstat-no" title="function not covered" >(s</span>tate) =&gt; { <span class="cstat-no" title="statement not covered" >acd.evolveFamily(state, 'burstOdin', 'fivefold'); <span class="cstat-no" title="statement not covered" ></span>state.tower.burstOdinProjectiles = Math.max(state.tower.burstOdinProjectiles || 3, 5); </span>}, state =&gt; acd.familyLevel(state, 'burstOdin') &gt;= 3 &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >(state.tower.burstOdinProjectiles || 3) &lt; 5)</span>,
+    upgrade('burstOdinSix', 'burstOdin', 'evolution', 'Sixfold Odin Volley', 'Burst Odin fires 6 straight projectiles in a dense line.', 'The volley becomes a short weather report.', <span class="fstat-no" title="function not covered" >(s</span>tate) =&gt; { <span class="cstat-no" title="statement not covered" >acd.evolveFamily(state, 'burstOdin', 'sixfold'); <span class="cstat-no" title="statement not covered" ></span>state.tower.burstOdinProjectiles = Math.max(state.tower.burstOdinProjectiles || 3, 6); </span>}, state =&gt; acd.familyLevel(state, 'burstOdin') &gt;= 5 &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >(state.tower.burstOdinProjectiles || 3) &lt; 6)</span>,
+    modeUpgrade('odinOverdrive', 'burstOdin', 'odinOverdrive', 'Odin Overdrive Core', 'Transforms Burst Odin into faster straight-line volleys.', 'The burst remembers discipline right before impact.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.burstOdin += 0.7 * mult; </span>}),
+&nbsp;
+    upgrade('nebulaCloudUnlock', 'nebulaCloud', 'unlock', 'Nebula Cloud', 'Unlock a large slow gas orb that burns and slows enemies. Base 6 DPS.', 'A small galaxy rolls across the field and makes breathing optional.', (state, mult) =&gt; { acd.unlockFamily(state, 'nebulaCloud', mult); state.tower.nebulaCloud += 1 * mult; state.tower.nebulaDps = Math.max(state.tower.nebulaDps || 0, 6 * mult); }),
+    upgrade('nebulaRadius', 'nebulaCloud', 'scaling', 'Expanding Vapor Shell', 'Nebula Cloud area radius expands.', 'The cloud politely takes more room.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.nebulaRadius += 12 * mult; <span class="cstat-no" title="statement not covered" ></span>acd.levelFamily(state, 'nebulaCloud', mult * 0.45); </span>}, state =&gt; acd.hasFamily(state, 'nebulaCloud'), { max: 5 }),
+    upgrade('lingeringNebula', 'nebulaCloud', 'evolution', 'Lingering Nebula', 'Nebula orbs last longer and leave stronger slow zones.', 'The fog refuses to be a temporary problem.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >acd.evolveFamily(state, 'nebulaCloud', 'lingeringNebula'); <span class="cstat-no" title="statement not covered" ></span>state.tower.nebulaDps += 1.8 * mult; </span>}, state =&gt; acd.familyLevel(state, 'nebulaCloud') &gt;= 3 &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >!acd.hasEvolution(state, 'nebulaCloud', 'lingeringNebula'))</span>,
+    modeUpgrade('nebulaBloom', 'nebulaCloud', 'nebulaBloom', 'Nebula Bloom Core', 'Transforms Nebula Cloud into larger pulsing gas orbs.', 'The cloud blooms like a bruise in the stars.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.nebulaRadius += 20; <span class="cstat-no" title="statement not covered" ></span>state.tower.nebulaDps += 1.5 * mult; </span>}),
+&nbsp;
+    upgrade('nPulseUnlock', 'nPulse', 'unlock', 'N-Pulse', 'Unlock launched active mines that explode on impact. Base damage 16.', 'The core starts throwing bad ideas at high speed.', (state, mult) =&gt; { acd.unlockFamily(state, 'nPulse', mult); state.tower.nPulse += 1 * mult; }),
+    upgrade('nPulseRadius', 'nPulse', 'scaling', 'N-Pulse Blast Lens', 'N-Pulse explosion radius expands.', 'The impact circle makes bigger promises.', (state, mult) =&gt; { state.tower.explosiveRadius += 9 * mult; acd.levelFamily(state, 'nPulse', mult * 0.45); }, state =&gt; acd.hasFamily(state, 'nPulse'), { max: 5 }),
+    upgrade('nPulseCluster', 'nPulse', 'evolution', 'Cluster Pulse Thrower', 'N-Pulse launches one extra active mine per shot.', 'The tower discovers that one warning is rarely enough.', <span class="fstat-no" title="function not covered" >(s</span>tate) =&gt; { <span class="cstat-no" title="statement not covered" >acd.evolveFamily(state, 'nPulse', 'clusterPulse'); <span class="cstat-no" title="statement not covered" ></span>state.tower.nPulseCount += 1; </span>}, state =&gt; acd.familyLevel(state, 'nPulse') &gt;= 3 &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >!acd.hasEvolution(state, 'nPulse', 'clusterPulse'))</span>,
+    modeUpgrade('pulseArray', 'nPulse', 'pulseArray', 'N-Pulse Array Core', 'Transforms N-Pulse into faster multi-mine salvos.', 'The thrower becomes a little storm of armed punctuation.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.nPulseCount += 1; <span class="cstat-no" title="statement not covered" ></span>state.tower.nPulse += 0.5 * mult; </span>}),
+&nbsp;
+    upgrade('chakramUnlock', 'chakram', 'unlock', 'Void Chakram', 'Unlock a heavy ricocheting void disc.', 'A moon-shaped refusal to leave the battlefield.', (state, mult) =&gt; { acd.unlockFamily(state, 'chakram', mult); state.tower.chakram += 1 * mult; }),
+    upgrade('blackMoon', 'chakram', 'evolution', 'Black Moon Return', 'Chakrams curve back through dense packs.', 'The moon comes back angry.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >acd.evolveFamily(state, 'chakram', 'blackMoon'); <span class="cstat-no" title="statement not covered" ></span>state.tower.chakram += 0.6 * mult; </span>}, state =&gt; acd.familyLevel(state, 'chakram') &gt;= 3 &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >!acd.hasEvolution(state, 'chakram', 'blackMoon'))</span>,
+    modeUpgrade('crescentChakram', 'chakram', 'crescentChakram', 'Crescent Return Engine', 'Transforms chakrams into longer-lived returning discs.', 'The disc leaves, regrets nothing, and returns anyway.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.chakram += 0.7 * mult; </span>}),
+&nbsp;
+    upgrade('bladeUnlock', 'blades', 'unlock', 'Orbiting Blades of Death', 'Unlock spinning blades with a large orbit around the core.', 'A halo of knives signs the perimeter in bright red ink.', (state, mult) =&gt; { acd.unlockFamily(state, 'blades', mult); state.tower.blades += 1 * mult; }),
+    upgrade('cryoSerrations', 'blades', 'evolution', 'Cryo Serrations', 'Blades of Death apply a stacking slow as they cut.', 'Every edge carries a frozen command to stop moving.', (state, mult) =&gt; { acd.evolveFamily(state, 'blades', 'cryoSerrations'); state.tower.bladeSlow = Math.min(0.68, state.tower.bladeSlow + 0.18 * mult); }, state =&gt; acd.familyLevel(state, 'blades') &gt;= 3 &amp;&amp; !acd.hasEvolution(state, 'blades', 'cryoSerrations')),
+    upgrade('infernoHoning', 'blades', 'evolution', 'Inferno Honing', 'Blades of Death ignite enemies for burning damage over time.', 'The knives come back smoking.', (state, mult) =&gt; { acd.evolveFamily(state, 'blades', 'infernoHoning'); state.tower.bladeBurn += 3.2 * mult; }, state =&gt; acd.familyLevel(state, 'blades') &gt;= 3 &amp;&amp; !acd.hasEvolution(state, 'blades', 'infernoHoning')),
+    modeUpgrade('razorHalo', 'blades', 'razorHalo', 'Razor Halo Engine', 'Transforms the blade turret into a wider, faster defensive orbit.', 'The tower draws a warning circle and enforces it.', (state, mult) =&gt; { state.tower.blades += 0.7 * mult; state.tower.bladeSlow = Math.min(0.72, state.tower.bladeSlow + 0.08); }),
+&nbsp;
+    upgrade('mortarUnlock', 'mortar', 'unlock', 'Prism Mortar', 'Unlock arcing blasts against enemy clusters.', 'The shell arrives with a tiny enthusiastic sun.', (state, mult) =&gt; { acd.unlockFamily(state, 'mortar', mult); state.tower.mortar += 1 * mult; state.tower.explosive += 0.25 * mult; }),
+    upgrade('mortarRadius', 'mortar', 'scaling', 'Cataclysm Radius Runes', 'Mortar impact radius expands without changing its core damage.', 'The crater negotiates for a larger jurisdiction.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.explosiveRadius += 14 * mult; <span class="cstat-no" title="statement not covered" ></span>acd.levelFamily(state, 'mortar', mult * 0.35); </span>}, state =&gt; acd.hasFamily(state, 'mortar'), { max: 5 }),
+    upgrade('prismCataclysm', 'mortar', 'evolution', 'Prism Cataclysm', 'Mortars leave a brief burning fracture.', 'The crater keeps arguing after impact.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >acd.evolveFamily(state, 'mortar', 'prismCataclysm'); <span class="cstat-no" title="statement not covered" ></span>state.tower.mortar += 0.8 * mult; </span>}, state =&gt; acd.familyLevel(state, 'mortar') &gt;= 3 &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >!acd.hasEvolution(state, 'mortar', 'prismCataclysm'))</span>,
+    modeUpgrade('nebulaMortar', 'mortar', 'nebulaMortar', 'Nebula Mortar Core', 'Transforms mortar shells into wider blue-violet splash bursts.', 'The shell becomes a small weather system.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.mortar += 0.6 * mult; <span class="cstat-no" title="statement not covered" ></span>state.tower.explosiveRadius += 18; </span>}),
+&nbsp;
+    upgrade('aegisUnlock', 'aegis', 'unlock', 'Aegis Lance', 'Unlock a shield-fed lance that fires when pressure rises.', 'Defense gets tired of being passive.', (state, mult) =&gt; { acd.unlockFamily(state, 'aegis', mult); state.tower.aegisLance += 1 * mult; improveShield(state, 24 * mult, 24 * mult, 0.35 * mult); }),
+    upgrade('radiantBastion', 'aegis', 'evolution', 'Radiant Bastion', 'Aegis Lance also fires after shield absorbs damage.', 'The shield learns to answer back.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >acd.evolveFamily(state, 'aegis', 'radiantBastion'); <span class="cstat-no" title="statement not covered" ></span>state.tower.aegisLance += 0.8 * mult; </span>}, state =&gt; acd.familyLevel(state, 'aegis') &gt;= 3 &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >!acd.hasEvolution(state, 'aegis', 'radiantBastion'))</span>,
+    modeUpgrade('mirrorAegis', 'aegis', 'mirrorAegis', 'Mirror Aegis Turret', 'Transforms Aegis into a shield-reflecting turret with stronger counterfire.', 'Defense looks back and the horde dislikes the reflection.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.aegisLance += 0.8 * mult; <span class="cstat-no" title="statement not covered" ></span>improveShield(state, 18 * mult, 18 * mult, 0); </span>}),
+&nbsp;
+    upgrade('maxHealth', 'survival', 'scaling', 'Obsidian Battery Ward', 'Max health increased and some HP restored.', 'The core wraps itself in a stubborn magical battery.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >addTowerStat(state, 'maxHp', 35 * mult); <span class="cstat-no" title="statement not covered" ></span>state.tower.hp = Math.min(state.tower.maxHp, state.tower.hp + 45 * mult); </span>}, () =&gt; true),
+    upgrade('xpGain', 'economy', 'scaling', 'Hungry Archive Lens', 'XP value from kills increased.', 'The tower eats lessons from the dead.', increaseTowerStat('xpGain', 0.18), () =&gt; true),
+    upgrade('regen', 'survival', 'scaling', 'Self-Repair Homunculus', 'The tower regenerates health over time.', 'A tiny repair wizard lives behind panel seven.', increaseTowerStat('regen', 0.9), () =&gt; true),
+    upgrade('critChance', 'economy', 'scaling', 'Oracle Probability Engine', 'Critical chance increased for projectile weapons.', 'The tower starts finding the exact rude angle.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.critChance = Math.min(0.82, state.tower.critChance + 0.045 * mult); </span>}, () =&gt; true),
+    upgrade('critMultiplier', 'economy', 'scaling', 'Glass Impact Calculus', 'Critical hits deal more damage.', 'Every lucky hit learns to be a thesis statement.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >state.tower.critMult = Math.min(4.5, state.tower.critMult + 0.22 * mult); </span>}, () =&gt; true),
+    upgrade('shieldMatrix', 'survival', 'shieldModule', 'Aegis Reservoir Matrix', 'Unlock a rechargeable shield reservoir around the core.', 'A blue reserve layer hums behind the main ward.', (state, mult) =&gt; { improveShield(state, 55 * mult, 55 * mult, 0.45 * mult); }, state =&gt; (state.tower.maxShield || 0) &lt;= 0, { role: 'defense', max: 1 }),
+    upgrade('shieldCapacitor', 'survival', 'scaling', 'Aegis Capacitor Runes', 'Shield capacity and current shield increase.', 'The ward grows another ring of patient blue light.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >improveShield(state, 32 * mult, 32 * mult, 0); </span>}, state =&gt; (state.tower.maxShield || 0) &gt; 0, { role: 'defense', max: 6 }),
+    upgrade('shieldRecharger', 'survival', 'scaling', 'Self-Winding Aegis Coil', 'Shield recharge improves over time.', 'The shield learns how to breathe between impacts.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; { <span class="cstat-no" title="statement not covered" >improveShield(state, 12 * mult, 12 * mult, 0.32 * mult); </span>}, state =&gt; (state.tower.maxShield || 0) &gt; 0, { role: 'defense', max: 6 })
+  ];
+&nbsp;
+  acd.RELICS = [
+    upgrade('relicEmeraldHeart', 'relic', 'relic', 'Emerald Heart Relic', 'Rare relic: max health, regen, and shield stability increased.', 'The core grows a second pulse made of green light.', (state, mult) =&gt; {
+      state.tower.maxHp += 70 * mult;
+      state.tower.hp = Math.min(state.tower.maxHp, state.tower.hp + 70 * mult);
+      state.tower.regen += 0.8 * mult;
+      improveShield(state, 30 * mult, 30 * mult, 0.2 * mult);
+    }, state =&gt; !(state.tower.relics || <span class="branch-1 cbranch-no" title="branch not covered" >[])</span>.some(relic =&gt; relic.id === 'relicEmeraldHeart'), { role: 'relic', max: 1, tags: ['relic'] }),
+    upgrade('relicBlueArchive', 'relic', 'relic', 'Blue Archive Relic', 'Rare relic: XP gain rises and every owned weapon family gains a level.', 'The tower remembers tactics from runs that never happened.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; {
+<span class="cstat-no" title="statement not covered" >      state.tower.xpGain += 0.22 * mult;</span>
+<span class="cstat-no" title="statement not covered" >      Object.keys(state.weaponFamilies).forEach(<span class="fstat-no" title="function not covered" >id</span> =&gt; {</span>
+<span class="cstat-no" title="statement not covered" >        if (acd.hasFamily(state, id)) <span class="cstat-no" title="statement not covered" >acd.levelFamily(state, id, 1);</span></span>
+      });
+    }, state =&gt; !(state.tower.relics || <span class="branch-1 cbranch-no" title="branch not covered" >[])</span>.some(relic =&gt; relic.id === 'relicBlueArchive'), { role: 'relic', max: 1, tags: ['relic'] }),
+    upgrade('relicVioletCrown', 'relic', 'relic', 'Violet Crown Relic', 'Rare relic: critical chance, beams, and elite control improve.', 'A crown appears over the core and starts doing math.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; {
+<span class="cstat-no" title="statement not covered" >      state.tower.critChance = Math.min(0.82, state.tower.critChance + 0.11 * mult);</span>
+<span class="cstat-no" title="statement not covered" >      state.tower.laser += acd.hasFamily(state, 'laser') ? 1.8 * mult : 0;</span>
+<span class="cstat-no" title="statement not covered" >      state.tower.chain += acd.hasFamily(state, 'storm') ? 1 : 0;</span>
+    }, state =&gt; !(state.tower.relics || <span class="branch-1 cbranch-no" title="branch not covered" >[])</span>.some(relic =&gt; relic.id === 'relicVioletCrown'), { role: 'relic', max: 1, tags: ['relic'] }),
+    upgrade('relicPrismFamiliar', 'relic', 'relic', 'Prism Familiar Relic', 'Rare relic: unlocks a free drone and improves weapon damage and cadence.', 'A tiny prism wakes up and chooses loyalty.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; {
+<span class="cstat-no" title="statement not covered" >      acd.unlockFamily(state, 'drones', 0);</span>
+<span class="cstat-no" title="statement not covered" >      state.tower.droneCount += 1;</span>
+<span class="cstat-no" title="statement not covered" >      state.tower.damage += 4 * mult;</span>
+<span class="cstat-no" title="statement not covered" >      state.tower.fireRate *= 1 + 0.08 * mult;</span>
+<span class="cstat-no" title="statement not covered" >      acd.syncDrones(state);</span>
+    }, state =&gt; !(state.tower.relics || <span class="branch-1 cbranch-no" title="branch not covered" >[])</span>.some(relic =&gt; relic.id === 'relicPrismFamiliar'), { role: 'relic', max: 1, tags: ['relic'] }),
+    upgrade('relicAegisMoon', 'relic', 'relic', 'Aegis Moon Relic', 'Rare relic: shield capacity and defensive counterfire improve.', 'A blue moon locks into orbit around the tower.', <span class="fstat-no" title="function not covered" >(s</span>tate, mult) =&gt; {
+<span class="cstat-no" title="statement not covered" >      acd.unlockFamily(state, 'aegis', 0);</span>
+<span class="cstat-no" title="statement not covered" >      improveShield(state, 75 * mult, 75 * mult, 0.35 * mult);</span>
+<span class="cstat-no" title="statement not covered" >      state.tower.aegisLance += 0.8 * mult;</span>
+    }, state =&gt; !(state.tower.relics || <span class="branch-1 cbranch-no" title="branch not covered" >[])</span>.some(relic =&gt; relic.id === 'relicAegisMoon'), { role: 'relic', max: 1, tags: ['relic'] })
+  ];
+&nbsp;
+  acd.UPGRADES = acd.UPGRADES.concat(acd.RELICS);
+&nbsp;
+  function validateContentDefinitions() {
+    const errors = [];
+    const families = Object.keys(acd.WEAPON_FAMILIES);
+&nbsp;
+    families.forEach(family =&gt; {
+      const familyUpgrades = acd.UPGRADES.filter(upgrade =&gt; upgrade.family === family);
+      <span class="missing-if-branch" title="if path not taken" >I</span>if (!acd.WEAPON_FAMILIES[family].startsOwned &amp;&amp; !familyUpgrades.some(upgrade =&gt; upgrade.kind === 'unlock')) {
+<span class="cstat-no" title="statement not covered" >        errors.push(`${family} is missing an unlock upgrade`);</span>
+      }
+      if (!familyUpgrades.some(upgrade =&gt; upgrade.kind === 'scaling')) {
+        errors.push(`${family} is missing a scaling upgrade`);
+      }
+      <span class="missing-if-branch" title="if path not taken" >I</span>if (!familyUpgrades.some(upgrade =&gt; upgrade.kind === 'evolution')) {
+<span class="cstat-no" title="statement not covered" >        errors.push(`${family} is missing an evolution upgrade`);</span>
+      }
+      <span class="missing-if-branch" title="if path not taken" >I</span>if (!familyUpgrades.some(upgrade =&gt; upgrade.role === 'turret')) {
+<span class="cstat-no" title="statement not covered" >        errors.push(`${family} is missing a turret upgrade`);</span>
+      }
+    });
+&nbsp;
+    Object.keys(acd.TURRET_MODES).forEach(modeId =&gt; {
+      const mode = acd.TURRET_MODES[modeId];
+      <span class="missing-if-branch" title="if path not taken" >I</span>if (!acd.WEAPON_FAMILIES[mode.family]) <span class="cstat-no" title="statement not covered" >errors.push(`${modeId} references unknown family ${mode.family}`);</span>
+      <span class="missing-if-branch" title="if path not taken" >I</span>if (!acd.UPGRADES.some(upgrade =&gt; upgrade.id === modeId &amp;&amp; upgrade.role === 'turret')) {
+<span class="cstat-no" title="statement not covered" >        errors.push(`${modeId} does not have a matching turret upgrade`);</span>
+      }
+    });
+&nbsp;
+    acd.UPGRADES.forEach(upgradeDef =&gt; {
+      <span class="missing-if-branch" title="if path not taken" >I</span>if (!['survival', 'economy', 'relic'].includes(upgradeDef.family) &amp;&amp; !acd.WEAPON_FAMILIES[upgradeDef.family]) {
+<span class="cstat-no" title="statement not covered" >        errors.push(`${upgradeDef.id} references unknown family ${upgradeDef.family}`);</span>
+      }
+    });
+&nbsp;
+    Object.keys(acd.ENEMY_TYPES).forEach(type =&gt; {
+      const enemy = acd.ENEMY_TYPES[type];
+      <span class="missing-if-branch" title="if path not taken" >I</span>if (enemy.auraResist !== undefined &amp;&amp; (!Number.isFinite(enemy.auraResist) || enemy.auraResist &lt; 0 || enemy.auraResist &gt; 0.95)) {
+<span class="cstat-no" title="statement not covered" >        errors.push(`${type} has invalid auraResist`);</span>
+      }
+      <span class="missing-if-branch" title="if path not taken" >I</span>if (enemy.adaptiveResist !== undefined &amp;&amp; (<span class="branch-1 cbranch-no" title="branch not covered" >!Number.isFinite(enemy.adaptiveResist) </span>|| <span class="branch-2 cbranch-no" title="branch not covered" >enemy.adaptiveResist &lt; 0 </span>|| <span class="branch-3 cbranch-no" title="branch not covered" >enemy.adaptiveResist &gt; 0.95)</span>) {
+<span class="cstat-no" title="statement not covered" >        errors.push(`${type} has invalid adaptiveResist`);</span>
+      }
+    });
+&nbsp;
+    return { valid: errors.length === 0, errors };
+  }
+&nbsp;
+  acd.addTowerStat = addTowerStat;
+  acd.multiplyTowerStat = multiplyTowerStat;
+  acd.increaseTowerStat = increaseTowerStat;
+  acd.multiplyTowerStatBy = multiplyTowerStatBy;
+  acd.unlockFamilyWithStat = unlockFamilyWithStat;
+  acd.levelFamilyWithStat = levelFamilyWithStat;
+  acd.addTurretMode = addTurretMode;
+  acd.improveShield = improveShield;
+  acd.validateContentDefinitions = validateContentDefinitions;
+})(typeof window !== 'undefined' ? window : <span class="branch-1 cbranch-no" title="branch not covered" >globalThis)</span>;
+&nbsp;</pre></td></tr></table></pre>
+
+                <div class='push'></div><!-- for sticky footer -->
+            </div><!-- /wrapper -->
+            <div class='footer quiet pad2 space-top1 center small'>
+                Code coverage generated by
+                <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
+                at 2026-08-10T12:03:03.640Z
+            </div>
+        <script src="../../../prettify.js"></script>
+        <script>
+            window.onload = function () {
+                prettyPrint();
+            };
+        </script>
+        <script src="../../../sorter.js"></script>
+        <script src="../../../block-navigation.js"></script>
+    </body>
+</html>
+    

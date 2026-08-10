@@ -68,6 +68,12 @@
       setPaused(value) { paused = !!value; },
       togglePaused() { paused = !paused; return paused; },
       get paused() { return paused; },
+      // How far real time has already progressed into the next, not-yet-run step - in [0, 1).
+      // The renderer interpolates each aircraft's drawn pose between its previous and current
+      // tick using this, so motion is smooth at any frame rate independent of the fixed sim
+      // step. Frozen while paused, since `accumulator` is untouched whenever `advance()` returns
+      // early.
+      get alpha() { return accumulator / step; },
       get simTime() { return simTime; },
       get scale() { return scales[scaleIndex]; },
       get scaleIndex() { return scaleIndex; },

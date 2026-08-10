@@ -203,6 +203,30 @@ code {
     color: var(--amber);
 }
 
+.debrief-outcome-pass {
+    color: var(--green);
+}
+
+.debrief-outcome-marginal {
+    color: var(--amber);
+}
+
+.debrief-outcome-fail {
+    color: var(--danger);
+}
+
+.debrief-outcome-promoted {
+    color: var(--green);
+}
+
+.debrief-outcome-retraining {
+    color: var(--amber);
+}
+
+.debrief-outcome-terminated {
+    color: var(--danger);
+}
+
 .briefing-title {
     margin: 0 0 10px;
     font-size: 24px;
@@ -618,6 +642,59 @@ code {
     color: var(--sky);
 }
 
+.log-caught .log-message {
+    color: var(--green);
+}
+
+.log-missed .log-message {
+    color: var(--danger);
+}
+
+/* ---- Read-back review --------------------------------------------------------------------- */
+
+.readback-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.readback-card {
+    padding: 8px;
+    background: var(--amber-soft);
+    border: 1px solid var(--amber);
+    border-radius: 6px;
+}
+
+.readback-text {
+    margin: 0 0 6px;
+    font-family: "Consolas", monospace;
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--ink);
+}
+
+.readback-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.readback-actions .chrome-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 5px 8px;
+    font-size: 11px;
+}
+
+.readback-accept {
+    border-color: var(--green);
+    color: var(--green);
+}
+
+.readback-challenge {
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
 /* ---- Help panel --------------------------------------------------------------------------- */
 
 .help-panel {
@@ -709,6 +786,118 @@ code {
 .toast-error {
     border-color: var(--danger);
     color: var(--danger);
+}
+
+.toast-ok {
+    border-color: var(--green);
+    color: var(--green);
+}
+
+/* ---- Tutorial overlay ------------------------------------------------------------------------
+   A spotlight (four mask rectangles dimming everything but the target, plus a ring drawn over
+   it) and a callout card. The masks have pointer-events so clicks outside the highlighted
+   element are absorbed instead of reaching the page underneath; the hole they leave around the
+   target is real empty space, so the actual button/strip underneath is what the player clicks -
+   not a decoy. Centered (no-target) steps hide the ring and three of the four masks via
+   .is-centered, covering the screen with the fourth. */
+
+.tutorial-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+}
+
+.tutorial-overlay[hidden] {
+    display: none;
+}
+
+.tutorial-mask {
+    position: fixed;
+    background: rgba(4, 7, 11, 0.72);
+    pointer-events: auto;
+}
+
+.tutorial-overlay.is-centered .tutorial-mask[data-tutorial-part="top"] {
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.tutorial-overlay.is-centered .tutorial-mask[data-tutorial-part="bottom"],
+.tutorial-overlay.is-centered .tutorial-mask[data-tutorial-part="left"],
+.tutorial-overlay.is-centered .tutorial-mask[data-tutorial-part="right"] {
+    display: none;
+}
+
+.tutorial-ring {
+    position: fixed;
+    border: 2px solid var(--amber);
+    border-radius: 8px;
+    box-shadow: 0 0 0 4px var(--amber-soft), 0 0 26px rgba(240, 180, 41, 0.35);
+    pointer-events: none;
+    transition: top 0.15s ease, left 0.15s ease, width 0.15s ease, height 0.15s ease;
+}
+
+.tutorial-overlay.is-centered .tutorial-ring {
+    display: none;
+}
+
+.tutorial-callout {
+    position: fixed;
+    width: min(320px, 86vw);
+    padding: 16px 18px;
+    background: var(--panel);
+    border: 1px solid var(--panel-edge-strong);
+    border-radius: 10px;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5);
+    pointer-events: auto;
+}
+
+.tutorial-overlay.is-centered .tutorial-callout {
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.tutorial-step-count {
+    margin: 0 0 4px;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--amber);
+}
+
+.tutorial-title {
+    margin: 0 0 8px;
+    font-size: 15px;
+}
+
+.tutorial-body {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--ink-dim);
+}
+
+.tutorial-hint {
+    margin: 8px 0 0;
+    font-size: 11px;
+    font-style: italic;
+    color: var(--amber);
+}
+
+.tutorial-hint:empty {
+    display: none;
+}
+
+.tutorial-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
 }
 
 /* ---- Narrow layouts ------------------------------------------------------------------------ */

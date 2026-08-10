@@ -18,7 +18,9 @@
     REJECTION: 'rejection',    // instruction refused - wrong state, unknown callsign, bad args
     FLIGHT: 'flight',          // takeoff, touchdown, go-around, gate arrival
     ALERT: 'alert',            // conflict alerts and near-misses (Phase 7)
-    NOTE: 'note'               // trainer hints and free-text annotations (Phase 2/4)
+    NOTE: 'note',              // trainer hints and free-text annotations (Phase 2/4)
+    CAUGHT: 'caught',          // player challenged a genuinely wrong read-back before it took effect
+    MISSED: 'missed'           // a wrong read-back was accepted (or auto-executed) uncaught
   };
 
   function createEventLog(options) {

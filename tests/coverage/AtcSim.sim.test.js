@@ -50,6 +50,14 @@ describe('ATC Sim navigation math', () => {
     expect(Geo.formatHeading(0)).toBe('360');
     expect(Geo.formatHeading(359.6)).toBe('360');
   });
+
+  test('lerpHeading interpolates the short way round, including across the wrap point', () => {
+    expect(Geo.lerpHeading(0, 90, 0)).toBe(0);
+    expect(Geo.lerpHeading(0, 90, 1)).toBe(90);
+    expect(Geo.lerpHeading(0, 90, 0.5)).toBeCloseTo(45, 6);
+    // 350 -> 10 is 20 degrees the short way (through 360/0), not 340 the long way round.
+    expect(Geo.lerpHeading(350, 10, 0.5)).toBeCloseTo(0, 6);
+  });
 });
 
 describe('ATC Sim airport graph', () => {
@@ -163,6 +171,131 @@ describe('ATC Sim departure flow', () => {
   });
 });
 
+describe('ATC Sim heading chases its target instead of snapping to it', () => {
+  // holdingShort, lineUpWait, takeoffRoll and rollout all used to jump straight to a new
+  // heading in one tick (facing the runway, aligning with it, or settling after touchdown).
+  // They now all set `targetHeading` and let the same Geo.stepHeading call the rest of the sim
+  // uses chase it there - this proves the chase is real (bounded change per tick) rather than a
+  // disguised snap, for each of those states directly, without depending on Ridgeport's specific
+  // geometry (which, for runway 09, happens to need no turn at the hold-short line at all).
+  const AtcSim = loadRuntime();
+
+  function assertChases(state, extra) {
+    const session = createSession(AtcSim, 'tower_intro');
+    run(session, 1);
+
+    const aircraft = AtcSim.Aircraft.create(Object.assign({
+      callsign: 'TEST01', type: 'E175', flight: 'departure', state, x: 0, y: 0, headingDeg: 0
+    }, extra));
+    aircraft.targetHeading = 120;
+
+    const dt = session.world.config.simStepSeconds;
+    const maxTurnPerTick = session.world.config.ground.turnRateDegPerSec * dt;
+
+    AtcSim.Aircraft.update(aircraft, dt, session.world);
+    expect(Math.abs(AtcSim.Geo.turnDelta(0, aircraft.headingDeg))).toBeLessThanOrEqual(maxTurnPerTick + 1e-9);
+    expect(aircraft.headingDeg).not.toBeCloseTo(120, 6);
+
+    // Given a few seconds, it does get there - the fix is a delay, not a refusal.
+    for (let i = 0; i < 200; i += 1) AtcSim.Aircraft.update(aircraft, dt, session.world);
+    expect(AtcSim.Geo.turnDelta(aircraft.headingDeg, 120)).toBeCloseTo(0, 2);
+  }
+
+  test('holding short', () => assertChases('holdingShort'));
+  test('lined up waiting for takeoff clearance', () => assertChases('lineUpWait'));
+  test('the takeoff roll', () => assertChases('takeoffRoll', { speedKt: 40 }));
+  test('landing rollout', () => assertChases('rollout', { speedKt: 60, runway: '09', gate: 'G2' }));
+});
+
+describe('ATC Sim tracks the previous tick for render-time interpolation', () => {
+  test('prev* starts equal to the spawn pose', () => {
+    const AtcSim = loadRuntime();
+    const aircraft = AtcSim.Aircraft.create({
+      callsign: 'TEST03', type: 'E175', flight: 'departure', state: 'parked',
+      x: 123, y: -456, headingDeg: 77, altitudeFt: 0
+    });
+    expect(aircraft.prevX).toBe(aircraft.x);
+    expect(aircraft.prevY).toBe(aircraft.y);
+    expect(aircraft.prevHeadingDeg).toBe(aircraft.headingDeg);
+    expect(aircraft.prevAltitudeFt).toBe(aircraft.altitudeFt);
+  });
+
+  test('after one tick, prev holds the pose from just before it and current has moved on', () => {
+    const AtcSim = loadRuntime();
+    const session = createSession(AtcSim, 'tower_intro');
+    run(session, 1);
+    issueAndSettle(session, 'RDG412', 'taxi', { runway: '09' });
+
+    const aircraft = session.world.find('RDG412');
+    const priorX = aircraft.x;
+    const priorY = aircraft.y;
+    const dt = session.world.config.simStepSeconds;
+    session.world.step(dt);
+    session.pipeline.step();
+
+    // One tick later, prev holds exactly where it was a moment ago, and current has moved on.
+    expect(aircraft.prevX).toBeCloseTo(priorX, 9);
+    expect(aircraft.prevY).toBeCloseTo(priorY, 9);
+    expect(aircraft.x).not.toBe(aircraft.prevX);
+  });
+
+  test('a done aircraft is not touched again, so its last prev* pose is not overwritten', () => {
+    const AtcSim = loadRuntime();
+    const session = createSession(AtcSim, 'tower_intro');
+    run(session, 3);
+    issueAndSettle(session, 'CVA51', 'flyHeading', { heading: 90 });
+
+    const aircraft = session.world.find('CVA51');
+    run(session, 3000); // far enough to clear the handoff range and be marked done
+    expect(aircraft.done).toBe(true);
+
+    const frozenPrevX = aircraft.prevX;
+    session.world.step(session.world.config.simStepSeconds);
+    expect(aircraft.prevX).toBe(frozenPrevX);
+  });
+});
+
+describe('ATC Sim ground taxi leads its turns like air waypoints already do', () => {
+  test('captures a node from further out at high taxi speed, not just the fixed radius', () => {
+    const AtcSim = loadRuntime();
+    const session = createSession(AtcSim, 'tower_intro');
+    run(session, 1);
+
+    // Fast enough that turn radius alone exceeds the fixed capture radius - the same situation
+    // that once made air waypoints impossible to capture without a lead-turn margin.
+    const fastKt = 80;
+    const turnRadiusFt = AtcSim.Geo.ktToFps(fastKt)
+      / (session.world.config.ground.turnRateDegPerSec * Math.PI / 180);
+    expect(turnRadiusFt).toBeGreaterThan(session.world.config.ground.captureRadiusFt);
+
+    // B_A is an intermediate node on taxiway Alpha, not the route's end, so capturing it does
+    // not trigger the "park exactly on arrival" snap that would otherwise hide the real capture
+    // distance. Starting close (rather than at the previous node, A1, 1500ft away) keeps the
+    // approach fast enough throughout - taxi speed is always governed back toward the scenario's
+    // normal taxi speed, same as every other ground aircraft, so this is not testing an
+    // unrealistic sustained speed, just catching it while still fast.
+    const mid = AtcSim.Airports.getNode(session.world.airport, 'B_A');
+    const aircraft = AtcSim.Aircraft.create({
+      callsign: 'TEST02', type: 'E175', flight: 'departure', state: 'taxiOut',
+      x: mid.x - 400, y: mid.y, headingDeg: 90, speedKt: fastKt
+    });
+    aircraft.route = ['B_A', 'A2'];
+    aircraft.routeIndex = 0;
+
+    const dt = session.world.config.simStepSeconds;
+    let capturedAtDistance = null;
+    for (let i = 0; i < 300 && capturedAtDistance === null; i += 1) {
+      AtcSim.Aircraft.update(aircraft, dt, session.world);
+      if (aircraft.routeIndex > 0) {
+        capturedAtDistance = AtcSim.Geo.distance(aircraft.x, aircraft.y, mid.x, mid.y);
+      }
+    }
+
+    expect(capturedAtDistance).not.toBeNull();
+    expect(capturedAtDistance).toBeGreaterThan(session.world.config.ground.captureRadiusFt);
+  });
+});
+
 describe('ATC Sim arrival flow', () => {
   test('lands and vacates the runway when cleared', () => {
     const AtcSim = loadRuntime();
@@ -235,12 +368,51 @@ describe('ATC Sim arrival flow', () => {
     const session = createSession(AtcSim, 'tower_intro');
     run(session, 3);
     issueAndSettle(session, 'CVA51', 'clearedToLand', { runway: '09' });
-    run(session, 600, 0.25);
+    // Stop the moment it arrives, not after a fixed duration - an arrived aircraft is only kept
+    // around for a short dwell (gateDwellSeconds) before being marked done and removed.
+    const arrived = runUntil(session, 600, state => state.world.find('CVA51').state === 'arrived', 0.25);
+    expect(arrived).toBe(true);
 
     const aircraft = session.world.find('CVA51');
     expect(aircraft.state).toBe('arrived');
     expect(aircraft.assignedGate).toBe('G1');
     expect(aircraft.speedKt).toBe(0);
+  });
+
+  test('sits at the gate for a short dwell, then is marked done and removed', () => {
+    const AtcSim = loadRuntime();
+    const session = createSession(AtcSim, 'tower_intro');
+    run(session, 3);
+    issueAndSettle(session, 'CVA51', 'clearedToLand', { runway: '09' });
+    runUntil(session, 600, state => state.world.find('CVA51').state === 'arrived', 0.25);
+
+    const aircraft = session.world.find('CVA51');
+    expect(aircraft.state).toBe('arrived');
+    expect(aircraft.done).toBe(false);
+
+    // Still visibly there just short of the dwell - the objective was met, and the player
+    // should actually get to see that before the strip disappears.
+    run(session, session.world.config.ground.gateDwellSeconds - 1);
+    expect(session.world.find('CVA51')).toBe(aircraft);
+    expect(aircraft.done).toBe(false);
+
+    // And gone once the dwell has fully elapsed.
+    run(session, 2);
+    expect(aircraft.done).toBe(true);
+    expect(aircraft.doneReason).toBe('arrived');
+    expect(session.world.find('CVA51')).toBeNull();
+  });
+
+  test('a parked departure never auto-despawns, however long it waits', () => {
+    const AtcSim = loadRuntime();
+    const session = createSession(AtcSim, 'tower_intro');
+    run(session, 1);
+
+    const aircraft = session.world.find('RDG412');
+    expect(aircraft.state).toBe('parked');
+    run(session, 5000, 1);
+    expect(session.world.find('RDG412')).toBe(aircraft);
+    expect(aircraft.done).toBe(false);
   });
 });
 
@@ -332,6 +504,25 @@ describe('ATC Sim clock', () => {
     let steps = 0;
     clock.advance(600, () => { steps += 1; });
     expect(steps).toBeLessThanOrEqual(AtcSim.CONFIG.maxStepsPerFrame);
+  });
+
+  test('alpha reports how far into the next, not-yet-run step real time has progressed', () => {
+    const clock = AtcSim.Clock.create({ timeScales: [1], scaleIndex: 0, stepSeconds: 0.1 });
+    expect(clock.alpha).toBe(0);
+
+    clock.advance(0.25, () => {});
+    // Two whole 0.1s steps paid out, 0.05s left over - halfway into the next step.
+    expect(clock.alpha).toBeCloseTo(0.5, 6);
+  });
+
+  test('alpha freezes while paused, since the banked time behind it does not move either', () => {
+    const clock = AtcSim.Clock.create({ timeScales: [1], scaleIndex: 0, stepSeconds: 0.1 });
+    clock.advance(0.25, () => {});
+    const alphaBeforePause = clock.alpha;
+
+    clock.setPaused(true);
+    clock.advance(5, () => {});
+    expect(clock.alpha).toBe(alphaBeforePause);
   });
 
   test('formats the shift clock as a time of day', () => {

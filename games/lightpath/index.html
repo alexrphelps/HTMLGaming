@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lightpath</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="lightpath-app" id="lightpath-app">
+
+        <section class="screen visible" id="mode-screen">
+            <h1 class="game-title">Lightpath</h1>
+            <p class="screen-lede">
+                Thread one unbroken strand of light from the ring to the diamond, lighting every
+                rune exactly once and never crossing your own trail.
+            </p>
+
+            <div class="menu-group">
+                <h2 class="menu-heading">Mode</h2>
+                <div class="menu-list" id="mode-list"></div>
+            </div>
+
+            <div class="menu-group">
+                <h2 class="menu-heading">Difficulty</h2>
+                <div class="menu-list menu-list-compact" id="tier-list"></div>
+            </div>
+
+            <div class="screen-actions">
+                <button type="button" class="primary-btn" id="play-btn">Play</button>
+                <button type="button" class="ghost-btn" data-screen="stats" id="stats-btn">Statistics</button>
+                <button type="button" class="quiet-btn" id="reset-progress-btn">Clear Progress</button>
+            </div>
+        </section>
+
+        <section class="screen" id="play-screen">
+            <header class="hud" id="hud">
+                <div class="hud-block">
+                    <span class="hud-label">Level</span>
+                    <span class="hud-value" id="hud-level">1</span>
+                </div>
+                <div class="hud-block">
+                    <span class="hud-label">Runes lit</span>
+                    <span class="hud-value" id="hud-covered">1 / 16</span>
+                </div>
+                <div class="hud-block">
+                    <span class="hud-label">Moves</span>
+                    <span class="hud-value" id="hud-moves">0</span>
+                </div>
+                <div class="hud-block">
+                    <span class="hud-label">Best</span>
+                    <span class="hud-value" id="hud-best">-</span>
+                </div>
+                <div class="hud-block">
+                    <span class="hud-label">Score</span>
+                    <span class="hud-value" id="hud-score">0</span>
+                </div>
+                <div class="hud-block">
+                    <span class="hud-label">Streak</span>
+                    <span class="hud-value" id="hud-combo">-</span>
+                </div>
+                <div class="hud-block" id="hud-strand-block" hidden>
+                    <span class="hud-label">Trail</span>
+                    <span class="hud-value" id="hud-strand">1 / 1</span>
+                </div>
+            </header>
+
+            <div class="board-row">
+                <div class="board-wrap">
+                    <canvas id="board-canvas" width="720" height="720"></canvas>
+
+                    <div class="result-overlay" id="result-overlay">
+                        <div class="result-panel">
+                            <h2 class="result-title" id="result-title">Level complete</h2>
+                            <p class="result-detail" id="result-detail"></p>
+                            <p class="result-score" id="result-score"></p>
+                            <button type="button" class="primary-btn" id="next-level-btn">Next Level</button>
+                            <button type="button" class="primary-btn" id="retry-btn" hidden>Reset Board</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button type="button" class="ghost-btn" id="undo-btn">Undo <kbd>Z</kbd></button>
+                <button type="button" class="ghost-btn" id="reset-btn">Reset <kbd>R</kbd></button>
+                <button type="button" class="ghost-btn" id="reroll-btn">New Board <kbd>N</kbd></button>
+                <button type="button" class="quiet-btn" data-screen="mode" id="menu-btn">Menu</button>
+            </div>
+
+            <p class="hint-line">
+                Light every rune exactly once and never cross your own trail. Voids must be routed
+                around. <strong>Touching the diamond ends the round</strong>, so save it for last.
+            </p>
+            <p class="hint-line">
+                Drag from the head of the trail, or step with the arrow keys. Click anywhere on the
+                trail to rewind to that rune. <kbd>Z</kbd> undo &middot; <kbd>R</kbd> reset &middot;
+                <kbd>N</kbd> new board &middot; <kbd>Enter</kbd> continue &middot; <kbd>Esc</kbd> menu
+            </p>
+        </section>
+
+        <section class="screen" id="stats-screen">
+            <h1 class="game-title">Statistics</h1>
+            <div class="stats-body" id="stats-body"></div>
+            <div class="screen-actions">
+                <button type="button" class="primary-btn" data-screen="mode" id="stats-back-btn">Back</button>
+            </div>
+        </section>
+
+        <div class="toast" id="toast"></div>
+    </div>
+
+    <script src="js/namespace.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/rng.js"></script>
+    <script src="js/grid.js"></script>
+    <script src="js/annotate.js"></script>
+    <script src="js/generator.js"></script>
+    <script src="js/path.js"></script>
+    <script src="js/save.js"></script>
+    <script src="js/state.js"></script>
+    <script src="js/score.js"></script>
+    <script src="js/stats.js"></script>
+    <script src="js/modes.js"></script>
+    <script src="js/render.js"></script>
+    <script src="js/screens.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/input.js"></script>
+    <script src="js/game.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>

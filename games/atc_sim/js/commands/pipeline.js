@@ -77,6 +77,11 @@
     const settings = options || {};
     const transmissions = [];
     let nextId = 1;
+    // The Developmental tier's soft safety net (design doc S7): a "trainer" flags a wrong
+    // read-back before it takes effect, gradually removed as the player is promoted past
+    // Developmental. Purely a heads-up NOTE - it never auto-corrects or blocks anything, the
+    // player still has to Accept or Challenge for themselves.
+    const careerTier = settings.careerTier;
 
     function config() {
       return world.config.comms;
@@ -174,6 +179,16 @@
         correct: transmission.readbackCorrect,
         transmissionId: transmission.id
       });
+
+      if (careerTier === 'developmental' && corruption) {
+        world.log(EventLog.KIND.NOTE,
+          'Trainer: that read-back does not match what you said — worth a second look.', {
+            callsign: transmission.callsign,
+            instruction: transmission.instructionId,
+            transmissionId: transmission.id
+          });
+      }
+
       notify(transmission);
 
       // Phase 1: no review step, the read-back is accepted the instant it arrives.
@@ -216,6 +231,19 @@
         readbackCorrect: transmission.readbackCorrect,
         transmissionId: transmission.id
       });
+
+      // An uncaught wrong read-back that just executed is the failure mode the mechanic exists
+      // to teach - logged distinctly so the Phase 3 debrief can score it as a missed catch.
+      if (transmission.readbackCorrect === false) {
+        world.log(EventLog.KIND.MISSED,
+          transmission.callsign + ' read back incorrectly and it was not caught', {
+            callsign: transmission.callsign,
+            instruction: transmission.instructionId,
+            corruptedField: transmission.corruptedField,
+            transmissionId: transmission.id
+          });
+      }
+
       notify(transmission);
       return { ok: true, transmission };
     }
@@ -233,7 +261,9 @@
       transmission.challengedAt = world.simTime;
       transmission.caughtError = transmission.readbackCorrect === false;
 
-      world.log(EventLog.KIND.NOTE,
+      // A challenge on a read-back that was actually correct is a false alarm, not a catch - it
+      // stays a plain trainer note rather than the scored CAUGHT outcome.
+      world.log(transmission.caughtError ? EventLog.KIND.CAUGHT : EventLog.KIND.NOTE,
         'Negative, ' + transmission.callsign + ' - ' + transmission.controllerText, {
           callsign: transmission.callsign,
           instruction: transmission.instructionId,

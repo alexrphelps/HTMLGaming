@@ -76,6 +76,52 @@
     return normalized;
   }
 
+  function evaluationDefaults() {
+    return {
+      enabled: true,
+      weights: { safety: 0.4, efficiency: 0.3, professionalism: 0.3 },
+      thresholds: { pass: 80, marginal: 60 },
+      parSeconds: null,
+      penalties: { missedReadback: 20, goAround: 10, rejection: 5, falseAlarmChallenge: 10 },
+      rewards: { caughtReadback: 5 }
+    };
+  }
+
+  // Fills gaps from evaluationDefaults() and renormalizes anything that does not add up, in the
+  // same "warn, do not throw" spirit as normalize() below - a scenario with slightly wrong
+  // scoring config should still produce a debrief rather than blank the screen.
+  function normalizeEvaluation(evaluation, problems) {
+    const defaults = evaluationDefaults();
+    const normalized = Object.assign({}, defaults, evaluation);
+    normalized.weights = Object.assign({}, defaults.weights, evaluation.weights);
+    normalized.thresholds = Object.assign({}, defaults.thresholds, evaluation.thresholds);
+    normalized.penalties = Object.assign({}, defaults.penalties, evaluation.penalties);
+    normalized.rewards = Object.assign({}, defaults.rewards, evaluation.rewards);
+
+    const weightSum = normalized.weights.safety + normalized.weights.efficiency
+      + normalized.weights.professionalism;
+    if (weightSum <= 0) {
+      problems.push('evaluation weights sum to zero, resetting to defaults');
+      normalized.weights = defaults.weights;
+    } else if (Math.abs(weightSum - 1) > 0.001) {
+      problems.push('evaluation weights sum to ' + weightSum + ', renormalizing to 1');
+      normalized.weights = {
+        safety: normalized.weights.safety / weightSum,
+        efficiency: normalized.weights.efficiency / weightSum,
+        professionalism: normalized.weights.professionalism / weightSum
+      };
+    }
+
+    if (normalized.thresholds.marginal > normalized.thresholds.pass) {
+      problems.push('evaluation thresholds.marginal exceeds thresholds.pass, swapping');
+      const pass = normalized.thresholds.marginal;
+      normalized.thresholds.marginal = normalized.thresholds.pass;
+      normalized.thresholds.pass = pass;
+    }
+
+    return normalized;
+  }
+
   // Returns a complete scenario with every field present, plus a list of problems found. The
   // problems are warnings, not exceptions: a scenario that is slightly wrong should still load
   // (and say so at boot) rather than blanking the screen - especially once players are authoring
@@ -118,6 +164,12 @@
     scenario.injects = (Array.isArray(scenario.injects) ? scenario.injects : [])
       .map(normalizeInject);
 
+    // null/undefined means "no debrief for this shift" (Phase 1's baseline) and is left alone -
+    // only a scenario that actually opts in gets its evaluation config filled in and checked.
+    if (scenario.evaluation) {
+      scenario.evaluation = normalizeEvaluation(scenario.evaluation, problems);
+    }
+
     // Callsigns are the primary key for typed commands, so duplicates are a real bug rather
     // than a cosmetic one.
     const seen = {};
@@ -157,6 +209,7 @@
     DISCIPLINES,
     TIERS,
     defaults,
+    evaluationDefaults,
     normalize,
     serialize,
     deserialize

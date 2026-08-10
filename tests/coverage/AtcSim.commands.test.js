@@ -245,6 +245,9 @@ describe('ATC Sim instruction pipeline', () => {
 
       expect(result.transmission.stage).toBe(AtcSim.Pipeline.STAGE.EXECUTED);
       expect(session.world.find('CVA51').targetHeading).toBe(wrongHeading);
+      // Uncaught - logged as a miss so the Phase 3 debrief can score it.
+      expect(session.world.eventLog.byKind(AtcSim.EventLog.KIND.MISSED)).toHaveLength(1);
+      expect(session.world.eventLog.byKind(AtcSim.EventLog.KIND.CAUGHT)).toHaveLength(0);
     });
 
     test('challenging a wrong read-back reissues the original instruction', () => {
@@ -264,6 +267,29 @@ describe('ATC Sim instruction pipeline', () => {
       expect(correction.ok).toBe(true);
       // The correction carries the controller's original argument, not the pilot's version.
       expect(correction.transmission.args.heading).toBe(90);
+      // Caught, not just noted - the debrief distinguishes a genuine catch from a false alarm.
+      expect(session.world.eventLog.byKind(AtcSim.EventLog.KIND.CAUGHT)).toHaveLength(1);
+    });
+
+    test('challenging a correct read-back logs a false alarm, not a catch', () => {
+      const AtcSim = loadRuntime();
+      const session = createSession(AtcSim, 'tower_intro', {
+        comms: { transmitDelaySeconds: 1.1, readbackErrorRate: 0, autoAcknowledge: false, logLimit: 80 }
+      });
+      run(session, 3);
+
+      const result = session.pipeline.issue({
+        aircraft: session.world.find('CVA51'),
+        instruction: AtcSim.Vocabulary.get('flyHeading'),
+        args: { heading: 90 }
+      });
+      run(session, 2);
+      expect(result.transmission.readbackCorrect).toBe(true);
+
+      session.pipeline.challenge(result.transmission.id);
+      expect(result.transmission.caughtError).toBe(false);
+      expect(session.world.eventLog.byKind(AtcSim.EventLog.KIND.CAUGHT)).toHaveLength(0);
+      expect(session.world.eventLog.byKind(AtcSim.EventLog.KIND.NOTE)).toHaveLength(1);
     });
 
     test('argument-free instructions cannot be misread', () => {

@@ -9,7 +9,7 @@
   // the GameHub iframe and a game that leaks listeners degrades the whole platform. Nothing in
   // this file makes gameplay decisions - it translates events into calls on the game object.
 
-  function wireControls(doc, game) {
+  function wireControls(doc, game, tutorial) {
     const disposers = [];
 
     function on(target, type, handler, options) {
@@ -41,6 +41,16 @@
       game.selectByCallsign(strip.getAttribute('data-callsign'));
     });
 
+    // ---- Read-back review -----------------------------------------------------------------
+
+    on(doc.getElementById('readback-panel'), 'click', event => {
+      const button = event.target.closest ? event.target.closest('[data-action]') : null;
+      if (!button) return;
+      const id = Number(button.getAttribute('data-transmission-id'));
+      const action = button.getAttribute('data-action');
+      game.reviewReadback(id, action);
+    });
+
     // ---- Command bar --------------------------------------------------------------------------
 
     on(doc.getElementById('command-buttons'), 'click', event => {
@@ -70,6 +80,14 @@
     on(doc.getElementById('start-shift-btn'), 'click', () => game.beginShift());
     on(doc.getElementById('pause-btn'), 'click', () => game.togglePause());
     on(doc.getElementById('speed-btn'), 'click', () => game.cycleSpeed());
+    on(doc.getElementById('debrief-close-btn'), 'click', () => game.showScreen('briefing'));
+    on(doc.getElementById('debrief-new-career-btn'), 'click', () => {
+      game.career = AtcSim.Career.resetCareer(game.career);
+      game.careerNarrative = null;
+      AtcSim.Career.save(root, game.career);
+      game.debrief.renderCareer();
+      game.showScreen('briefing');
+    });
 
     const helpPanel = doc.getElementById('help-panel');
 
@@ -83,6 +101,12 @@
     on(doc.getElementById('help-btn'), 'click', () => toggleHelp());
     on(doc.getElementById('help-close-btn'), 'click', () => toggleHelp(false));
 
+    // ---- Tutorial -----------------------------------------------------------------------------
+
+    on(doc.getElementById('tutorial-btn'), 'click', () => { if (tutorial) tutorial.start(); });
+    on(doc.getElementById('tutorial-next-btn'), 'click', () => { if (tutorial) tutorial.advance(); });
+    on(doc.getElementById('tutorial-skip-btn'), 'click', () => { if (tutorial) tutorial.skip(); });
+
     // ---- Keyboard -------------------------------------------------------------------------------
 
     on(doc, 'keydown', event => {
@@ -95,7 +119,8 @@
           break;
         case 'Escape':
           event.preventDefault();
-          if (helpPanel && !helpPanel.hasAttribute('hidden')) toggleHelp(false);
+          if (tutorial && tutorial.active) tutorial.skip();
+          else if (helpPanel && !helpPanel.hasAttribute('hidden')) toggleHelp(false);
           else { game.commandBar.collapse(); game.select(null); }
           break;
         case ' ':
@@ -122,7 +147,10 @@
 
     // ---- Layout -----------------------------------------------------------------------------------
 
-    on(root, 'resize', () => game.resize());
+    on(root, 'resize', () => {
+      game.resize();
+      if (tutorial) tutorial.reposition();
+    });
 
     // Populates the help panel from the vocabulary, so it can never drift out of step with what
     // the parser actually accepts.

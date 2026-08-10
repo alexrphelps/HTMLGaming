@@ -365,6 +365,32 @@
       }
     },
 
+    handoff: {
+      id: 'handoff',
+      label: 'Contact departure',
+      shorthand: ['HO'],
+      category: 'air',
+      args: [],
+      // Only a departure, only once it is far enough out to plausibly be leaving the area, and
+      // only once - a second handoff of the same aircraft would just be noise.
+      applies(aircraft, world) {
+        if (aircraft.domain !== 'air' || aircraft.flight !== 'departure' || aircraft.handedOff) {
+          return false;
+        }
+        const range = Geo.distance(0, 0, aircraft.x, aircraft.y);
+        return range >= world.config.air.handoffCallRangeFt;
+      },
+      format(aircraft) { return callsignOf(aircraft) + ', contact departure, good day.'; },
+      readback(aircraft) { return 'Contact departure, good day, ' + callsignOf(aircraft) + '.'; },
+      apply(aircraft, args, world) {
+        aircraft.handedOff = true;
+        world.log(world.log.KIND.FLIGHT, aircraft.callsign + ' switched to departure control', {
+          callsign: aircraft.callsign, event: 'handoff'
+        });
+        return { ok: true };
+      }
+    },
+
     goAround: {
       id: 'goAround',
       label: 'Go around',

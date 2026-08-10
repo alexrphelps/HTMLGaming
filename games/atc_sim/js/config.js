@@ -39,7 +39,11 @@
       // How close to a route node counts as "arrived". Generous enough that a fast timescale
       // cannot step straight past a node between ticks.
       captureRadiusFt: 90,
-      accelKtPerSec: 4
+      accelKtPerSec: 4,
+      // How long an arrival sits at its gate, visibly "at the gate" on the strip board, before
+      // it is considered done and removed - long enough to actually be seen, short enough not to
+      // clutter a finished shift.
+      gateDwellSeconds: 15
     },
 
     // ---- Flight model -----------------------------------------------------------------
@@ -64,9 +68,13 @@
       // Low for a real traffic pattern, but it keeps a go-around inside the tower's view and on
       // a profile it can actually descend from when it rejoins final.
       patternAltitudeFt: 1000,
-      // Range from the field at which a departure leaves the tower's area. Phase 3 replaces
-      // this with a real handoff to the next sector.
-      handoffRangeFt: 26000
+      // Range from the field at which a departure leaves the tower's area outright, whether or
+      // not it was ever told to contact departure control.
+      handoffRangeFt: 26000,
+      // Range at which the `handoff` instruction becomes available - comfortably inside
+      // handoffRangeFt, so there is a real window to issue it before the outer bound retires
+      // the aircraft anyway.
+      handoffCallRangeFt: 18000
     },
 
     // ---- Tower view ---------------------------------------------------------------------
@@ -98,6 +106,9 @@
     },
 
     storageKey: 'atc_sim:save:v1',
-    saveVersion: 1
+    saveVersion: 1,
+    // Guided Tutorial Mode: has-been-seen flag, so a returning player is not walked through it
+    // twice unless they ask to replay it.
+    tutorialKey: 'atc_sim:tutorial:v1'
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ringfall</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="ringfall-app" id="ringfall-app">
+
+        <section class="screen lobby-screen visible" id="lobby-screen">
+            <h1 class="title">Ringfall</h1>
+            <p class="subtitle">Survive the ring. Roll dice, choose your path, throw weapons, outlast the rest.</p>
+
+            <div class="lobby-slots" id="lobby-slots"></div>
+
+            <button type="button" class="primary-btn" id="start-match-btn">Start Match</button>
+
+            <div class="rules-blurb">
+                <p>Each player starts with 5 hearts. Roll 2 dice, move clockwise around the ring, and choose the
+                inner shortcut when you reach a junction. Tiles are hidden until someone lands on them - shrines,
+                caches, relics, gauntlets, mines, curses and duels await. Throw a weapon item forward or backward
+                by sacrificing one of your dice. Last player standing wins.</p>
+            </div>
+        </section>
+
+        <section class="screen match-screen" id="match-screen">
+            <div class="hud-bar" id="hud-bar"></div>
+
+            <div class="board-wrap">
+                <canvas id="board-canvas" width="900" height="900"></canvas>
+            </div>
+
+            <div class="controls">
+                <button type="button" class="primary-btn" id="roll-btn">Roll</button>
+                <button type="button" class="ghost-btn" id="back-to-lobby-btn">Back to Lobby</button>
+            </div>
+
+            <div class="log-panel" id="log-panel"></div>
+        </section>
+
+        <div class="modal-overlay" id="modal-overlay">
+            <div class="modal-panel">
+                <div class="modal-prompt" id="modal-prompt"></div>
+                <div class="modal-options" id="modal-options"></div>
+            </div>
+        </div>
+
+        <div class="modal-overlay" id="gameover-overlay">
+            <div class="modal-panel">
+                <h2 id="gameover-title">Match Over</h2>
+                <button type="button" class="primary-btn" id="restart-btn">Back to Lobby</button>
+            </div>
+        </div>
+
+        <div class="toast" id="toast"></div>
+    </div>
+
+    <script src="js/namespace.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/data/items.js"></script>
+    <script src="js/data/spaceTypes.js"></script>
+    <script src="js/core/rng.js"></script>
+    <script src="js/core/board.js"></script>
+    <script src="js/state.js"></script>
+    <script src="js/systems/boardGenerator.js"></script>
+    <script src="js/systems/movement.js"></script>
+    <script src="js/systems/ai.js"></script>
+    <script src="js/systems/turnEngine.js"></script>
+    <script src="js/render.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/input.js"></script>
+    <script src="js/game.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>

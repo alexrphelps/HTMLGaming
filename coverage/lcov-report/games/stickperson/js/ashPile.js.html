@@ -23,16 +23,16 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">33.33% </span>
+                <span class="strong">34.28% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>23/69</span>
+                <span class='fraction'>24/70</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">26.92% </span>
+                <span class="strong">29.62% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>7/26</span>
+                <span class='fraction'>8/27</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">30.64% </span>
+                <span class="strong">31.74% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>19/62</span>
+                <span class='fraction'>20/63</span>
             </div>
         
             
@@ -203,7 +203,8 @@
 <a name='L138'></a><a href='#L138'>138</a>
 <a name='L139'></a><a href='#L139'>139</a>
 <a name='L140'></a><a href='#L140'>140</a>
-<a name='L141'></a><a href='#L141'>141</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L141'></a><a href='#L141'>141</a>
+<a name='L142'></a><a href='#L142'>142</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -245,6 +246,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
@@ -384,8 +386,9 @@ class AshPile {
     }
   }
 &nbsp;
-  update() {
+  update(deltaMs = GAME_CONSTANTS.PERFORMANCE.FRAME_TIME) {
     <span class="missing-if-branch" title="if path not taken" >I</span>if (!this.active) <span class="cstat-no" title="statement not covered" >return;</span>
+    const frameScale = StickpersonGeometry.getFrameScale(deltaMs);
     
     let allParticlesDead = true;
     
@@ -396,30 +399,30 @@ class AshPile {
         // Update particle physics
 <span class="cstat-no" title="statement not covered" >        if (!particle.onGround) {</span>
           // Apply gravity
-<span class="cstat-no" title="statement not covered" >          particle.vy += 0.1; </span>// Gravity effect
+<span class="cstat-no" title="statement not covered" >          particle.vy += 0.1 * frameScale; </span>// Gravity effect
           
           // Update position
-<span class="cstat-no" title="statement not covered" >          particle.x += particle.vx;</span>
-<span class="cstat-no" title="statement not covered" >          particle.y += particle.vy;</span>
+<span class="cstat-no" title="statement not covered" >          particle.x += particle.vx * frameScale;</span>
+<span class="cstat-no" title="statement not covered" >          particle.y += particle.vy * frameScale;</span>
           
           // Check if particle hits ground
 <span class="cstat-no" title="statement not covered" >          if (particle.y &gt;= GAME_CONSTANTS.CANVAS.GROUND_Y) {</span>
 <span class="cstat-no" title="statement not covered" >            particle.y = GAME_CONSTANTS.CANVAS.GROUND_Y;</span>
 <span class="cstat-no" title="statement not covered" >            particle.vy = 0;</span>
-<span class="cstat-no" title="statement not covered" >            particle.vx *= 0.5; </span>// Slow down on ground
+<span class="cstat-no" title="statement not covered" >            particle.vx *= Math.pow(0.5, frameScale); </span>// Slow down on ground
 <span class="cstat-no" title="statement not covered" >            particle.onGround = true;</span>
           }
         } else {
           // On ground - slow down horizontal movement
-<span class="cstat-no" title="statement not covered" >          particle.vx *= 0.95;</span>
-<span class="cstat-no" title="statement not covered" >          particle.x += particle.vx;</span>
+<span class="cstat-no" title="statement not covered" >          particle.vx *= Math.pow(0.95, frameScale);</span>
+<span class="cstat-no" title="statement not covered" >          particle.x += particle.vx * frameScale;</span>
         }
         
         // Update rotation
-<span class="cstat-no" title="statement not covered" >        particle.rotation += particle.rotationSpeed;</span>
+<span class="cstat-no" title="statement not covered" >        particle.rotation += particle.rotationSpeed * frameScale;</span>
         
         // Decrease life
-<span class="cstat-no" title="statement not covered" >        particle.life -= particle.decayRate;</span>
+<span class="cstat-no" title="statement not covered" >        particle.life -= particle.decayRate * frameScale;</span>
         
         // Ensure life doesn't go below 0
 <span class="cstat-no" title="statement not covered" >        if (particle.life &lt; 0) {</span>
@@ -490,7 +493,7 @@ class AshPile {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-05-24T09:10:17.550Z
+                at 2026-08-10T12:03:03.640Z
             </div>
         <script src="../../../prettify.js"></script>
         <script>

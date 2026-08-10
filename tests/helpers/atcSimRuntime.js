@@ -1,4 +1,8 @@
+const fs = require('fs');
+const path = require('path');
 const { createBrowserContext, loadBrowserScript } = require('./browserScriptHarness');
+
+const gameRoot = path.resolve(__dirname, '../../games/atc_sim');
 
 // Shared loader for the ATC Sim tests.
 //
@@ -22,7 +26,9 @@ const RUNTIME_SCRIPTS = [
   'games/atc_sim/js/commands/parser.js',
   'games/atc_sim/js/commands/pipeline.js',
   'games/atc_sim/js/scenarios/schema.js',
-  'games/atc_sim/js/scenarios/tower_intro.js'
+  'games/atc_sim/js/scenarios/tower_intro.js',
+  'games/atc_sim/js/scoring/evaluation.js',
+  'games/atc_sim/js/career/record.js'
 ];
 
 function loadRuntime(overrides) {
@@ -31,16 +37,52 @@ function loadRuntime(overrides) {
   return context.window.AtcSim;
 }
 
+// The full script list, everything RUNTIME_SCRIPTS leaves out: rendering, HUD, command bar,
+// input wiring, orchestration, and the guided tutorial - in other words, index.html's own list
+// minus main.js (tests boot the game by hand, so DOMContentLoaded's auto-boot would be redundant).
+const UI_SCRIPTS = RUNTIME_SCRIPTS.concat([
+  'games/atc_sim/js/render/towerView.js',
+  'games/atc_sim/js/ui/hud.js',
+  'games/atc_sim/js/ui/commandBar.js',
+  'games/atc_sim/js/ui/debrief.js',
+  'games/atc_sim/js/input.js',
+  'games/atc_sim/js/game.js',
+  'games/atc_sim/js/tutorial/steps.js',
+  'games/atc_sim/js/tutorial/tutorial.js'
+]);
+
+// index.html's own body, minus its script tags, so the DOM fixture the UI-layer tests mount can
+// never drift from what actually ships - every id game.js/hud.js/tutorial.js look up is real.
+function indexBodyMarkup() {
+  const html = fs.readFileSync(path.join(gameRoot, 'index.html'), 'utf8');
+  const match = html.match(/<body>([\s\S]*)<\/body>/);
+  if (!match) throw new Error('games/atc_sim/index.html has no <body> to extract');
+  return match[1].replace(/<script[\s\S]*?<\/script>/g, '');
+}
+
+// Mounts the real markup into the shared jsdom document and loads every UI-layer script into a
+// context built for it (see browserScriptHarness's rAF/timer/listener stubs). One jsdom document
+// is reused for the whole test file, so callers should call this again (it replaces
+// document.body.innerHTML wholesale) at the top of each test rather than sharing game instances
+// across tests.
+function loadUiRuntime(overrides) {
+  global.document.body.innerHTML = indexBodyMarkup();
+  const context = createBrowserContext(overrides);
+  UI_SCRIPTS.forEach(file => loadBrowserScript(context, file, []));
+  return context.window.AtcSim;
+}
+
 // Builds a world plus pipeline for a scenario id, with an optional config override applied on
-// top of the scenario's own (used to switch on read-back errors, for instance).
-function createSession(AtcSim, scenarioId, configOverride) {
+// top of the scenario's own (used to switch on read-back errors, for instance), and optional
+// pipeline options (e.g. { careerTier: 'developmental' }, for the Phase 5 trainer-hint tests).
+function createSession(AtcSim, scenarioId, configOverride, pipelineOptions) {
   const base = AtcSim.Scenarios.get(scenarioId || 'tower_intro');
   const scenario = configOverride
     ? Object.assign({}, base, { config: Object.assign({}, base.config, configOverride) })
     : base;
 
   const world = AtcSim.World.create({ scenario, seed: scenario.seed });
-  const pipeline = AtcSim.Pipeline.create(world, {});
+  const pipeline = AtcSim.Pipeline.create(world, pipelineOptions || {});
   return { AtcSim, world, pipeline, scenario };
 }
 
@@ -87,7 +129,10 @@ function issueAndSettle(session, callsign, instructionId, args) {
 
 module.exports = {
   RUNTIME_SCRIPTS,
+  UI_SCRIPTS,
   loadRuntime,
+  loadUiRuntime,
+  indexBodyMarkup,
   createSession,
   run,
   runUntil,

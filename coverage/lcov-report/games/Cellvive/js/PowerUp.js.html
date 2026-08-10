@@ -23,16 +23,16 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">41.04% </span>
+                <span class="strong">41.17% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>55/134</span>
+                <span class='fraction'>56/136</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">32.05% </span>
+                <span class="strong">33.73% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>25/78</span>
+                <span class='fraction'>28/83</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">40.51% </span>
+                <span class="strong">40.67% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>47/116</span>
+                <span class='fraction'>48/118</span>
             </div>
         
             
@@ -394,7 +394,10 @@
 <a name='L329'></a><a href='#L329'>329</a>
 <a name='L330'></a><a href='#L330'>330</a>
 <a name='L331'></a><a href='#L331'>331</a>
-<a name='L332'></a><a href='#L332'>332</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L332'></a><a href='#L332'>332</a>
+<a name='L333'></a><a href='#L333'>333</a>
+<a name='L334'></a><a href='#L334'>334</a>
+<a name='L335'></a><a href='#L335'>335</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -525,6 +528,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -725,7 +730,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span></td><td class="text"><pre class="prettyprint lang-js">/**
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">/**
  * PowerUp Class - Temporary abilities that spawn in the world
  * Adds strategic depth and temporary advantages
  */
@@ -820,7 +826,7 @@ class PowerUp {
     /**
      * Apply power-up effects to a cell - simplified for basic cells
      */
-    applyTo(cell) {
+    applyTo(cell, services = null) {
         this.isCollected = true;
         this.collectionTime = Date.now();
         
@@ -854,7 +860,9 @@ class PowerUp {
         }
         
         // Create collection particles
-        <span class="missing-if-branch" title="if path not taken" >I</span>if (window.game &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >window.game.particleSystem)</span> {
+        <span class="missing-if-branch" title="if path not taken" >I</span>if (services &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >typeof services.createPowerUpParticles === 'function')</span> {
+<span class="cstat-no" title="statement not covered" >            services.createPowerUpParticles(this.x, this.y, this.type);</span>
+        } else <span class="missing-if-branch" title="if path not taken" >I</span>if (window.game &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >window.game.particleSystem)</span> {
 <span class="cstat-no" title="statement not covered" >            window.game.particleSystem.createPowerUpParticles(this.x, this.y, this.type);</span>
         }
     }
@@ -924,8 +932,8 @@ class PowerUpManager {
 <span class="cstat-no" title="statement not covered" >        this.game = game;</span>
 <span class="cstat-no" title="statement not covered" >        this.powerUps = [];</span>
 <span class="cstat-no" title="statement not covered" >        this.config = {</span>
-            maxPowerUps: 8,
-            spawnRate: 0.001, // Very low spawn rate
+            maxPowerUps: CELLVIVE_CONSTANTS.POWERUPS.MAX_COUNT,
+            spawnRate: CELLVIVE_CONSTANTS.POWERUPS.SPAWN_RATE,
             minSpawnDistance: 200, // Minimum distance from player
             maxSpawnDistance: 800  // Maximum distance from player
         };
@@ -1020,7 +1028,7 @@ class PowerUpManager {
 <span class="cstat-no" title="statement not covered" >                if (powerUp.canBeCollectedBy(this.game.player)) {</span>
                     // Log when player touches power-up
 <span class="cstat-no" title="statement not covered" >                    GameLogger.debug(`💎 Player touched ${powerUp.type} at (${powerUp.x.toFixed(0)}, ${powerUp.y.toFixed(0)})`);</span>
-<span class="cstat-no" title="statement not covered" >                    powerUp.applyTo(this.game.player);</span>
+<span class="cstat-no" title="statement not covered" >                    powerUp.applyTo(this.game.player, this.game.services);</span>
 <span class="cstat-no" title="statement not covered" >                    if (this.game.audioManager) <span class="cstat-no" title="statement not covered" >this.game.audioManager.playPowerUp();</span></span>
                 }
             }
@@ -1031,7 +1039,7 @@ class PowerUpManager {
 <span class="cstat-no" title="statement not covered" >            if (Math.random() &lt; 0.001) { // Very rare for AI to collect power-ups</span>
 <span class="cstat-no" title="statement not covered" >                for (const powerUp of this.powerUps) {</span>
 <span class="cstat-no" title="statement not covered" >                    if (powerUp.canBeCollectedBy(cell)) {</span>
-<span class="cstat-no" title="statement not covered" >                        powerUp.applyTo(cell);</span>
+<span class="cstat-no" title="statement not covered" >                        powerUp.applyTo(cell, this.game.services);</span>
 <span class="cstat-no" title="statement not covered" >                        break; </span>// One power-up per cell per check
                     }
                 }
@@ -1056,14 +1064,15 @@ class PowerUpManager {
 &nbsp;
 // Export for use in other modules
 window.PowerUp = PowerUp;
-window.PowerUpManager = PowerUpManager;</pre></td></tr></table></pre>
+window.PowerUpManager = PowerUpManager;
+&nbsp;</pre></td></tr></table></pre>
 
                 <div class='push'></div><!-- for sticky footer -->
             </div><!-- /wrapper -->
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-05-24T09:10:17.550Z
+                at 2026-08-10T12:03:03.640Z
             </div>
         <script src="../../../prettify.js"></script>
         <script>

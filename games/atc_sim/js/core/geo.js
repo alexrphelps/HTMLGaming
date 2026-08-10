@@ -39,6 +39,13 @@
     return normalizeHeading(current + Math.sign(delta) * maxTurn);
   }
 
+  // Interpolates the short way around the compass - used to smooth a symbol's drawn rotation
+  // between two simulated ticks (see render/towerView.js) without ever spinning the long way
+  // round through a heading's wrap point.
+  function lerpHeading(fromHeading, toHeading, alpha) {
+    return normalizeHeading(fromHeading + turnDelta(fromHeading, toHeading) * alpha);
+  }
+
   function bearing(fromX, fromY, toX, toY) {
     return normalizeHeading(Math.atan2(toX - fromX, toY - fromY) / DEG);
   }
@@ -128,6 +135,7 @@
     normalizeHeading,
     turnDelta,
     stepHeading,
+    lerpHeading,
     bearing,
     distance,
     headingVector,

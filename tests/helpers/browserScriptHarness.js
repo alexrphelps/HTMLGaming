@@ -27,6 +27,20 @@ function createBrowserContext(overrides = {}) {
     location: { href: 'http://localhost/' },
     localStorage: global.localStorage,
     document: global.document,
+    // Harmless no-op stubs. The context is a plain object, not a real DOM window, so anything
+    // that calls these directly on `root`/`window` (rather than on a real element from
+    // `document`) would otherwise throw "not a function". Games whose UI layer (game.js,
+    // input.js, and friends) never runs a real animation frame in tests can load safely with
+    // these; a test that needs a timer or a frame to actually fire should override it.
+    requestAnimationFrame: () => 0,
+    cancelAnimationFrame: () => {},
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    innerWidth: 1024,
+    innerHeight: 768,
+    devicePixelRatio: 1,
     window: null,
     globalThis: null,
     __coverage__: global.__coverage__ || {}

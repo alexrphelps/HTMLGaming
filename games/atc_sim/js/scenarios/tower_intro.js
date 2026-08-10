@@ -70,7 +70,21 @@
     // hang off this array from Phase 6 onward.
     injects: [],
 
-    // Scoring arrives in Phase 3. Phase 1 deliberately has no pass/fail.
-    evaluation: null
+    // Read-back errors are a per-scenario knob (see config.js's comms section) rather than one
+    // baked into this scenario's own data - tower_intro is still the plain fixture every headless
+    // test builds a session from via createSession(), and those tests assume the Phase 1 baseline
+    // (zero error rate, auto-acknowledge) unless they explicitly opt into read-back errors via a
+    // config override, the way AtcSim.commands.test.js's erroringSession() does. A future Academy
+    // scenario can set its own `config.comms` block the same way once one exists.
+
+    // Filled in for Phase 3: end-of-shift debrief scoring.
+    evaluation: {
+      enabled: true,
+      weights: { safety: 0.4, efficiency: 0.3, professionalism: 0.3 },
+      thresholds: { pass: 80, marginal: 60 },
+      parSeconds: null,
+      penalties: { missedReadback: 20, goAround: 10, rejection: 5, falseAlarmChallenge: 10 },
+      rewards: { caughtReadback: 5 }
+    }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

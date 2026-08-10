@@ -33,7 +33,11 @@
     });
 
     const world = AtcSim.World.create({ scenario, eventLog, seed: scenario && scenario.seed });
-    const pipeline = AtcSim.Pipeline.create(world, {});
+
+    // Loaded before the pipeline so the player's current career tier can be threaded straight
+    // into it (the Developmental "trainer" hint in commands/pipeline.js reads it from there).
+    const career = AtcSim.Career.load(root);
+    const pipeline = AtcSim.Pipeline.create(world, { careerTier: career.tier });
 
     const canvas = doc.getElementById('scope-canvas');
     const view = canvas ? AtcSim.TowerView.create(canvas, world) : null;
@@ -47,13 +51,48 @@
       eventLog,
       view,
       canvas,
+      career,
+      careerNarrative: null,
       selectedId: null,
       running: false,
-      screen: 'briefing'
+      screen: 'briefing',
+      // Set once by checkShiftComplete() below - true once there is genuinely nothing left to
+      // do this shift (see the function for what that means).
+      shiftComplete: false
     };
+
+    // ---- Events ------------------------------------------------------------------------------
+
+    // A minimal emitter so other systems can react to what happens in a shift without game.js
+    // knowing they exist. Built for the tutorial (Guided Tutorial Mode) - it subscribes to
+    // 'select'/'issue'/'showScreen'/'beginShift' to know when the player has actually performed a
+    // guided action - but nothing here is tutorial-specific.
+    const listeners = {};
+
+    game.on = function on(event, handler) {
+      (listeners[event] = listeners[event] || []).push(handler);
+      return function off() {
+        const list = listeners[event];
+        if (!list) return;
+        const index = list.indexOf(handler);
+        if (index !== -1) list.splice(index, 1);
+      };
+    };
+
+    function emit(event, payload) {
+      (listeners[event] || []).slice().forEach(handler => {
+        try {
+          handler(payload);
+        } catch (error) {
+          console.error('❌ ATC Sim: listener for "' + event + '" failed', error);
+        }
+      });
+    }
+    game.emit = emit;
 
     game.hud = AtcSim.Hud.create(doc, game);
     game.commandBar = AtcSim.CommandBar.create(doc, game);
+    game.debrief = AtcSim.Debrief.create(doc, game);
     onLogEntry = entry => game.hud.appendLogEntry(entry);
 
     // ---- Selection ---------------------------------------------------------------------------
@@ -70,7 +109,9 @@
       game.commandBar.render(true);
       game.hud.renderSelected();
       game.hud.renderStrips();
-      return game.selected();
+      const selected = game.selected();
+      emit('select', selected);
+      return selected;
     };
 
     game.selectByCallsign = function selectByCallsign(callsign) {
@@ -101,6 +142,7 @@
     game.issue = function issue(request) {
       const result = pipeline.issue(request);
       if (!result.ok) game.hud.toast(result.error, 'error');
+      emit('issue', { request, result });
       return result;
     };
 
@@ -120,6 +162,27 @@
       });
     };
 
+    // ---- Read-back review ---------------------------------------------------------------
+
+    // The Academy's central mechanic (design doc S4, Stage B): review a pending read-back and
+    // either accept it (right or wrong) or challenge it (only correct when it really was wrong).
+    game.reviewReadback = function reviewReadback(transmissionId, action) {
+      const result = action === 'accept'
+        ? pipeline.accept(transmissionId)
+        : pipeline.challenge(transmissionId);
+      if (!result.ok) {
+        game.hud.toast(result.error, 'error');
+      } else {
+        game.hud.toast(
+          action === 'accept' ? 'Read-back accepted.' : 'Corrected — re-issuing.',
+          action === 'accept' ? undefined : 'ok'
+        );
+      }
+      game.hud.renderReadbacks();
+      emit('reviewReadback', { transmissionId, action, result });
+      return result;
+    };
+
     // ---- Screens ------------------------------------------------------------------------------
 
     game.showScreen = function showScreen(name) {
@@ -129,6 +192,7 @@
         section.classList.toggle('visible', section.getAttribute('data-screen') === name);
       });
       if (name === 'play' && view) view.resize();
+      emit('showScreen', name);
     };
 
     game.renderBriefing = function renderBriefing() {
@@ -138,7 +202,8 @@
         'briefing-summary': scenario.briefing.summary,
         'briefing-weather': scenario.briefing.weather,
         'briefing-equipment': scenario.briefing.equipment,
-        'briefing-staffing': scenario.briefing.staffing
+        'briefing-staffing': scenario.briefing.staffing,
+        'briefing-career-tier': AtcSim.Career.tierLabel(game.career.tier) + ' · Shift ' + (game.career.shiftsFlown + 1)
       };
       Object.keys(map).forEach(id => {
         const element = doc.getElementById(id);
@@ -153,6 +218,46 @@
     let lastTimestamp = 0;
     let hudTimer = 0;
 
+    // A scenario's durationSeconds (scenarios/schema.js) means one of two things: a fixed
+    // time-boxed shift (> 0), or - for tower_intro, and any scenario like it - "run until the
+    // traffic is done" (0). pending.length === 0 is what makes the second case safe to check:
+    // the pending queue only empties once every scheduled aircraft has actually spawned, so this
+    // can never fire before a shift has properly started.
+    function checkShiftComplete() {
+      if (game.shiftComplete || !scenario) return;
+      const duration = scenario.durationSeconds;
+      const timeBoxDone = duration > 0 && world.simTime >= duration;
+      const trafficDone = !(duration > 0) && world.aircraft.length === 0 && world.pending.length === 0;
+      if (!timeBoxDone && !trafficDone) return;
+
+      game.shiftComplete = true;
+      const reason = timeBoxDone ? 'duration' : 'trafficExhausted';
+      eventLog.push(EventLog.KIND.SCENARIO, 'Shift complete — no more traffic on frequency.', {
+        scenario: scenario.id, reason
+      });
+
+      // A scenario with no evaluation (Phase 1's baseline - see scenarios/schema.js) just gets
+      // the toast it always got. One that opts in gets scored and taken to the debrief screen.
+      let report = null;
+      if (scenario.evaluation && scenario.evaluation.enabled) {
+        report = AtcSim.Evaluation.computeShiftReport(eventLog, scenario, world);
+        game.debriefReport = report;
+
+        const outcome = AtcSim.Career.recordShift(game.career, report, scenario, world);
+        game.career = outcome.record;
+        game.careerNarrative = outcome.narrative;
+        AtcSim.Career.save(root, game.career);
+      }
+      emit('shiftComplete', { reason, report });
+
+      if (report) {
+        game.debrief.render(report);
+        game.showScreen('debrief');
+      } else {
+        game.hud.toast('Shift complete', 'ok');
+      }
+    }
+
     function step(stepSeconds) {
       world.step(stepSeconds);
       pipeline.step();
@@ -160,7 +265,12 @@
       // An aircraft can be removed mid-shift (handed off, or done at the gate); do not leave the
       // command bar pointed at something that no longer exists.
       if (game.selectedId && !game.selected()) game.select(null);
+
+      checkShiftComplete();
     }
+    // Exposed so tests can drive a tick (including checkShiftComplete) directly rather than
+    // through the rAF loop, the same way tutorial.js's fastForward drives world/pipeline.
+    game.step = step;
 
     function frame(timestamp) {
       if (!game.running) return;
@@ -169,7 +279,7 @@
       lastTimestamp = timestamp;
 
       clock.advance(delta, step);
-      if (view) view.render(game.selectedId);
+      if (view) view.render(game.selectedId, clock.alpha);
 
       // The panels are text; refreshing them every frame is wasted work and makes the buttons
       // feel unstable under the cursor. Five times a second is plenty.
@@ -205,6 +315,7 @@
       game.hud.update();
       game.commandBar.render(true);
       game.start();
+      emit('beginShift');
     };
 
     game.resize = function resize() {

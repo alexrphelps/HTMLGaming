@@ -184,6 +184,7 @@
         else expandedId = null;
       } else {
         expandedId = instruction.id;
+        if (game.emit) game.emit('expand', instruction.id);
       }
       render(true);
     }
@@ -197,7 +198,11 @@
 
       const name = chip.getAttribute('data-arg');
       const raw = chip.getAttribute('data-value');
-      const value = /^-?\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw;
+      // Runway/node identifiers are strings the vocabulary already matches exactly (e.g. runway
+      // "09" is not the number 9) - only heading/altitude chips carry an actual number.
+      const spec = instruction.args.find(item => item.name === name);
+      const numeric = spec && (spec.type === 'heading' || spec.type === 'altitude');
+      const value = numeric && /^-?\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw;
 
       const args = {};
       args[name] = value;
