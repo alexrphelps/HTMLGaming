@@ -29,8 +29,9 @@
     const thousands = Math.floor(value / 1000);
     const hundreds = Math.round((value % 1000) / 100);
     const words = ['zero', 'one', 'two', 'tree', 'four', 'five', 'six', 'seven', 'eight', 'niner'];
+    const spellNumber = digits => String(digits).split('').map(d => words[Number(d)]).join(' ');
     const parts = [];
-    if (thousands > 0) parts.push(words[thousands] + ' thousand');
+    if (thousands > 0) parts.push(spellNumber(thousands) + ' thousand');
     if (hundreds > 0) parts.push(words[hundreds] + ' hundred');
     if (parts.length === 0) parts.push('zero');
     return parts.join(' ');
@@ -262,17 +263,18 @@
         const end = Airports.getRunwayEnd(world.airport, runway);
         if (!end) return { ok: false, reason: 'No runway assigned' };
 
-        aircraft.assignedRunway = runway;
-        aircraft.clearances.takeoff = true;
-
         // Still short of the runway: taxi on first. The aircraft's own state machine starts the
-        // roll the moment it is lined up, so one clearance covers both cases.
+        // roll the moment it is lined up, so one clearance covers both cases. Route before
+        // committing any clearance state so a failed route leaves the aircraft uncleared.
         if (aircraft.state === 'holdingShort') {
           if (!routeTo(aircraft, world, end.entryNode)) {
             return { ok: false, reason: 'Cannot reach the runway' };
           }
           aircraft.state = 'enteringRunway';
         }
+
+        aircraft.assignedRunway = runway;
+        aircraft.clearances.takeoff = true;
         return { ok: true };
       }
     },
@@ -281,6 +283,10 @@
       id: 'flyHeading',
       label: 'Fly heading',
       shorthand: ['FH', 'TL', 'TR'],
+      // Which shorthand verbs carry a turn direction in the verb itself, for the parser - kept
+      // here rather than hardcoded in parser.js so this stays the single source of truth for
+      // flyHeading's shorthand.
+      directionShorthand: { TL: 'left', TR: 'right' },
       category: 'air',
       args: [{ name: 'heading', type: 'heading', options: headingOptions }],
       applies(aircraft) { return aircraft.domain === 'air'; },

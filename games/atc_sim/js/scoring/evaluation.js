@@ -25,8 +25,36 @@
     return Math.max(0, Math.min(100, value));
   }
 
-  function computeMetrics(eventLog, scenario) {
-    return {
+  function countAlerts(eventLog, severity) {
+    return eventLog.byKind(AtcSim.EventLog.KIND.ALERT)
+      .filter(entry => entry.detail && entry.detail.severity === severity).length;
+  }
+
+  // Matches each 'airborne' (wheels-up) FLIGHT event against the most recent 'departureScheduled'
+  // target for that callsign, in log order - a single chronological pass so a turnaround's second
+  // departureScheduled (world.js's spawn(), or aircraft.js's turnaround()) is only ever compared
+  // against the airborne event that actually follows it, not an earlier leg's.
+  function computeDepartureTimeliness(eventLog, graceSeconds) {
+    const scheduled = {};
+    let onTimeDepartures = 0;
+    let lateDepartures = 0;
+    eventLog.byKind(AtcSim.EventLog.KIND.FLIGHT).forEach(entry => {
+      if (!entry.detail) return;
+      if (entry.detail.event === 'departureScheduled') {
+        scheduled[entry.detail.callsign] = entry.detail.targetTime;
+      } else if (entry.detail.event === 'airborne') {
+        const target = scheduled[entry.detail.callsign];
+        if (target === undefined) return;
+        delete scheduled[entry.detail.callsign];
+        if (entry.time - target <= (graceSeconds || 0)) onTimeDepartures += 1;
+        else lateDepartures += 1;
+      }
+    });
+    return { onTimeDepartures, lateDepartures };
+  }
+
+  function computeMetrics(eventLog, scenario, graceSeconds) {
+    return Object.assign({
       instructionsIssued: count(eventLog, AtcSim.EventLog.KIND.TRANSMISSION),
       readbacksCaught: count(eventLog, AtcSim.EventLog.KIND.CAUGHT),
       readbacksMissed: count(eventLog, AtcSim.EventLog.KIND.MISSED),
@@ -36,8 +64,10 @@
       goArounds: countFlightEvent(eventLog, 'goAround'),
       handoffsCompleted: countFlightEvent(eventLog, 'handoff'),
       arrivalsLanded: countFlightEvent(eventLog, 'gate'),
+      nearMisses: countAlerts(eventLog, 'nearMiss'),
+      lossesOfSeparation: countAlerts(eventLog, 'incident'),
       trafficTotal: (scenario && scenario.traffic && scenario.traffic.length) || 0
-    };
+    }, computeDepartureTimeliness(eventLog, graceSeconds));
   }
 
   function computeScores(metrics, evaluation) {
@@ -45,9 +75,12 @@
     const rewards = evaluation.rewards;
 
     const safety = clampScore(100
-      - metrics.readbacksMissed * penalties.missedReadback
-      - metrics.goArounds * penalties.goAround
-      - metrics.rejections * penalties.rejection);
+      - metrics.readbacksMissed * (penalties.missedReadback || 0)
+      - metrics.goArounds * (penalties.goAround || 0)
+      - metrics.rejections * (penalties.rejection || 0)
+      - metrics.lossesOfSeparation * (penalties.lossOfSeparation || 0)
+      - metrics.nearMisses * (penalties.nearMiss || 0)
+      - metrics.lateDepartures * (penalties.lateDeparture || 0));
 
     const workedTraffic = metrics.arrivalsLanded + metrics.handoffsCompleted;
     const efficiency = metrics.trafficTotal > 0
@@ -77,9 +110,12 @@
   // read yet - every current metric comes from the event log.
   function computeShiftReport(eventLog, scenario, world) {
     const evaluation = (scenario && scenario.evaluation) || AtcSim.ScenarioSchema.evaluationDefaults();
-    const metrics = computeMetrics(eventLog, scenario, world);
+    const metrics = computeMetrics(eventLog, scenario, evaluation.graceSeconds);
     const scores = computeScores(metrics, evaluation);
-    const outcome = outcomeFor(scores.overall, evaluation.thresholds);
+    // A real loss of separation is an explicit fail, not just a bigger safety penalty - with the
+    // default weights, efficiency and professionalism at 100 alone already equal the marginal
+    // threshold, so no safety penalty could otherwise force 'fail' out of the weighted average.
+    const outcome = metrics.lossesOfSeparation > 0 ? 'fail' : outcomeFor(scores.overall, evaluation.thresholds);
     return { scores, outcome, metrics };
   }
 

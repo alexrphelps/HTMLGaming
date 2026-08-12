@@ -195,6 +195,50 @@ describe('ATC Sim instruction pipeline', () => {
     }
   });
 
+  // Section 8 step 5a: a NORDO aircraft has no pilot to read anything back to, so issue() skips
+  // straight to execution instead of waiting on the normal transmit/readback/accept cycle.
+  test('a NORDO aircraft executes immediately, with no separate readback log entry', () => {
+    const AtcSim = loadRuntime();
+    const session = createSession(AtcSim, 'tower_intro');
+    run(session, 1);
+    session.world.find('RDG412').nordo = true;
+
+    const result = session.pipeline.issue({
+      aircraft: session.world.find('RDG412'),
+      instruction: AtcSim.Vocabulary.get('taxi'),
+      args: { runway: '09' }
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.transmission.stage).toBe(AtcSim.Pipeline.STAGE.EXECUTED);
+    expect(session.world.find('RDG412').state).toBe('taxiOut');
+
+    const kinds = session.world.eventLog.entries.map(entry => entry.kind);
+    expect(kinds).not.toContain('readback');
+    expect(kinds).toContain('note');
+    expect(kinds).toContain('execution');
+  });
+
+  // Section 8 step 5b: an active frequencyCongestion window (scenarios/injects.js) stretches
+  // readyAt by its multiplier - a transmission that would normally settle almost immediately
+  // stays in TRANSMITTING for noticeably longer while the window is active.
+  test('an active commsCongestion window multiplies the transmit delay', () => {
+    const AtcSim = loadRuntime();
+    const session = createSession(AtcSim, 'tower_intro');
+    run(session, 1);
+    const baseDelay = session.world.config.comms.transmitDelaySeconds;
+    session.world.commsCongestion = { until: session.world.simTime + 60, multiplier: 3 };
+
+    const result = session.pipeline.issue({
+      aircraft: session.world.find('RDG412'),
+      instruction: AtcSim.Vocabulary.get('taxi'),
+      args: { runway: '09' }
+    });
+
+    expect(result.transmission.readyAt - result.transmission.issuedAt)
+      .toBeCloseTo(baseDelay * 3, 5);
+  });
+
   // The Phase 2 mechanic, wired and tested now so switching it on is a config change rather
   // than a rewrite. What makes it matter: acceptance executes what the pilot read back, not
   // what the controller said, so an uncaught error really does send the aircraft astray.

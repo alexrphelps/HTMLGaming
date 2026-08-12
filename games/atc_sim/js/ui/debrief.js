@@ -21,7 +21,9 @@
     ['rejections', 'Rejected instructions'],
     ['goArounds', 'Go-arounds'],
     ['handoffsCompleted', 'Handoffs completed'],
-    ['arrivalsLanded', 'Arrivals landed']
+    ['arrivalsLanded', 'Arrivals landed'],
+    ['nearMisses', 'Near-miss alerts'],
+    ['lossesOfSeparation', 'Losses of separation']
   ];
 
   function createDebrief(doc, game) {
@@ -31,7 +33,8 @@
       metrics: doc.getElementById('debrief-metrics'),
       career: doc.getElementById('debrief-career'),
       careerNote: doc.getElementById('debrief-career-note'),
-      newCareerBtn: doc.getElementById('debrief-new-career-btn')
+      newCareerBtn: doc.getElementById('debrief-new-career-btn'),
+      reviewIncidentBtn: doc.getElementById('debrief-review-incident-btn')
     };
 
     function scoreBlock(label, value) {
@@ -72,6 +75,10 @@
         });
       }
 
+      if (elements.reviewIncidentBtn) {
+        elements.reviewIncidentBtn.hidden = !(report.metrics && report.metrics.lossesOfSeparation > 0);
+      }
+
       renderCareer();
     }
 
@@ -80,6 +87,7 @@
       if (elements.career && game.hud && career) {
         elements.career.innerHTML = '';
         elements.career.appendChild(game.hud.row('Tier', AtcSim.Career.tierLabel(career.tier)));
+        elements.career.appendChild(game.hud.row('Facility', AtcSim.Airports.get(career.airport).meta.displayName));
         elements.career.appendChild(game.hud.row('Shifts flown', String(career.shiftsFlown)));
         elements.career.appendChild(game.hud.row('Passes', String(career.passes)));
       }

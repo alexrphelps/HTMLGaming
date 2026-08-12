@@ -336,6 +336,11 @@
 
     function dispose() {
       unsubscribers.forEach(off => off());
+      // A tutorial disposed mid-walkthrough (e.g. sandbox relaunch while the overlay is open)
+      // must hide its own overlay - the caller is about to boot a fresh game with a fresh
+      // tutorial instance that has no way to reach or dismiss this one's DOM state. Without this,
+      // the spotlight overlay is left visible over the new game with nothing left able to close it.
+      if (active) finish(false);
     }
 
     return {

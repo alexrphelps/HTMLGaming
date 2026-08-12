@@ -68,3 +68,85 @@ describe('ATC Sim tower view render-time interpolation', () => {
   // something introduced here. interpolatedPose (tested above) is where the actual alpha math
   // lives; render() only clamps and forwards it.
 });
+
+describe('ATC Sim tower view centering and zoom', () => {
+  test('the field is centred at the screen midpoint by default', () => {
+    const AtcSim = loadUiRuntime();
+    const { view } = mountView(AtcSim);
+
+    const centerWorld = view.toWorld(view.state.width / 2, view.state.height / 2);
+    expect(centerWorld.x).toBeCloseTo(0, 6);
+    expect(centerWorld.y).toBeCloseTo(0, 6);
+  });
+
+  test('zoomIn/zoomOut multiply the scale by config.view.zoomStep, clamped to min/maxZoom', () => {
+    const AtcSim = loadUiRuntime();
+    const { view } = mountView(AtcSim);
+    const CFG = AtcSim.CONFIG.view;
+    const baseScale = view.state.scale;
+
+    expect(view.state.zoom).toBe(1);
+    view.zoomIn();
+    expect(view.state.zoom).toBeCloseTo(CFG.zoomStep, 6);
+    expect(view.state.scale).toBeCloseTo(baseScale * CFG.zoomStep, 6);
+
+    view.resetZoom();
+    expect(view.state.zoom).toBe(1);
+    expect(view.state.scale).toBeCloseTo(baseScale, 6);
+
+    view.zoomOut();
+    expect(view.state.zoom).toBeCloseTo(1 / CFG.zoomStep, 6);
+
+    // Clamped, not unbounded - many zoomOut calls settle at minZoom rather than continuing to shrink.
+    for (let i = 0; i < 30; i += 1) view.zoomOut();
+    expect(view.state.zoom).toBeCloseTo(CFG.minZoom, 6);
+
+    for (let i = 0; i < 30; i += 1) view.zoomIn();
+    expect(view.state.zoom).toBeCloseTo(CFG.maxZoom, 6);
+  });
+
+  test('zooming does not move the world point at the centre of the screen', () => {
+    const AtcSim = loadUiRuntime();
+    const { view } = mountView(AtcSim);
+
+    view.zoomIn();
+    view.zoomIn();
+    const centerWorld = view.toWorld(view.state.width / 2, view.state.height / 2);
+    expect(centerWorld.x).toBeCloseTo(0, 6);
+    expect(centerWorld.y).toBeCloseTo(0, 6);
+  });
+
+  test('resize() preserves the current zoom level rather than resetting it', () => {
+    const AtcSim = loadUiRuntime();
+    const { view } = mountView(AtcSim);
+
+    view.zoomIn();
+    const zoomedScale = view.state.scale;
+    view.resize();
+    expect(view.state.zoom).toBeCloseTo(AtcSim.CONFIG.view.zoomStep, 6);
+    expect(view.state.scale).toBeCloseTo(zoomedScale, 6);
+  });
+});
+
+describe('ATC Sim game zoom actions', () => {
+  function mountGame(AtcSim) {
+    const doc = global.document;
+    return AtcSim.createGame(doc, { scenarioId: 'tower_intro' });
+  }
+
+  test('game.zoomIn/zoomOut/resetZoom delegate to the view and update the HUD readout', () => {
+    const AtcSim = loadUiRuntime();
+    const game = mountGame(AtcSim);
+    const zoomValue = global.document.getElementById('zoom-value');
+
+    expect(zoomValue.textContent).toBe('100%');
+
+    game.zoomIn();
+    expect(game.view.state.zoom).toBeCloseTo(AtcSim.CONFIG.view.zoomStep, 6);
+    expect(zoomValue.textContent).toBe(Math.round(game.view.state.zoom * 100) + '%');
+
+    game.resetZoom();
+    expect(game.view.state.zoom).toBe(1);
+    expect(zoomValue.textContent).toBe('100%');
+  });
+});

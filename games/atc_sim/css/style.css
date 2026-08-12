@@ -273,7 +273,44 @@ code {
 .briefing-actions {
     display: flex;
     justify-content: flex-start;
+    gap: 10px;
     margin-bottom: 18px;
+}
+
+.sandbox-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.sandbox-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+}
+
+.sandbox-field input,
+.sandbox-field select {
+    padding: 7px 10px;
+    font-family: "Consolas", monospace;
+    font-size: 13px;
+    text-transform: none;
+    letter-spacing: normal;
+    color: var(--ink);
+    background: rgba(0, 0, 0, 0.45);
+    border: 1px solid var(--panel-edge);
+    border-radius: 5px;
+}
+
+.sandbox-field input:focus,
+.sandbox-field select:focus {
+    outline: none;
+    border-color: var(--amber);
 }
 
 .briefing-footnote {
@@ -283,6 +320,46 @@ code {
     font-size: 11px;
     line-height: 1.7;
     color: var(--ink-faint);
+}
+
+/* ---- Job board ------------------------------------------------------------------------ */
+
+.job-board {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+.job-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 14px 16px;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid var(--panel-edge);
+    border-radius: 8px;
+}
+
+.job-card-current {
+    border-color: var(--panel-edge-strong);
+}
+
+.job-card-locked {
+    opacity: 0.75;
+}
+
+.job-card-status {
+    margin: 6px 0 8px;
+}
+
+.job-card-apply {
+    align-self: flex-start;
+}
+
+.job-card-apply:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 /* ---- Play layout ----------------------------------------------------------------------- */
@@ -309,6 +386,61 @@ code {
     width: 100%;
     height: 100%;
     touch-action: none;
+}
+
+.scope-zoom-controls {
+    position: absolute;
+    right: 10px;
+    bottom: 34px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 6px;
+    background: rgba(7, 11, 16, 0.72);
+    border: 1px solid var(--panel-edge);
+    border-radius: 8px;
+    pointer-events: none;
+}
+
+.scope-zoom-controls > * {
+    pointer-events: auto;
+}
+
+.scope-zoom-btn {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1;
+    color: var(--ink-dim);
+    background: transparent;
+    border: 1px solid var(--panel-edge);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.scope-zoom-btn:hover {
+    color: var(--ink);
+    border-color: var(--panel-edge-strong);
+}
+
+.scope-zoom-reset {
+    width: auto;
+    height: auto;
+    padding: 3px 6px;
+    font-size: 9px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.scope-zoom-value {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--ink-faint);
+    letter-spacing: 0.04em;
 }
 
 .side-panel {

@@ -35,7 +35,8 @@
       commsLog: doc.getElementById('comms-log'),
       toast: doc.getElementById('toast'),
       objectives: doc.getElementById('objective-list'),
-      readbackPanel: doc.getElementById('readback-panel')
+      readbackPanel: doc.getElementById('readback-panel'),
+      zoomValue: doc.getElementById('zoom-value')
     };
 
     let toastTimer = null;
@@ -60,9 +61,19 @@
       }
     }
 
+    // ---- Scope zoom -----------------------------------------------------------------------
+
+    function renderZoom(zoom) {
+      if (!elements.zoomValue) return;
+      elements.zoomValue.textContent = Math.round(zoom * 100) + '%';
+    }
+
     // ---- Flight strips ---------------------------------------------------------------------
 
-    // Strip ordering rule (arrivals first, then by how soon they need something).
+    // Strip ordering rule (arrivals first, then by how soon they need something). A declared
+    // emergency or a priority request (Section 8 steps 4/6) bumps an aircraft above every other
+    // strip in the same state-based rank, emergency above priority, so the board visibly reflects
+    // the request rather than relying on the player to notice a tag.
     function stripPriority(aircraft) {
       const order = {
         approach: 0, goAround: 1, rollout: 2, lineUpWait: 3, holdingShort: 4,
@@ -70,7 +81,10 @@
         taxiOut: 9, taxiIn: 10, parked: 11, arrived: 12
       };
       const rank = order[aircraft.state];
-      return rank === undefined ? 99 : rank;
+      const base = rank === undefined ? 99 : rank;
+      if (aircraft.tags && aircraft.tags.indexOf('emergency') !== -1) return base - 200;
+      if (aircraft.tags && aircraft.tags.indexOf('priority') !== -1) return base - 100;
+      return base;
     }
 
     function buildStripEntry(aircraft) {
@@ -110,7 +124,7 @@
       const status = Aircraft.describeState(aircraft);
       if (entry.status.textContent !== status) entry.status.textContent = status;
 
-      const detail = Aircraft.describeIntent(aircraft);
+      const detail = Aircraft.describeIntent(aircraft, game.world);
       if (entry.detail.textContent !== detail) entry.detail.textContent = detail;
     }
 
@@ -226,6 +240,13 @@
         elements.selectedPanel.appendChild(
           row('Ground speed', Math.round(aircraft.speedKt) + ' kt')
         );
+        if (aircraft.targetDepartureTime != null) {
+          const remaining = aircraft.targetDepartureTime - game.world.simTime;
+          const label = remaining >= 0
+            ? Clock.formatElapsed(remaining) + ' remaining'
+            : Clock.formatElapsed(-remaining) + ' overdue';
+          elements.selectedPanel.appendChild(row('Scheduled departure', label));
+        }
       }
 
       elements.selectedPanel.appendChild(row('Runway', aircraft.assignedRunway || '—'));
@@ -385,10 +406,18 @@
       renderReadbacks();
     }
 
+    // Cancels any pending toast timeout so a toast fired just before a reboot cannot fire later
+    // against this closure's now-orphaned `elements.toast`, mirroring game.js's view.dispose().
+    function dispose() {
+      if (toastTimer) root.clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+
     return {
       elements,
       update,
       renderClock,
+      renderZoom,
       renderStrips,
       renderSelected,
       renderReadbacks,
@@ -396,6 +425,7 @@
       appendLogEntry,
       clearLog,
       toast,
+      dispose,
       row,
       KIND: EventLog.KIND
     };

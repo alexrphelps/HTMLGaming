@@ -12,7 +12,7 @@
         <header class="app-bar">
             <div class="app-identity">
                 <span class="app-name">ATC Sim</span>
-                <span class="app-facility">Ridgeport Regional &middot; Tower</span>
+                <span class="app-facility" id="app-facility">Ridgeport Regional &middot; Tower</span>
             </div>
             <div class="app-clock">
                 <span class="clock-value" id="sim-clock">09:12:00</span>
@@ -23,6 +23,7 @@
                 <button type="button" class="chrome-btn" id="speed-btn">Speed <kbd>S</kbd></button>
                 <button type="button" class="chrome-btn" id="help-btn">Commands <kbd>?</kbd></button>
                 <button type="button" class="chrome-btn" id="tutorial-btn">Tutorial</button>
+                <button type="button" class="chrome-btn" id="sandbox-btn">Sandbox</button>
             </div>
         </header>
 
@@ -30,6 +31,7 @@
             <div class="briefing-card">
                 <p class="briefing-eyebrow">Pre-shift briefing</p>
                 <p class="briefing-eyebrow" id="briefing-career-tier"></p>
+                <p class="briefing-eyebrow" id="briefing-status-note"></p>
                 <h1 class="briefing-title" id="briefing-title">Ridgeport Tower</h1>
                 <p class="briefing-summary" id="briefing-summary"></p>
 
@@ -53,6 +55,8 @@
 
                 <div class="briefing-actions">
                     <button type="button" class="primary-btn" id="start-shift-btn">Take the position</button>
+                    <button type="button" class="chrome-btn" id="jobs-btn">Apply for a different position</button>
+                    <button type="button" class="chrome-btn" id="exit-sandbox-btn" hidden>Exit sandbox</button>
                 </div>
 
                 <p class="briefing-footnote">
@@ -68,6 +72,12 @@
             <div class="play-grid">
                 <div class="scope-wrap">
                     <canvas id="scope-canvas"></canvas>
+                    <div class="scope-zoom-controls" id="scope-zoom-controls">
+                        <button type="button" class="scope-zoom-btn" id="zoom-in-btn" title="Zoom in" aria-label="Zoom in">+</button>
+                        <span class="scope-zoom-value" id="zoom-value">100%</span>
+                        <button type="button" class="scope-zoom-btn" id="zoom-out-btn" title="Zoom out" aria-label="Zoom out">&minus;</button>
+                        <button type="button" class="scope-zoom-btn scope-zoom-reset" id="zoom-reset-btn" title="Reset zoom">Reset</button>
+                    </div>
                 </div>
 
                 <aside class="side-panel">
@@ -113,7 +123,73 @@
 
                 <div class="briefing-actions">
                     <button type="button" class="primary-btn" id="debrief-close-btn">Back to briefing</button>
+                    <button type="button" class="chrome-btn" id="debrief-review-incident-btn" hidden>Review incident</button>
                     <button type="button" class="primary-btn" id="debrief-new-career-btn" hidden>Start new career</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="screen" id="incident-screen" data-screen="incident">
+            <div class="briefing-card">
+                <p class="briefing-eyebrow">Incident review</p>
+                <h1 class="briefing-title">Loss of separation</h1>
+
+                <div class="selected-panel" id="incident-timeline"></div>
+
+                <div class="briefing-actions">
+                    <button type="button" class="primary-btn" id="incident-close-btn">Back to debrief</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="screen" id="jobs-screen" data-screen="jobs">
+            <div class="briefing-card">
+                <p class="briefing-eyebrow">Job board</p>
+                <h1 class="briefing-title">Apply for a different position</h1>
+                <p class="briefing-summary">
+                    Every registered facility, and what it takes to work there. Certification rank
+                    carries over when you switch - you always start at the top of your rank's
+                    roster at the new field.
+                </p>
+
+                <div class="job-board" id="job-board-list"></div>
+
+                <div class="briefing-actions">
+                    <button type="button" class="chrome-btn" id="jobs-close-btn">Back to briefing</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="screen" id="sandbox-screen" data-screen="sandbox">
+            <div class="briefing-card">
+                <p class="briefing-eyebrow">Free practice</p>
+                <h1 class="briefing-title">Sandbox</h1>
+                <p class="briefing-summary">
+                    Fly Ridgeport Tower however you like. Nothing here counts toward your career.
+                </p>
+
+                <div class="sandbox-form">
+                    <label class="sandbox-field">
+                        Wind direction
+                        <input type="number" id="sandbox-wind-direction" min="0" max="360" step="10" value="90">
+                    </label>
+                    <label class="sandbox-field">
+                        Wind speed (kt)
+                        <input type="number" id="sandbox-wind-speed" min="0" max="40" step="1" value="8">
+                    </label>
+                    <label class="sandbox-field">
+                        Traffic density
+                        <select id="sandbox-density">
+                            <option value="light">Light</option>
+                            <option value="normal" selected>Normal</option>
+                            <option value="busy">Busy</option>
+                        </select>
+                    </label>
+                </div>
+
+                <div class="briefing-actions">
+                    <button type="button" class="primary-btn" id="sandbox-launch-btn">Launch sandbox</button>
+                    <button type="button" class="chrome-btn" id="sandbox-cancel-btn">Cancel</button>
                 </div>
             </div>
         </section>
@@ -160,22 +236,64 @@
     <script src="js/data/aircraftTypes.js"></script>
     <script src="js/data/airports.js"></script>
     <script src="js/sim/aircraft.js"></script>
+    <script src="js/sim/separation.js"></script>
     <script src="js/sim/world.js"></script>
     <script src="js/commands/vocabulary.js"></script>
     <script src="js/commands/parser.js"></script>
     <script src="js/commands/pipeline.js"></script>
     <script src="js/scenarios/schema.js"></script>
+    <script src="js/scenarios/injects.js"></script>
     <script src="js/scenarios/tower_intro.js"></script>
+    <script src="js/scenarios/rdg_tower_dev_1.js"></script>
+    <script src="js/scenarios/rdg_tower_dev_2.js"></script>
+    <script src="js/scenarios/rdg_tower_dev_3.js"></script>
+    <script src="js/scenarios/rdg_tower_dev_4.js"></script>
+    <script src="js/scenarios/rdg_tower_cpc_1.js"></script>
+    <script src="js/scenarios/rdg_tower_cpc_2.js"></script>
+    <script src="js/scenarios/rdg_tower_cpc_3.js"></script>
+    <script src="js/scenarios/rdg_tower_cpc_4.js"></script>
+    <script src="js/scenarios/rdg_tower_cpc_5.js"></script>
+    <script src="js/scenarios/cdr_tower_dev_1.js"></script>
+    <script src="js/scenarios/cdr_tower_dev_2.js"></script>
+    <script src="js/scenarios/cdr_tower_dev_3.js"></script>
+    <script src="js/scenarios/dsv_tower_dev_1.js"></script>
+    <script src="js/scenarios/dsv_tower_dev_2.js"></script>
+    <script src="js/scenarios/dsv_tower_dev_3.js"></script>
+    <script src="js/scenarios/dsv_tower_cpc_1.js"></script>
+    <script src="js/scenarios/dsv_tower_cpc_2.js"></script>
+    <script src="js/scenarios/dsv_tower_cpc_3.js"></script>
+    <script src="js/scenarios/dsv_tower_cpc_4.js"></script>
+    <script src="js/scenarios/hbv_tower_cpc_1.js"></script>
+    <script src="js/scenarios/hbv_tower_cpc_2.js"></script>
+    <script src="js/scenarios/hbv_tower_cpc_3.js"></script>
+    <script src="js/scenarios/hbv_tower_cpc_4.js"></script>
+    <script src="js/scenarios/hbv_tower_sup_1.js"></script>
+    <script src="js/scenarios/hbv_tower_sup_2.js"></script>
+    <script src="js/scenarios/hbv_tower_sup_3.js"></script>
+    <script src="js/scenarios/mmt_tower_cpc_1.js"></script>
+    <script src="js/scenarios/mmt_tower_cpc_2.js"></script>
+    <script src="js/scenarios/mmt_tower_cpc_3.js"></script>
+    <script src="js/scenarios/mmt_tower_sup_1.js"></script>
+    <script src="js/scenarios/mmt_tower_sup_2.js"></script>
+    <script src="js/scenarios/mmt_tower_sup_3.js"></script>
+    <script src="js/scenarios/mmt_tower_mgr_1.js"></script>
+    <script src="js/scenarios/mmt_tower_mgr_2.js"></script>
+    <script src="js/scenarios/mmt_tower_mgr_3.js"></script>
+    <script src="js/scenarios/sandbox.js"></script>
     <script src="js/scoring/evaluation.js"></script>
     <script src="js/career/record.js"></script>
+    <script src="js/career/shiftPlan.js"></script>
     <script src="js/render/towerView.js"></script>
     <script src="js/ui/hud.js"></script>
     <script src="js/ui/commandBar.js"></script>
     <script src="js/ui/debrief.js"></script>
+    <script src="js/ui/incidentReview.js"></script>
+    <script src="js/ui/jobBoard.js"></script>
     <script src="js/input.js"></script>
     <script src="js/game.js"></script>
     <script src="js/tutorial/steps.js"></script>
     <script src="js/tutorial/tutorial.js"></script>
+    <script src="js/boot.js"></script>
     <script src="js/main.js"></script>
 </body>
 </html>

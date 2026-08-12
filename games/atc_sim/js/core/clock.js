@@ -72,8 +72,12 @@
       // The renderer interpolates each aircraft's drawn pose between its previous and current
       // tick using this, so motion is smooth at any frame rate independent of the fixed sim
       // step. Frozen while paused, since `accumulator` is untouched whenever `advance()` returns
-      // early.
-      get alpha() { return accumulator / step; },
+      // early. Clamped to 1: when a frame's real delta banks more whole steps than
+      // maxStepsPerFrame allows to run, `accumulator` can itself be >= step after advance()
+      // returns (the remainder is deliberately carried over to catch up on later frames, not
+      // dropped) - without the clamp that leftover produced alpha > 1 and a one-frame render
+      // overshoot past the aircraft's actual current tick.
+      get alpha() { return Math.min(1, accumulator / step); },
       get simTime() { return simTime; },
       get scale() { return scales[scaleIndex]; },
       get scaleIndex() { return scaleIndex; },
@@ -84,7 +88,7 @@
   // Shifts are briefed and debriefed in wall-clock terms, so sim seconds get displayed as a
   // time of day offset from the scenario's start time.
   function formatClock(simSeconds, startTimeSeconds) {
-    const total = Math.floor((startTimeSeconds || 0) + simSeconds);
+    const total = Math.max(0, Math.floor((startTimeSeconds || 0) + simSeconds));
     const hours = Math.floor(total / 3600) % 24;
     const minutes = Math.floor(total / 60) % 60;
     const seconds = total % 60;

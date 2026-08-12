@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { loadRuntime } = require('../helpers/atcSimRuntime');
 
 const root = path.resolve(__dirname, '../..');
 
@@ -21,22 +22,64 @@ const expectedScripts = [
   'js/data/aircraftTypes.js',
   'js/data/airports.js',
   'js/sim/aircraft.js',
+  'js/sim/separation.js',
   'js/sim/world.js',
   'js/commands/vocabulary.js',
   'js/commands/parser.js',
   'js/commands/pipeline.js',
   'js/scenarios/schema.js',
+  'js/scenarios/injects.js',
   'js/scenarios/tower_intro.js',
+  'js/scenarios/rdg_tower_dev_1.js',
+  'js/scenarios/rdg_tower_dev_2.js',
+  'js/scenarios/rdg_tower_dev_3.js',
+  'js/scenarios/rdg_tower_dev_4.js',
+  'js/scenarios/rdg_tower_cpc_1.js',
+  'js/scenarios/rdg_tower_cpc_2.js',
+  'js/scenarios/rdg_tower_cpc_3.js',
+  'js/scenarios/rdg_tower_cpc_4.js',
+  'js/scenarios/rdg_tower_cpc_5.js',
+  'js/scenarios/cdr_tower_dev_1.js',
+  'js/scenarios/cdr_tower_dev_2.js',
+  'js/scenarios/cdr_tower_dev_3.js',
+  'js/scenarios/dsv_tower_dev_1.js',
+  'js/scenarios/dsv_tower_dev_2.js',
+  'js/scenarios/dsv_tower_dev_3.js',
+  'js/scenarios/dsv_tower_cpc_1.js',
+  'js/scenarios/dsv_tower_cpc_2.js',
+  'js/scenarios/dsv_tower_cpc_3.js',
+  'js/scenarios/dsv_tower_cpc_4.js',
+  'js/scenarios/hbv_tower_cpc_1.js',
+  'js/scenarios/hbv_tower_cpc_2.js',
+  'js/scenarios/hbv_tower_cpc_3.js',
+  'js/scenarios/hbv_tower_cpc_4.js',
+  'js/scenarios/hbv_tower_sup_1.js',
+  'js/scenarios/hbv_tower_sup_2.js',
+  'js/scenarios/hbv_tower_sup_3.js',
+  'js/scenarios/mmt_tower_cpc_1.js',
+  'js/scenarios/mmt_tower_cpc_2.js',
+  'js/scenarios/mmt_tower_cpc_3.js',
+  'js/scenarios/mmt_tower_sup_1.js',
+  'js/scenarios/mmt_tower_sup_2.js',
+  'js/scenarios/mmt_tower_sup_3.js',
+  'js/scenarios/mmt_tower_mgr_1.js',
+  'js/scenarios/mmt_tower_mgr_2.js',
+  'js/scenarios/mmt_tower_mgr_3.js',
+  'js/scenarios/sandbox.js',
   'js/scoring/evaluation.js',
   'js/career/record.js',
+  'js/career/shiftPlan.js',
   'js/render/towerView.js',
   'js/ui/hud.js',
   'js/ui/commandBar.js',
   'js/ui/debrief.js',
+  'js/ui/incidentReview.js',
+  'js/ui/jobBoard.js',
   'js/input.js',
   'js/game.js',
   'js/tutorial/steps.js',
   'js/tutorial/tutorial.js',
+  'js/boot.js',
   'js/main.js'
 ];
 
@@ -82,9 +125,14 @@ describe('ATC Sim static structure', () => {
       'scope-canvas', 'strip-board', 'selected-panel', 'comms-log', 'toast', 'readback-panel',
       'debrief-outcome', 'debrief-scores', 'debrief-metrics', 'debrief-close-btn',
       'debrief-career', 'debrief-career-note', 'debrief-new-career-btn', 'briefing-career-tier',
+      'briefing-status-note',
+      'debrief-review-incident-btn', 'incident-screen', 'incident-timeline', 'incident-close-btn',
+      'sandbox-btn', 'sandbox-screen', 'sandbox-wind-direction', 'sandbox-wind-speed',
+      'sandbox-density', 'sandbox-launch-btn', 'sandbox-cancel-btn', 'exit-sandbox-btn',
       'command-buttons', 'command-args', 'command-input', 'command-prompt', 'command-feedback',
       'sim-clock', 'clock-scale', 'pause-btn', 'speed-btn', 'help-btn', 'help-list',
-      'start-shift-btn', 'objective-list', 'briefing-title',
+      'start-shift-btn', 'objective-list', 'briefing-title', 'app-facility',
+      'jobs-btn', 'jobs-screen', 'jobs-close-btn', 'job-board-list',
       'tutorial-btn', 'tutorial-overlay', 'tutorial-ring', 'tutorial-callout',
       'tutorial-step-count', 'tutorial-title', 'tutorial-body', 'tutorial-hint',
       'tutorial-skip-btn', 'tutorial-next-btn'
@@ -100,6 +148,28 @@ describe('ATC Sim static structure', () => {
 
   test('stylesheet disables browser touch gestures over the scope', () => {
     expect(readGameFile('css/style.css')).toContain('touch-action: none');
+  });
+});
+
+describe('ATC Sim airport geometry', () => {
+  // The tower view draws every runway from its threshold x/y coordinates alone (render/towerView.js
+  // drawRunway), while every sim calculation (localizer alignment, crosswind, spawn placement) uses
+  // the declared `heading` field instead (core/geo.js). Those two must describe the same runway, or
+  // the drawn runway visibly points a different way than the one aircraft actually fly.
+  const AtcSim = loadRuntime();
+  const Geo = AtcSim.Geo;
+
+  test('each runway end\'s threshold geometry matches its declared heading', () => {
+    Object.values(AtcSim.Airports.AIRPORTS).forEach(airport => {
+      airport.runways.forEach(runway => {
+        const [first, second] = runway.ends;
+        const bearing = Geo.bearing(
+          first.threshold.x, first.threshold.y, second.threshold.x, second.threshold.y
+        );
+        expect(Geo.turnDelta(first.heading, bearing)).toBeCloseTo(0, 0);
+        expect(Geo.turnDelta(second.heading, bearing + 180)).toBeCloseTo(0, 0);
+      });
+    });
   });
 });
 

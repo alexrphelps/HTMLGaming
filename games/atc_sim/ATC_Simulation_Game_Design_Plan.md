@@ -232,4 +232,66 @@ To keep an initial implementation scoped and buildable, suggested minimum conten
 
 ---
 
+## 13. Addendum — Multi-Airport Career Expansion
+
+*Added after the initial Ridgeport Tower build shipped (Phases 1-5: Academy, Developmental and CPC
+rosters, career progression, job persistence). This section documents the facility-level ladder
+and job-board system layered on top of that build, and the scope decisions made for it.*
+
+### 13.1 Facility levels
+
+Every airport (`js/data/airports.js`) carries a `meta` block modeled on real FAA tower level
+ratings: `{ displayName, facilityLevel, maxTier, description, applyRequirement }`. `maxTier` caps
+the highest career tier reachable at that field - a small facility simply has no roster past its
+level, the same way a real Level 1 tower has no CPC-equivalent staffing. This is what makes
+choosing where to work a real decision rather than a reskin:
+
+| Facility | Level | Reaches | Notes |
+|---|---|---|---|
+| Cedar Fork Muni (CDR) | 1 | Developmental | Single short runway, always open - a soft start or restart. |
+| Ridgeport Regional (RDG) | 2 | CPC | The original build's field. Every career's starting job. |
+| Desert Valley Regional (DSV) | 2 | CPC | Two independent runway orientations, crosswind/dust focus. Lateral move from Ridgeport. |
+| Harborview International (HBV) | 3 | Supervisor | True parallel runway pair. Requires CPC certification and 3 passes at the current facility to apply. |
+| Meridian Metro (MMT) | 4 | Facility Manager | Three-runway hub, the top of the ladder. Requires Supervisor certification, 3 passes at the current facility, and that facility being level 3+. |
+
+### 13.2 Supervisor and Facility Manager, this build's scope
+
+Section 7.1 above describes Supervisor/Manager as a distinct NPC-staffing and monitoring
+gameplay mode. This expansion deliberately does **not** build that mode. Per the scope decision
+made when this addendum was planned, Supervisor and Manager tiers stay inside the same
+"control the traffic yourself" gameplay as every other tier - they are simply the hardest
+hand-authored shifts at Harborview and Meridian Metro (sustained parallel/multi-runway volume,
+stacked complications, no isolated single-complication shifts the way Developmental/CPC rosters
+open). Section 7's own text already allows this narratively ("the player may still 'jump on the
+boards' briefly during a crunch") - these rosters lean on that framing rather than contradicting
+it. Building the full staffing/monitoring mode described in 7.1 remains open for a future pass.
+
+### 13.3 The job board
+
+`career/shiftPlan.js` owns two new pure functions:
+
+- `jobBoard(record)` - every registered airport, whether the career is currently eligible to work
+  there, and why not if it isn't (`applyRequirement` checks: minimum tier, minimum facility level
+  of the *current* posting, and passes flown since the current posting started).
+- `applyForJob(record, airportId)` - switches `record.airport`, resets the roster index (starting
+  the new facility's roster from the top of the player's current rank, since certification is
+  portable but a new facility's own procedures are not), and appends to `record.airportsWorked`.
+
+The UI lives in `js/ui/jobBoard.js` (a new `#jobs-screen`, reached via a "Apply for a different
+position" button on the briefing screen) and follows the same event-delegation pattern as every
+other dynamically-rendered list in this game (`strip-board`, `readback-panel`): the render module
+only builds DOM, and `input.js` wires the actual clicks.
+
+### 13.4 Content scale
+
+Per the design doc's own §11 guidance ("3-5 shift scenarios per career tier... a reasonable
+initial content target"), each new facility follows that same per-tier sizing, scaled to its
+place on the ladder: Cedar Fork's single Developmental roster is 3 shifts; Desert Valley's two
+rosters are 3 and 4; Harborview's two are 4 and 3; Meridian Metro's three are 3, 3 and 3. Traffic
+volume, inject stacking (weather, NORDO, frequency congestion, declared emergencies - all from
+`scenarios/injects.js`, unchanged) and scenario duration scale up with both tier and facility
+level, following the same escalation order §8 already lays out.
+
+---
+
 *End of design plan.*

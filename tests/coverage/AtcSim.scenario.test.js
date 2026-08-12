@@ -118,13 +118,16 @@ describe('ATC Sim tower_intro scenario', () => {
 });
 
 describe('ATC Sim world spawning', () => {
-  test('spawns traffic at its scheduled time, not before', () => {
+  test('spawns traffic at its scheduled time, but a spawnAt: 0 gate departure is present from the start', () => {
     const AtcSim = loadRuntime();
     const session = createSession(AtcSim, 'tower_intro');
 
-    expect(session.world.aircraft).toHaveLength(0);
+    // RDG412 is scheduled at spawnAt: 0, so World.create() already spawned it - a shift never
+    // opens on an empty ramp with a gate departure that pops in a moment later.
+    expect(session.world.aircraft.map(item => item.callsign)).toEqual(['RDG412']);
+
     run(session, 1);
-    // RDG412 is scheduled at 0, CVA51 at 2, SKN206 at 25.
+    // CVA51 (spawnAt: 2) and SKN206 (spawnAt: 25) have not spawned yet.
     expect(session.world.aircraft.map(item => item.callsign)).toEqual(['RDG412']);
 
     run(session, 3);

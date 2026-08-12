@@ -33,6 +33,18 @@
       game.commandBar.setFeedback('');
     });
 
+    // Mouse wheel / trackpad scroll over the scope zooms the view - deltaY < 0 is scroll-up
+    // ("away from you"), the conventional zoom-in direction. Passive: false so preventDefault
+    // can stop the page itself from scrolling while the cursor is over the canvas.
+    on(game.canvas, 'wheel', event => {
+      event.preventDefault();
+      if (event.deltaY < 0) game.zoomIn(); else if (event.deltaY > 0) game.zoomOut();
+    }, { passive: false });
+
+    on(doc.getElementById('zoom-in-btn'), 'click', () => game.zoomIn());
+    on(doc.getElementById('zoom-out-btn'), 'click', () => game.zoomOut());
+    on(doc.getElementById('zoom-reset-btn'), 'click', () => game.resetZoom());
+
     // ---- Flight strips ---------------------------------------------------------------------
 
     on(doc.getElementById('strip-board'), 'click', event => {
@@ -80,13 +92,75 @@
     on(doc.getElementById('start-shift-btn'), 'click', () => game.beginShift());
     on(doc.getElementById('pause-btn'), 'click', () => game.togglePause());
     on(doc.getElementById('speed-btn'), 'click', () => game.cycleSpeed());
-    on(doc.getElementById('debrief-close-btn'), 'click', () => game.showScreen('briefing'));
+    // Advances to whatever shift career/shiftPlan.js says is next, rather than re-showing the
+    // scenario the player just flew - the debrief screen is a stop on the way to the next shift,
+    // not a dead end that always led back to the same one.
+    on(doc.getElementById('debrief-close-btn'), 'click', () => {
+      AtcSim.boot(AtcSim.ShiftPlan.currentScenarioId(game.career));
+    });
+    on(doc.getElementById('debrief-review-incident-btn'), 'click', () => {
+      game.incidentReview.render();
+      game.showScreen('incident');
+    });
+    on(doc.getElementById('incident-close-btn'), 'click', () => game.showScreen('debrief'));
     on(doc.getElementById('debrief-new-career-btn'), 'click', () => {
-      game.career = AtcSim.Career.resetCareer(game.career);
-      game.careerNarrative = null;
-      AtcSim.Career.save(root, game.career);
-      game.debrief.renderCareer();
-      game.showScreen('briefing');
+      const resetRecord = AtcSim.Career.resetCareer(game.career);
+      AtcSim.Career.save(root, resetRecord);
+      AtcSim.boot(AtcSim.ShiftPlan.currentScenarioId(resetRecord));
+    });
+
+    // ---- Job board --------------------------------------------------------------------------
+
+    on(doc.getElementById('jobs-btn'), 'click', () => {
+      game.jobBoard.render();
+      game.showScreen('jobs');
+    });
+    on(doc.getElementById('jobs-close-btn'), 'click', () => game.showScreen('briefing'));
+
+    // Event delegation, same reasoning as strip-board/readback-panel above: the postings are
+    // rebuilt on every render(), so listeners belong on the container, not on each button.
+    on(doc.getElementById('job-board-list'), 'click', event => {
+      const button = event.target.closest ? event.target.closest('[data-airport]') : null;
+      if (!button || button.disabled) return;
+
+      const { record: next, error } = AtcSim.ShiftPlan.applyForJob(game.career, button.getAttribute('data-airport'));
+      if (error) {
+        game.hud.toast(error, 'error');
+        return;
+      }
+      AtcSim.Career.save(root, next);
+      AtcSim.boot(AtcSim.ShiftPlan.currentScenarioId(next));
+    });
+
+    // ---- Sandbox mode ---------------------------------------------------------------------
+
+    on(doc.getElementById('sandbox-btn'), 'click', () => {
+      // A background shift keeps stepping while a screen other than 'play' is shown (screens
+      // are just visibility, not a pause) - freeze it so it cannot silently complete (and record
+      // a career outcome) while the player is in the sandbox menu.
+      if (game.running && game.clock && !game.clock.paused) game.togglePause();
+      game.showScreen('sandbox');
+    });
+
+    on(doc.getElementById('sandbox-cancel-btn'), 'click', () => game.showScreen('briefing'));
+
+    on(doc.getElementById('sandbox-launch-btn'), 'click', () => {
+      const directionInput = doc.getElementById('sandbox-wind-direction');
+      const speedInput = doc.getElementById('sandbox-wind-speed');
+      const densitySelect = doc.getElementById('sandbox-density');
+
+      AtcSim.Scenarios.register(AtcSim.Sandbox.build({
+        wind: {
+          directionDeg: Number(directionInput && directionInput.value),
+          speedKt: Number(speedInput && speedInput.value)
+        },
+        density: densitySelect && densitySelect.value
+      }));
+      AtcSim.boot('sandbox');
+    });
+
+    on(doc.getElementById('exit-sandbox-btn'), 'click', () => {
+      AtcSim.boot(AtcSim.ShiftPlan.currentScenarioId(AtcSim.Career.load(root)));
     });
 
     const helpPanel = doc.getElementById('help-panel');
@@ -139,6 +213,22 @@
         case 's':
         case 'S':
           game.cycleSpeed();
+          break;
+        // '=' is the unshifted key under '+' on a standard layout, so both zoom in - the same
+        // "don't make the player hold Shift" convention as most map/scope zoom shortcuts.
+        case '+':
+        case '=':
+          event.preventDefault();
+          game.zoomIn();
+          break;
+        case '-':
+        case '_':
+          event.preventDefault();
+          game.zoomOut();
+          break;
+        case '0':
+          event.preventDefault();
+          game.resetZoom();
           break;
         default:
           break;

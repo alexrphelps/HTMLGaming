@@ -41,12 +41,57 @@ describe('ATC Sim career record - load/save', () => {
     expect(reloaded.tier).toBe('cpc');
   });
 
-  test('a version-mismatched record is discarded and defaults() returned instead', () => {
+  test('a version-mismatched record has its valid fields carried forward, not discarded wholesale', () => {
     const AtcSim = loadRuntime();
-    global.localStorage.setItem('atc_sim:save:v1', JSON.stringify({ saveVersion: 999, tier: 'manager' }));
+    global.localStorage.setItem('atc_sim:save:v1', JSON.stringify({
+      saveVersion: 999, tier: 'manager', shiftsFlown: 12, history: [{ outcome: 'pass' }]
+    }));
 
     const record = AtcSim.Career.load(global);
-    expect(record).toEqual(AtcSim.Career.defaults());
+    // The valid fields the old save actually had survive the version mismatch...
+    expect(record.tier).toBe('manager');
+    expect(record.shiftsFlown).toBe(12);
+    expect(record.history).toEqual([{ outcome: 'pass' }]);
+    // ...while the current saveVersion is stamped on the reconciled record, and any field the
+    // old save never had falls back to its default rather than being undefined.
+    expect(record.saveVersion).toBe(AtcSim.Career.defaults().saveVersion);
+    expect(record.passes).toBe(0);
+  });
+
+  test('career/shiftPlan.js\'s own fields (academyComplete, shiftIndexInTier, careerAtCap) round-trip', () => {
+    const AtcSim = loadRuntime();
+    const record = Object.assign(AtcSim.Career.defaults(),
+      { academyComplete: true, shiftIndexInTier: 2, careerAtCap: true });
+    AtcSim.Career.save(global, record);
+
+    const reloaded = AtcSim.Career.load(global);
+    expect(reloaded.academyComplete).toBe(true);
+    expect(reloaded.shiftIndexInTier).toBe(2);
+    expect(reloaded.careerAtCap).toBe(true);
+  });
+
+  test('an old save without academyComplete/shiftIndexInTier/careerAtCap falls back to defaults for them', () => {
+    const AtcSim = loadRuntime();
+    global.localStorage.setItem('atc_sim:save:v1', JSON.stringify({
+      saveVersion: AtcSim.Career.defaults().saveVersion, tier: 'cpc', shiftsFlown: 5
+    }));
+
+    const record = AtcSim.Career.load(global);
+    expect(record.academyComplete).toBe(false);
+    expect(record.shiftIndexInTier).toBe(0);
+    expect(record.careerAtCap).toBe(false);
+  });
+
+  test('a field with a corrupt type (e.g. a non-array history) falls back to its default instead of crashing', () => {
+    const AtcSim = loadRuntime();
+    global.localStorage.setItem('atc_sim:save:v1', JSON.stringify({
+      saveVersion: AtcSim.Career.defaults().saveVersion, tier: 'cpc', shiftsFlown: 'not-a-number', history: 'not-an-array'
+    }));
+
+    const record = AtcSim.Career.load(global);
+    expect(record.tier).toBe('cpc');
+    expect(record.shiftsFlown).toBe(0);
+    expect(record.history).toEqual([]);
   });
 
   test('corrupt JSON in storage is discarded and defaults() returned instead', () => {

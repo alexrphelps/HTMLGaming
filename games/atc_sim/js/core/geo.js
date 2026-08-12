@@ -129,6 +129,14 @@
     return String(Math.round(feet / 100) * 100);
   }
 
+  // Magnitude of the wind component perpendicular to a runway's heading - the standard way a
+  // controller/pilot thinks about crosswind, independent of which end of the runway is in use
+  // (a straight runway's crosswind magnitude is identical from either end; only headwind vs.
+  // tailwind flips).
+  function crosswindComponent(windDirectionDeg, windSpeedKt, runwayHeadingDeg) {
+    return Math.abs(windSpeedKt * Math.sin(turnDelta(runwayHeadingDeg, windDirectionDeg) * DEG));
+  }
+
   AtcSim.Geo = {
     FT_PER_NM,
     FPS_PER_KT,
@@ -148,6 +156,7 @@
     trackOffset,
     fromTrackOffset,
     formatHeading,
-    formatAltitude
+    formatAltitude,
+    crosswindComponent
   };
 })(typeof window !== 'undefined' ? window : globalThis);

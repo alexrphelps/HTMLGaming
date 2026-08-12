@@ -63,6 +63,20 @@
     normalized.flight = normalized.flight === 'arrival' ? 'arrival' : 'departure';
     normalized.spawnAt = Number(normalized.spawnAt) || 0;
     normalized.tags = Array.isArray(normalized.tags) ? normalized.tags.slice() : [];
+    // Optional, both default to absent so every existing scenario file stays valid untouched.
+    // targetDepartureTime: sim-time seconds a gate departure is expected to be airborne by.
+    normalized.targetDepartureTime = typeof normalized.targetDepartureTime === 'number'
+      ? normalized.targetDepartureTime
+      : null;
+    // turnaround: for an arrival, { afterSeconds, runway } - once it dwells at the gate it turns
+    // back into a departure job with a new target time computed from its *actual* gate-arrival
+    // time (afterSeconds later), not a fixed absolute time the author can't predict.
+    normalized.turnaround = (normalized.turnaround && typeof normalized.turnaround === 'object')
+      ? {
+        afterSeconds: Number(normalized.turnaround.afterSeconds) || 0,
+        runway: normalized.turnaround.runway || null
+      }
+      : null;
     return normalized;
   }
 
@@ -82,8 +96,21 @@
       weights: { safety: 0.4, efficiency: 0.3, professionalism: 0.3 },
       thresholds: { pass: 80, marginal: 60 },
       parSeconds: null,
-      penalties: { missedReadback: 20, goAround: 10, rejection: 5, falseAlarmChallenge: 10 },
-      rewards: { caughtReadback: 5 }
+      penalties: {
+        missedReadback: 20, goAround: 10, rejection: 5, falseAlarmChallenge: 10,
+        lossOfSeparation: 40,
+        // Small on its own - a near-miss is a warning, not a loss of separation - but nonzero,
+        // so a shift with several close calls that never quite escalate is no longer scored as a
+        // perfect safety record.
+        nearMiss: 3,
+        // A late-departing gate job - weighted similarly to `rejection`, a comparable process
+        // slip rather than a safety-critical one.
+        lateDeparture: 8
+      },
+      rewards: { caughtReadback: 5 },
+      // How late (seconds past targetDepartureTime) is tolerated before it counts as late at
+      // all - avoids penalizing being a handful of seconds behind schedule.
+      graceSeconds: 120
     };
   }
 
@@ -147,6 +174,14 @@
     if (TIERS.indexOf(scenario.tier) === -1) {
       problems.push('unknown tier "' + scenario.tier + '", defaulting to academy');
       scenario.tier = 'academy';
+    }
+
+    // Airports.get() falls back to Ridgeport for any id it does not recognize, so an
+    // unrecognized/typo'd airport id would otherwise load silently and validate everything
+    // downstream (runway, gates) against the wrong field with no warning at all.
+    if (!AtcSim.Airports.AIRPORTS[String(scenario.airport || '').toUpperCase()]) {
+      problems.push('unknown airport "' + scenario.airport + '", defaulting to RDG');
+      scenario.airport = 'RDG';
     }
 
     const airport = AtcSim.Airports.get(scenario.airport);

@@ -66,9 +66,15 @@
       }
     ],
 
-    // Nothing injected yet. The Section 8 complication layers (weather, emergencies, lost comms)
-    // hang off this array from Phase 6 onward.
-    injects: [],
+    // Phase 6's first Section 8 complication: a genuine crosswind (see config.js's
+    // crosswindPenaltyThresholdKt), introduced in isolation per the design doc's own rule. Fires
+    // once all three of this scenario's aircraft are already on frequency (the last, SKN206,
+    // spawns at t=25) but with real traffic still in play. 150@18 against runway 09 (heading 090)
+    // gives an ~15.6kt crosswind component (over the 12kt threshold) while staying a headwind,
+    // not a tailwind, so the effect stays isolated and unambiguous.
+    injects: [
+      { id: 'crosswind-1', at: 60, type: 'windChange', payload: { directionDeg: 150, speedKt: 18 } }
+    ],
 
     // Read-back errors are a per-scenario knob (see config.js's comms section) rather than one
     // baked into this scenario's own data - tower_intro is still the plain fixture every headless

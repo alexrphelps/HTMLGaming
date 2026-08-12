@@ -12,7 +12,9 @@ function scenarioWith(trafficCount, evaluationOverrides) {
       weights: { safety: 0.4, efficiency: 0.3, professionalism: 0.3 },
       thresholds: { pass: 80, marginal: 60 },
       parSeconds: null,
-      penalties: { missedReadback: 20, goAround: 10, rejection: 5, falseAlarmChallenge: 10 },
+      penalties: {
+        missedReadback: 20, goAround: 10, rejection: 5, falseAlarmChallenge: 10, lossOfSeparation: 40
+      },
       rewards: { caughtReadback: 5 }
     }, evaluationOverrides)
   };
@@ -84,6 +86,50 @@ describe('ATC Sim shift evaluation', () => {
 
     const report = AtcSim.Evaluation.computeShiftReport(log, scenarioWith(1), null);
     expect(report.scores.safety).toBe(0);
+    expect(report.outcome).toBe('fail');
+  });
+});
+
+describe('ATC Sim loss-of-separation scoring and outcome override', () => {
+  test('zero incidents/near-misses is a no-op regression guard', () => {
+    const AtcSim = loadRuntime();
+    const log = AtcSim.EventLog.create({ limit: 0 });
+    log.push(AtcSim.EventLog.KIND.FLIGHT, 'landed', { event: 'gate' });
+
+    const report = AtcSim.Evaluation.computeShiftReport(log, scenarioWith(1), null);
+
+    expect(report.metrics.nearMisses).toBe(0);
+    expect(report.metrics.lossesOfSeparation).toBe(0);
+    expect(report.scores.safety).toBe(100);
+    expect(report.outcome).toBe('pass');
+  });
+
+  test('a near-miss alone does not penalize safety or change the outcome', () => {
+    const AtcSim = loadRuntime();
+    const log = AtcSim.EventLog.create({ limit: 0 });
+    log.push(AtcSim.EventLog.KIND.ALERT, 'near miss', { severity: 'nearMiss' });
+    log.push(AtcSim.EventLog.KIND.FLIGHT, 'landed', { event: 'gate' });
+
+    const report = AtcSim.Evaluation.computeShiftReport(log, scenarioWith(1), null);
+
+    expect(report.metrics.nearMisses).toBe(1);
+    expect(report.scores.safety).toBe(100);
+    expect(report.outcome).toBe('pass');
+  });
+
+  test('one loss of separation forces a fail outcome even though the weighted score alone would not', () => {
+    const AtcSim = loadRuntime();
+    const log = AtcSim.EventLog.create({ limit: 0 });
+    log.push(AtcSim.EventLog.KIND.ALERT, 'loss of separation', { severity: 'incident' });
+    log.push(AtcSim.EventLog.KIND.FLIGHT, 'landed', { event: 'gate' });
+
+    const report = AtcSim.Evaluation.computeShiftReport(log, scenarioWith(1), null);
+
+    expect(report.metrics.lossesOfSeparation).toBe(1);
+    expect(report.scores.safety).toBe(60); // 100 - 40 penalty
+    // efficiency and professionalism are both 100 here, so the weighted average alone
+    // (60*0.4 + 100*0.3 + 100*0.3 = 84) would otherwise land at 'pass' - the override is load-bearing.
+    expect(report.scores.overall).toBeGreaterThanOrEqual(80);
     expect(report.outcome).toBe('fail');
   });
 });

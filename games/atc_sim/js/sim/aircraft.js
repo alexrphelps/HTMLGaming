@@ -118,8 +118,23 @@
       doneReason: null,
       spawnedAt: spec.spawnedAt || 0,
 
+      // Sim-time seconds this gate departure is expected to be airborne by, or null if the
+      // scenario didn't schedule one. Set at spawn (world.js) or by a turnaround (see the
+      // 'arrived' case in update() below).
+      targetDepartureTime: spec.targetDepartureTime != null ? spec.targetDepartureTime : null,
+      // { afterSeconds, runway } for an arrival that should turn back into a departure job once
+      // it dwells at the gate, or null. Consumed (set back to null) the moment it fires - a
+      // second landing later in the shift just despawns normally.
+      turnaround: spec.turnaround || null,
+
       // Free-form scenario payload (emergency type, priority flag, ...) for later phases.
-      tags: spec.tags ? spec.tags.slice() : []
+      tags: spec.tags ? spec.tags.slice() : [],
+
+      // Section 8 steps 5a/6: lost comms (NORDO) and declared emergency. Set either statically
+      // (a 'nordo'/'emergency' tag on the traffic entry, mapped by world.js's spawn()) or
+      // mid-shift by the matching inject type (scenarios/injects.js).
+      nordo: false,
+      emergency: false
     };
 
     aircraft.domain = GROUND_STATES[aircraft.state] ? 'ground' : 'air';
@@ -286,12 +301,25 @@
     });
   }
 
+  // A crosswind past the configured threshold slows the accel/decel rate through the takeoff
+  // roll and landing rollout - a visible "this aircraft is taking longer on the runway" effect
+  // (Phase 6 / design doc S8's "weather events" step), not a hidden stat. The runway's physical
+  // end (not just the aircraft's heading, which chases it smoothly rather than snapping) is what
+  // determines the crosswind component.
+  function crosswindPenaltyFactor(aircraft, world) {
+    const end = Airports.getRunwayEnd(world.airport, aircraft.assignedRunway);
+    if (!end) return 1;
+    const crosswindKt = Geo.crosswindComponent(world.wind.directionDeg, world.wind.speedKt, end.heading);
+    return crosswindKt >= world.config.wind.crosswindPenaltyThresholdKt
+      ? world.config.wind.crosswindAccelFactor : 1;
+  }
+
   function stepTakeoffRoll(aircraft, dt, world) {
     const config = world.config;
     aircraft.headingDeg = Geo.stepHeading(
       aircraft.headingDeg, aircraft.targetHeading, config.ground.turnRateDegPerSec * dt, null
     );
-    aircraft.speedKt += config.air.takeoffAccelKtPerSec * dt;
+    aircraft.speedKt += config.air.takeoffAccelKtPerSec * crosswindPenaltyFactor(aircraft, world) * dt;
 
     const feet = Geo.ktToFps(aircraft.speedKt) * dt;
     const moved = Geo.advance(aircraft, aircraft.headingDeg, feet);
@@ -381,12 +409,24 @@
     const distanceToThreshold = -offset.along;   // positive while still short of the threshold
 
     // Steer at the touchdown aim point rather than the threshold, so the aircraft stays on the
-    // extended centreline all the way in instead of drifting as it gets close.
-    const aim = Geo.fromTrackOffset(
-      threshold.x, threshold.y, end.heading, config.air.touchdownAimFt, 0
-    );
-    aircraft.waypoints = [{ x: aim.x, y: aim.y, name: 'touchdown' }];
+    // extended centreline all the way in instead of drifting as it gets close. The aim point
+    // only depends on the assigned runway, not on the aircraft's current position, so it is the
+    // same every tick for the whole approach - the waypoints array/object is only (re)allocated
+    // when the assigned runway actually changes, instead of on every one of the 30 physics
+    // ticks/second this state runs for. waypointIndex is still reset to 0 every tick (just a
+    // number assignment) so the aircraft keeps re-steering at the aim point right up to capture,
+    // matching the previous per-tick-rebuild behavior.
+    const hasAimWaypoint = aircraft.waypoints && aircraft.waypoints.length === 1
+      && aircraft.waypoints[0].name === 'touchdown';
+    if (!hasAimWaypoint || aircraft._approachAimRunway !== aircraft.assignedRunway) {
+      const point = Geo.fromTrackOffset(
+        threshold.x, threshold.y, end.heading, config.air.touchdownAimFt, 0
+      );
+      aircraft.waypoints = [{ x: point.x, y: point.y, name: 'touchdown' }];
+      aircraft._approachAimRunway = aircraft.assignedRunway;
+    }
     aircraft.waypointIndex = 0;
+    const aim = aircraft.waypoints[0];
 
     // Glideslope: hold the descent profile, but never climb back up to it if the aircraft is low.
     if (distanceToThreshold > 0) {
@@ -476,7 +516,8 @@
     );
     const taxiSpeed = Math.min(aircraft.type.taxiSpeedKt, config.ground.taxiSpeedKt);
 
-    aircraft.speedKt = Math.max(taxiSpeed, aircraft.speedKt - config.air.rolloutDecelKtPerSec * dt);
+    aircraft.speedKt = Math.max(taxiSpeed,
+      aircraft.speedKt - config.air.rolloutDecelKtPerSec * crosswindPenaltyFactor(aircraft, world) * dt);
     const feet = Geo.ktToFps(aircraft.speedKt) * dt;
     const moved = Geo.advance(aircraft, aircraft.headingDeg, feet);
     aircraft.x = moved.x;
@@ -558,6 +599,32 @@
     aircraft.route = null;
   }
 
+  // Converts a landed arrival that dwelled at its gate into a fresh departure job in place,
+  // rather than despawning it - the "later scenarios: aircraft that fly in, land, and get a new
+  // departure time" case. The new target time is computed from the aircraft's *actual*
+  // gate-arrival time (afterSeconds later), not a fixed absolute time, since a scenario author
+  // can't predict exactly when a given shift's landing will happen.
+  function turnaround(aircraft, world) {
+    const plan = aircraft.turnaround;
+    aircraft.flight = 'departure';
+    aircraft.state = 'parked';
+    aircraft.route = null;
+    aircraft.routeGoal = null;
+    aircraft.routeIndex = 0;
+    aircraft.clearances = { lineUp: false, takeoff: false, land: false, approach: false };
+    aircraft.assignedRunway = plan.runway || null;
+    aircraft.targetDepartureTime = world.simTime + plan.afterSeconds;
+    aircraft.arrivedAt = null;
+    aircraft.turnaround = null;
+
+    world.log(world.log.KIND.FLIGHT, aircraft.callsign + ' turning around at the gate', {
+      callsign: aircraft.callsign, event: 'turnaround', gate: aircraft.assignedGate
+    });
+    world.log(world.log.KIND.FLIGHT, aircraft.callsign + ' scheduled to depart', {
+      callsign: aircraft.callsign, event: 'departureScheduled', targetTime: aircraft.targetDepartureTime
+    });
+  }
+
   // ---- Entry point ----------------------------------------------------------------------
 
   function update(aircraft, dt, world) {
@@ -584,8 +651,12 @@
         // immediately would remove it from world.aircraft in the same tick, before it was ever
         // actually rendered as "at the gate".
         if (world.simTime - aircraft.arrivedAt >= world.config.ground.gateDwellSeconds) {
-          aircraft.done = true;
-          aircraft.doneReason = 'arrived';
+          if (aircraft.turnaround) {
+            turnaround(aircraft, world);
+          } else {
+            aircraft.done = true;
+            aircraft.doneReason = 'arrived';
+          }
         }
         break;
       case 'taxiOut':
@@ -636,12 +707,22 @@
   }
 
   // Short status line for the flight strip: what the aircraft is doing and where it is going.
-  function describeIntent(aircraft) {
+  // `world` is optional (only needed for the departure countdown) so existing callers that don't
+  // have it handy keep working.
+  function describeIntent(aircraft, world) {
     if (aircraft.domain === 'air') {
       return Geo.formatHeading(aircraft.headingDeg) + '°  ' +
         Math.round(aircraft.altitudeFt) + 'ft  ' + Math.round(aircraft.speedKt) + 'kt';
     }
-    if (aircraft.state === 'parked') return 'Gate ' + (aircraft.assignedGate || '-');
+    if (aircraft.state === 'parked') {
+      const gate = 'Gate ' + (aircraft.assignedGate || '-');
+      if (aircraft.targetDepartureTime == null || !world) return gate;
+      const Clock = AtcSim.Clock;
+      const remaining = aircraft.targetDepartureTime - world.simTime;
+      return gate + ' · ' + (remaining >= 0
+        ? 'dep ' + Clock.formatElapsed(remaining)
+        : 'dep +' + Clock.formatElapsed(-remaining));
+    }
     if (aircraft.state === 'arrived') return 'Gate ' + (aircraft.assignedGate || '-');
     if (aircraft.routeGoal) return '→ ' + aircraft.routeGoal;
     return Math.round(aircraft.speedKt) + 'kt';

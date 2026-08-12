@@ -69,10 +69,11 @@
   function parseArgs(instruction, tokens, world, verbToken) {
     const args = {};
 
-    // TL / TR carry the turn direction in the verb itself.
-    if (instruction.id === 'flyHeading') {
-      if (verbToken === 'TL') args.direction = 'left';
-      else if (verbToken === 'TR') args.direction = 'right';
+    // TL / TR carry the turn direction in the verb itself - direction comes from the
+    // instruction's own directionShorthand map, not a hardcoded literal, so renaming/adding
+    // shorthand in vocabulary.js can't silently break turn-direction detection here.
+    if (instruction.directionShorthand && instruction.directionShorthand[verbToken]) {
+      args.direction = instruction.directionShorthand[verbToken];
     }
 
     const specs = instruction.args || [];

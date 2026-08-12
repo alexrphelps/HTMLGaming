@@ -91,6 +91,27 @@
       if (settings.onChange) settings.onChange(transmission);
     }
 
+    // Mirrors eventLog.js's trimming: an unbounded transmissions array is a real memory-growth
+    // pattern over a long or sandbox shift, and history()/accept()/challenge() all scan it
+    // linearly. Only ever drops from the front, and only entries that are done (not still
+    // TRANSMITTING/AWAITING_REVIEW), so a lookup by id can never lose a transmission still in
+    // flight.
+    function trimTransmissions() {
+      const limit = config().logLimit;
+      if (!limit || transmissions.length <= limit) return;
+      let excess = transmissions.length - limit;
+      let i = 0;
+      while (excess > 0 && i < transmissions.length) {
+        const stage = transmissions[i].stage;
+        if (stage === STAGE.TRANSMITTING || stage === STAGE.AWAITING_REVIEW) {
+          i += 1;
+        } else {
+          transmissions.splice(i, 1);
+          excess -= 1;
+        }
+      }
+    }
+
     // ---- Stage 1: issue ----------------------------------------------------------------
 
     // `request` is { aircraft, instruction, args, source }, as produced by the parser or by a
@@ -118,6 +139,13 @@
         };
       }
 
+      // Section 8 step 5b: a congestion window (scenarios/injects.js's frequencyCongestion)
+      // stretches the transmit delay for anything issued while it is active. Self-expiring - no
+      // separate "clear" step, this just checks whether `until` has passed yet.
+      const congestion = world.commsCongestion;
+      const congestionMultiplier = (congestion && world.simTime < congestion.until)
+        ? congestion.multiplier : 1;
+
       const controllerText = instruction.format(aircraft, args, world);
       const transmission = {
         id: nextId,
@@ -133,11 +161,12 @@
         controllerText,
         stage: STAGE.TRANSMITTING,
         issuedAt: world.simTime,
-        readyAt: world.simTime + config().transmitDelaySeconds,
+        readyAt: world.simTime + config().transmitDelaySeconds * congestionMultiplier,
         source: request.source || 'button'
       };
       nextId += 1;
       transmissions.push(transmission);
+      trimTransmissions();
 
       world.log(EventLog.KIND.TRANSMISSION, controllerText, {
         callsign: aircraft.callsign,
@@ -146,6 +175,23 @@
         transmissionId: transmission.id
       });
       notify(transmission);
+
+      // Section 8 step 5a: a NORDO aircraft has no pilot to read anything back to, so it skips
+      // straight to executing the controller's own args - logged as a NOTE (not a
+      // TRANSMISSION/READBACK pair) so evaluation.js's readbacksCaught/readbacksMissed metrics,
+      // which only count real read-backs, stay honest about what actually happened.
+      if (aircraft.nordo) {
+        transmission.stage = STAGE.AWAITING_REVIEW;
+        transmission.readbackArgs = args;
+        transmission.readbackCorrect = true;
+        world.log(EventLog.KIND.NOTE,
+          aircraft.callsign + ' — no verbal read-back (NORDO); instruction applied via alternate means.', {
+            callsign: aircraft.callsign, instruction: instruction.id, transmissionId: transmission.id
+          });
+        accept(transmission.id);
+        return { ok: true, transmission };
+      }
+
       return { ok: true, transmission };
     }
 

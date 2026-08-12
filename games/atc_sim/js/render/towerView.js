@@ -21,10 +21,29 @@
       scale: 1,          // pixels per foot
       width: 0,
       height: 0,
-      ratio: 1
+      ratio: 1,
+      zoom: 1             // multiplies the default widthFt-implied scale; see setZoom()
     };
 
     function config() { return world.config; }
+
+    // Recomputes state.scale from the current box size and zoom level. Called by both resize()
+    // (box size changed) and setZoom() (zoom changed, box size did not) so the two never drift
+    // out of sync with each other.
+    function applyScale() {
+      state.scale = (state.width / config().view.widthFt) * state.zoom;
+    }
+
+    function setZoom(zoom) {
+      const view = config().view;
+      state.zoom = Geo.clamp(zoom, view.minZoom || 0.1, view.maxZoom || 10);
+      applyScale();
+      return state.zoom;
+    }
+
+    function zoomIn() { return setZoom(state.zoom * (config().view.zoomStep || 1.25)); }
+    function zoomOut() { return setZoom(state.zoom / (config().view.zoomStep || 1.25)); }
+    function resetZoom() { return setZoom(1); }
 
     // Matches the drawing buffer to the element's CSS size so the field stays crisp on high-DPI
     // displays and the projection stays correct after a window resize. Capped the same way the
@@ -41,7 +60,7 @@
       state.height = height;
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
-      state.scale = width / config().view.widthFt;
+      applyScale();
       return state;
     }
 
@@ -63,9 +82,20 @@
       });
     }
 
+    let resizeObserver = null;
     if (typeof root.ResizeObserver !== 'undefined' && canvas.parentElement) {
-      const observer = new root.ResizeObserver(scheduleResize);
-      observer.observe(canvas.parentElement);
+      resizeObserver = new root.ResizeObserver(scheduleResize);
+      resizeObserver.observe(canvas.parentElement);
+    }
+
+    // Every reboot (sandbox relaunch, tutorial exit) calls createTowerView again against the
+    // same canvas without this: each call left its own observer running forever against a
+    // closed-over, now-orphaned `state`/`context`, leaking one ResizeObserver per reboot.
+    function dispose() {
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+        resizeObserver = null;
+      }
     }
 
     function toScreen(worldX, worldY) {
@@ -462,6 +492,11 @@
       feetToPixels,
       pixelsToFeet,
       interpolatedPose,
+      dispose,
+      setZoom,
+      zoomIn,
+      zoomOut,
+      resetZoom,
       get state() { return state; }
     };
   }

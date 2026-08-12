@@ -63,7 +63,15 @@
       aircraft: [],
       simTime: 0,
       // Traffic that has not spawned yet, sorted by spawn time.
-      pending: []
+      pending: [],
+      // The scenario's Section 8 complication hooks, sorted by `.at`. Unlike `pending`, fired
+      // entries stay in the array (not removed) - Phase 7's incident review and general
+      // debugging want to see what fired and when.
+      injects: [],
+      // True losses of separation only (not near-misses) - a small purpose-built index the
+      // incident-review screen queries against. The event log stays the canonical record of
+      // what happened; this just points at which entries matter for review.
+      incidents: []
     };
 
     // ---- Spawning ---------------------------------------------------------------------
@@ -112,16 +120,36 @@
         spec.speedKt = 0;
         spec.state = 'parked';
         spec.gate = gateId;
+        spec.targetDepartureTime = typeof entry.targetDepartureTime === 'number'
+          ? entry.targetDepartureTime
+          : null;
       }
+
+      if (spec.flight === 'arrival') spec.turnaround = entry.turnaround || null;
 
       const aircraft = Aircraft.create(spec);
       aircraft.destination = entry.destination || null;
       aircraft.origin = entry.origin || null;
+      // A scenario can spawn an aircraft already NORDO/emergency via a static tag rather than
+      // waiting for a mid-shift inject (scenarios/injects.js's lostComms/emergencyDeclared do the
+      // same two flags for the mid-shift case).
+      if (aircraft.tags.indexOf('nordo') !== -1) aircraft.nordo = true;
+      if (aircraft.tags.indexOf('emergency') !== -1) aircraft.emergency = true;
       world.aircraft.push(aircraft);
 
       log(EventLog.KIND.FLIGHT, aircraft.callsign + ' on frequency', {
         callsign: aircraft.callsign, event: 'spawn', flight: aircraft.flight
       });
+
+      // Logged once here (and again by aircraft.js when a turnaround assigns a fresh one) so
+      // scoring/evaluation.js - a pure function over the event log - can compute on-time
+      // performance without needing live aircraft state.
+      if (aircraft.targetDepartureTime != null) {
+        log(EventLog.KIND.FLIGHT, aircraft.callsign + ' scheduled to depart', {
+          callsign: aircraft.callsign, event: 'departureScheduled', targetTime: aircraft.targetDepartureTime
+        });
+      }
+
       return aircraft;
     }
 
@@ -137,11 +165,32 @@
       }
     }
 
+    // ---- Injects ------------------------------------------------------------------------
+
+    function loadInjects(injects) {
+      world.injects = (injects || [])
+        .map(entry => Object.assign({ fired: false, at: 0 }, entry))
+        .sort((a, b) => (a.at || 0) - (b.at || 0));
+    }
+
+    // AtcSim.Injects is looked up here rather than captured at the top of the IIFE (the way
+    // Geo/Airports/Aircraft/EventLog are), so injects.js's position in index.html's script list
+    // relative to world.js doesn't matter - it just needs to exist by the time step() runs.
+    function processInjects() {
+      const injects = AtcSim.Injects;
+      if (!injects) return;
+      for (let i = 0; i < world.injects.length; i += 1) {
+        const inject = world.injects[i];
+        if (!inject.fired && inject.at <= world.simTime) injects.fire(inject, world);
+      }
+    }
+
     // ---- Stepping ---------------------------------------------------------------------
 
     function step(dt) {
       world.simTime += dt;
       processSpawns();
+      processInjects();
 
       for (let i = 0; i < world.aircraft.length; i += 1) {
         Aircraft.update(world.aircraft[i], dt, world);
@@ -151,6 +200,15 @@
       // rather than mid-iteration, so the update order stays stable and reproducible.
       for (let i = world.aircraft.length - 1; i >= 0; i -= 1) {
         if (world.aircraft[i].done) world.aircraft.splice(i, 1);
+      }
+
+      // Checked every physics tick rather than throttled to config.separation.checkIntervalSeconds:
+      // world.aircraft is small, so the O(n^2) scan is cheap, and a 1s throttle left a real gap
+      // where two aircraft closing at normal speed could cross the entire incident/alert box
+      // between samples without ever being caught. Runs after aircraft have moved so positions
+      // are current.
+      if (AtcSim.Separation) {
+        AtcSim.Separation.check(world);
       }
     }
 
@@ -194,12 +252,21 @@
 
     world.spawn = spawn;
     world.loadTraffic = loadTraffic;
+    world.loadInjects = loadInjects;
     world.step = step;
     world.find = find;
     world.findNear = findNear;
     world.runwayOccupants = runwayOccupants;
 
     if (scenario && scenario.traffic) loadTraffic(scenario.traffic);
+    if (scenario && scenario.injects) loadInjects(scenario.injects);
+
+    // Drain anything due at or before simTime 0 (gate departures, arrivals already established
+    // on approach) right now, not on the first step(). Without this, the first rendered frame
+    // (game.js's zero-delta frame during beginShift()) draws an empty ramp because step() - the
+    // only thing that ever called processSpawns() - hadn't run yet, and the aircraft would only
+    // appear a frame or two later. Reuses spawn()/processSpawns() unchanged.
+    processSpawns();
 
     return world;
   }

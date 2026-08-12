@@ -26,6 +26,12 @@
 
     const clock = AtcSim.Clock.create({});
     let onLogEntry = null;
+    // Unbounded (limit: 0) deliberately: scoring/evaluation.js counts events over the *whole*
+    // shift to compute the debrief, so trimming here would silently under-count a long shift's
+    // metrics. The HUD comms panel only ever renders the tail (hud.js's VISIBLE_KINDS/appendLogEntry),
+    // so the unbounded array's cost is one shift's worth of small plain-data entries, discarded on
+    // the next boot() - not the same growth pattern as commands/pipeline.js's transmissions array,
+    // which lives for a whole shift AND is linearly scanned by id on every accept()/challenge().
     const eventLog = EventLog.create({
       limit: 0,
       clock,
@@ -93,7 +99,10 @@
     game.hud = AtcSim.Hud.create(doc, game);
     game.commandBar = AtcSim.CommandBar.create(doc, game);
     game.debrief = AtcSim.Debrief.create(doc, game);
+    game.incidentReview = AtcSim.IncidentReview.create(doc, game);
+    game.jobBoard = AtcSim.JobBoard.create(doc, game);
     onLogEntry = entry => game.hud.appendLogEntry(entry);
+    if (view) game.hud.renderZoom(view.state.zoom);
 
     // ---- Selection ---------------------------------------------------------------------------
 
@@ -197,19 +206,56 @@
 
     game.renderBriefing = function renderBriefing() {
       if (!scenario) return;
+      const terminated = !!game.career.terminated;
       const map = {
         'briefing-title': scenario.title,
-        'briefing-summary': scenario.briefing.summary,
+        'briefing-summary': terminated
+          ? 'Your career here is over. Start a new one from the debrief screen.'
+          : scenario.briefing.summary,
         'briefing-weather': scenario.briefing.weather,
         'briefing-equipment': scenario.briefing.equipment,
         'briefing-staffing': scenario.briefing.staffing,
-        'briefing-career-tier': AtcSim.Career.tierLabel(game.career.tier) + ' · Shift ' + (game.career.shiftsFlown + 1)
+        'briefing-career-tier': AtcSim.Career.tierLabel(game.career.tier) + ' · '
+          + AtcSim.Airports.get(game.career.airport).meta.displayName + ' · Shift ' + (game.career.shiftsFlown + 1)
       };
       Object.keys(map).forEach(id => {
         const element = doc.getElementById(id);
         if (element) element.textContent = map[id];
       });
       game.hud.renderObjectives();
+
+      // The app bar's facility name is chrome, not per-scenario briefing text - it tracks the
+      // career's current posting so it stays correct even on screens other than the briefing.
+      const facilityLabel = doc.getElementById('app-facility');
+      if (facilityLabel) {
+        facilityLabel.textContent = AtcSim.Airports.get(game.career.airport).meta.displayName + ' · Tower';
+      }
+
+      // Persistent state, distinct from careerNarrative's one-shot promoted/retraining/terminated
+      // transition text (which stays on the debrief screen where it already fires) - this is
+      // "what is true about the career right now" rather than "what just happened".
+      const statusNote = doc.getElementById('briefing-status-note');
+      if (statusNote) {
+        if (game.career.retraining) {
+          statusNote.textContent = 'Additional training assigned this shift.';
+        } else if (game.career.careerAtCap) {
+          statusNote.textContent = 'Senior rotation — '
+            + AtcSim.Airports.get(game.career.airport).meta.displayName + '’s toughest traffic, day in, day out.';
+        } else {
+          statusNote.textContent = '';
+        }
+      }
+
+      const startShiftBtn = doc.getElementById('start-shift-btn');
+      if (startShiftBtn) startShiftBtn.hidden = terminated;
+
+      // Applying elsewhere makes no sense once a career is over, or while in the middle of a
+      // sandbox session (sandbox is not a real posting - see js/scenarios/sandbox.js).
+      const jobsBtn = doc.getElementById('jobs-btn');
+      if (jobsBtn) jobsBtn.hidden = terminated || scenario.id === 'sandbox';
+
+      const exitSandboxBtn = doc.getElementById('exit-sandbox-btn');
+      if (exitSandboxBtn) exitSandboxBtn.hidden = scenario.id !== 'sandbox';
     };
 
     // ---- Loop ---------------------------------------------------------------------------------
@@ -217,6 +263,10 @@
     let frameHandle = null;
     let lastTimestamp = 0;
     let hudTimer = 0;
+    // Tracks world.incidents.length so a fresh loss of separation gets exactly one toast - the
+    // only "visual cue beyond log color" this build adds (design doc S9 also asks for audio,
+    // which no part of this game has any infrastructure for).
+    let lastIncidentCount = 0;
 
     // A scenario's durationSeconds (scenarios/schema.js) means one of two things: a fixed
     // time-boxed shift (> 0), or - for tower_intro, and any scenario like it - "run until the
@@ -244,7 +294,7 @@
         game.debriefReport = report;
 
         const outcome = AtcSim.Career.recordShift(game.career, report, scenario, world);
-        game.career = outcome.record;
+        game.career = AtcSim.ShiftPlan.applyAfterShift(outcome.record, scenario, report.outcome);
         game.careerNarrative = outcome.narrative;
         AtcSim.Career.save(root, game.career);
       }
@@ -261,6 +311,12 @@
     function step(stepSeconds) {
       world.step(stepSeconds);
       pipeline.step();
+
+      if (world.incidents.length > lastIncidentCount) {
+        const incident = world.incidents[world.incidents.length - 1];
+        game.hud.toast('Loss of separation — ' + incident.pair.join(' / '), 'error');
+        lastIncidentCount = world.incidents.length;
+      }
 
       // An aircraft can be removed mid-shift (handed off, or done at the gate); do not leave the
       // command bar pointed at something that no longer exists.
@@ -304,6 +360,12 @@
       game.running = false;
       if (frameHandle !== null) root.cancelAnimationFrame(frameHandle);
       frameHandle = null;
+      // boot.js creates a fresh TowerView (and its own ResizeObserver) against the same canvas
+      // on every reboot; without disposing the old one here, each reboot leaked one observer
+      // permanently retaining the previous game's closed-over view/state.
+      if (view) view.dispose();
+      // Same reboot leak, for the HUD's pending toast setTimeout.
+      if (game.hud) game.hud.dispose();
     };
 
     game.beginShift = function beginShift() {
@@ -334,6 +396,33 @@
       game.hud.renderClock();
       game.hud.toast(scale + '× time compression');
       return scale;
+    };
+
+    // ---- Scope zoom -----------------------------------------------------------------------
+
+    function renderZoom() {
+      if (view) game.hud.renderZoom(view.state.zoom);
+    }
+
+    game.zoomIn = function zoomInAction() {
+      if (!view) return null;
+      const zoom = view.zoomIn();
+      renderZoom();
+      return zoom;
+    };
+
+    game.zoomOut = function zoomOutAction() {
+      if (!view) return null;
+      const zoom = view.zoomOut();
+      renderZoom();
+      return zoom;
+    };
+
+    game.resetZoom = function resetZoomAction() {
+      if (!view) return null;
+      const zoom = view.resetZoom();
+      renderZoom();
+      return zoom;
     };
 
     return game;

@@ -77,15 +77,53 @@
       handoffCallRangeFt: 18000
     },
 
+    // ---- Weather (Phase 6: Section 8's "weather events" escalation step) --------------
+    wind: {
+      // Below real demonstrated crosswind limits for the types flying here (roughly 15-20kt),
+      // but high enough that routine light wind never crosses it - only a genuine crosswind
+      // inject does.
+      crosswindPenaltyThresholdKt: 12,
+      // A visible but not crippling runway-occupancy penalty: 30% slower accel/decel through
+      // the takeoff roll and landing rollout while over the threshold.
+      crosswindAccelFactor: 0.7
+    },
+
+    // ---- Separation (Phase 7: Section 9's conflict alerts / loss of separation) --------
+    separation: {
+      // world.aircraft is small (a handful of aircraft per shift), so a check once a second is
+      // about noise/cost hygiene rather than a real performance need - mirrors game.js's own
+      // "five times a second is plenty" precedent for the HUD.
+      checkIntervalSeconds: 1,
+      // Near-miss/alert box: close enough to be worth a controller's attention in this
+      // simplified Tower-only sim (no TRACON separation standards modeled here), loose enough
+      // that traffic worked correctly on separate approaches/departures won't trip it.
+      alertLateralFt: 3000,
+      alertVerticalFt: 500,
+      // Loss-of-separation box, nested well inside the alert box - essentially unreachable
+      // except by an actual controller error (e.g. clearing two aircraft onto conflicting
+      // paths).
+      incidentLateralFt: 1200,
+      incidentVerticalFt: 200
+    },
+
     // ---- Tower view ---------------------------------------------------------------------
-    // World units are feet, x east / y north, origin at the airport reference point. The view
-    // is centred west of the field so that an aircraft on final is on screen for its whole
-    // approach without needing pan or zoom in Phase 1.
+    // World units are feet, x east / y north, origin at the airport reference point. The view is
+    // centred on the field itself (rather than offset toward finals, as Phase 1 had it) now that
+    // zoom is a player control - centring keeps traffic on every side of the field equally
+    // visible, and zooming out is how a wide final or a departure nearing the handoff boundary
+    // comes back on screen instead of a fixed, direction-specific offset.
     view: {
-      centerX: -5000,
+      centerX: 0,
       centerY: 0,
-      widthFt: 30000,
-      labelOffsetPx: 14
+      widthFt: 36000,
+      labelOffsetPx: 14,
+      // Multiplies widthFt's implied scale. 1 = the default framing above; below 1 zooms out
+      // (more feet per screen), above 1 zooms in. minZoom is chosen so zooming out still comfortably
+      // covers a 6nm final and the air/departure handoff boundary (handoffRangeFt); maxZoom is
+      // chosen for close-in ground/local work without the runway spilling off screen.
+      minZoom: 0.4,
+      maxZoom: 3,
+      zoomStep: 1.25
     },
 
     colors: {
@@ -103,6 +141,14 @@
       trail: 'rgba(143, 208, 255, 0.28)',
       label: '#d6e2f0',
       labelSelected: '#ffc857'
+    },
+
+    // ---- Career persistence -------------------------------------------------------------
+    career: {
+      // Shared by career/record.js (shift `history`) and career/shiftPlan.js (`airportsWorked`) -
+      // one shift roughly every few minutes of play, so 20 is a few sessions' worth without the
+      // saved JSON growing unbounded.
+      historyLimit: 20
     },
 
     storageKey: 'atc_sim:save:v1',
