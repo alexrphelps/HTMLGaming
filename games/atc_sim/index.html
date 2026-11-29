@@ -17,13 +17,18 @@
             <div class="app-clock">
                 <span class="clock-value" id="sim-clock">09:12:00</span>
                 <span class="clock-scale" id="clock-scale">2&times;</span>
+                <button type="button" class="chrome-btn atis-btn" id="atis-runway-btn" title="Cycle active runway (updates ATIS)">ATIS A &middot; RWY 09</button>
             </div>
             <div class="app-actions">
                 <button type="button" class="chrome-btn" id="pause-btn">Pause <kbd>Space</kbd></button>
                 <button type="button" class="chrome-btn" id="speed-btn">Speed <kbd>S</kbd></button>
+                <button type="button" class="chrome-btn" id="audio-btn" title="Toggle control room sound effects">Audio: On</button>
+                <button type="button" class="chrome-btn" id="voice-btn" title="Toggle Web Speech pilot voices">Voice: Off</button>
+                <button type="button" class="chrome-btn" id="ops-deck-btn" hidden>Ops Deck</button>
                 <button type="button" class="chrome-btn" id="help-btn">Commands <kbd>?</kbd></button>
                 <button type="button" class="chrome-btn" id="tutorial-btn">Tutorial</button>
                 <button type="button" class="chrome-btn" id="sandbox-btn">Sandbox</button>
+                <button type="button" class="chrome-btn" id="editor-btn">Editor</button>
             </div>
         </header>
 
@@ -83,10 +88,22 @@
                 <aside class="side-panel">
                     <h2 class="panel-heading">Flight strips</h2>
                     <div class="strip-board" id="strip-board"></div>
+                    <h2 class="panel-heading" id="sequence-heading" hidden>Arrival sequence</h2>
+                    <div class="sequence-panel" id="sequence-panel" hidden></div>
                     <h2 class="panel-heading">Selected</h2>
                     <div class="selected-panel" id="selected-panel"></div>
                     <h2 class="panel-heading">Read-back review</h2>
                     <div class="readback-panel" id="readback-panel"></div>
+                    <div class="ops-deck-panel" id="ops-deck-panel" hidden>
+                        <h2 class="panel-heading">Watch Supervisor Ops Deck</h2>
+                        <div class="ops-positions" id="ops-positions-list"></div>
+                        <div class="ops-tmi-bar">
+                            <button type="button" class="chrome-btn" data-ops-action="mit">Issue MIT +20s</button>
+                            <button type="button" class="chrome-btn" data-ops-action="groundStop">Ground Stop</button>
+                        </div>
+                        <p class="panel-hint" id="ops-tmi-status"></p>
+                        <div class="ops-staff" id="ops-staff-list"></div>
+                    </div>
                 </aside>
             </div>
 
@@ -132,13 +149,38 @@
         <section class="screen" id="incident-screen" data-screen="incident">
             <div class="briefing-card">
                 <p class="briefing-eyebrow">Incident review</p>
-                <h1 class="briefing-title">Loss of separation</h1>
+                <h1 class="briefing-title">Safety incident &amp; visual replay</h1>
+
+                <div class="replay-box" id="incident-replay-box" hidden>
+                    <canvas id="incident-replay-canvas" width="640" height="240"></canvas>
+                    <div class="replay-controls">
+                        <button type="button" class="chrome-btn" id="replay-play-btn">Play</button>
+                        <input type="range" id="replay-scrubber" min="0" max="0" value="0">
+                        <span class="replay-time" id="replay-time">00:00</span>
+                    </div>
+                </div>
 
                 <div class="selected-panel" id="incident-timeline"></div>
 
                 <div class="briefing-actions">
                     <button type="button" class="primary-btn" id="incident-close-btn">Back to debrief</button>
                 </div>
+            </div>
+        </section>
+
+        <section class="screen" id="discipline-screen" data-screen="discipline">
+            <div class="briefing-card">
+                <p class="briefing-eyebrow">Academy complete</p>
+                <h1 class="briefing-title">Choose your position</h1>
+                <p class="briefing-summary">
+                    Basic training is behind you. What you pick here decides what you actually do
+                    on shift for the rest of your career - the three positions are different jobs,
+                    not difficulty settings.
+                </p>
+
+                <div class="job-board" id="discipline-list"></div>
+
+                <p class="briefing-text" id="discipline-note"></p>
             </div>
         </section>
 
@@ -165,17 +207,35 @@
                 <p class="briefing-eyebrow">Free practice</p>
                 <h1 class="briefing-title">Sandbox</h1>
                 <p class="briefing-summary">
-                    Fly Ridgeport Tower however you like. Nothing here counts toward your career.
+                    Practice at any facility or discipline with custom weather, complications, and traffic waves. Nothing here counts toward your career.
                 </p>
 
                 <div class="sandbox-form">
+                    <label class="sandbox-field">
+                        Discipline
+                        <select id="sandbox-discipline">
+                            <option value="tower" selected>Tower</option>
+                            <option value="tracon">Approach (TRACON)</option>
+                            <option value="enroute">En Route (Center)</option>
+                        </select>
+                    </label>
+                    <label class="sandbox-field">
+                        Facility
+                        <select id="sandbox-airport">
+                            <option value="RDG" selected>Ridgeport Regional (RDG)</option>
+                            <option value="CDR">Cedar Fork Muni (CDR)</option>
+                            <option value="DSV">Desert Valley Regional (DSV)</option>
+                            <option value="HBV">Harborview International (HBV)</option>
+                            <option value="MMT">Meridian Metro (MMT)</option>
+                        </select>
+                    </label>
                     <label class="sandbox-field">
                         Wind direction
                         <input type="number" id="sandbox-wind-direction" min="0" max="360" step="10" value="90">
                     </label>
                     <label class="sandbox-field">
                         Wind speed (kt)
-                        <input type="number" id="sandbox-wind-speed" min="0" max="40" step="1" value="8">
+                        <input type="number" id="sandbox-wind-speed" min="0" max="60" step="1" value="8">
                     </label>
                     <label class="sandbox-field">
                         Traffic density
@@ -183,13 +243,68 @@
                             <option value="light">Light</option>
                             <option value="normal" selected>Normal</option>
                             <option value="busy">Busy</option>
+                            <option value="rush">Peak Rush (Procedural)</option>
                         </select>
+                    </label>
+                    <label class="sandbox-field">
+                        Read-back error rate (%)
+                        <input type="number" id="sandbox-error-rate" min="0" max="50" step="5" value="15">
+                    </label>
+                    <label class="sandbox-field sandbox-check">
+                        <input type="checkbox" id="sandbox-storms"> Convective Storms
+                    </label>
+                    <label class="sandbox-field sandbox-check">
+                        <input type="checkbox" id="sandbox-emergencies"> Random Emergency (7700)
+                    </label>
+                    <label class="sandbox-field sandbox-check">
+                        <input type="checkbox" id="sandbox-supervisor"> Supervisor Ops Deck
                     </label>
                 </div>
 
                 <div class="briefing-actions">
                     <button type="button" class="primary-btn" id="sandbox-launch-btn">Launch sandbox</button>
                     <button type="button" class="chrome-btn" id="sandbox-cancel-btn">Cancel</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="screen" id="editor-screen" data-screen="editor">
+            <div class="briefing-card">
+                <p class="briefing-eyebrow">Community &amp; custom shifts</p>
+                <h1 class="briefing-title">Scenario Editor</h1>
+                <p class="briefing-summary">
+                    Generate a template, edit traffic/injects/weather as shareable JSON, validate, and test-fly immediately.
+                </p>
+
+                <div class="sandbox-form">
+                    <label class="sandbox-field">
+                        Template discipline
+                        <select id="editor-discipline">
+                            <option value="tower" selected>Tower</option>
+                            <option value="tracon">Approach (TRACON)</option>
+                            <option value="enroute">En Route (Center)</option>
+                        </select>
+                    </label>
+                    <label class="sandbox-field">
+                        Template airport
+                        <select id="editor-airport">
+                            <option value="RDG" selected>RDG</option>
+                            <option value="CDR">CDR</option>
+                            <option value="DSV">DSV</option>
+                            <option value="HBV">HBV</option>
+                            <option value="MMT">MMT</option>
+                        </select>
+                    </label>
+                </div>
+
+                <p class="briefing-eyebrow" id="editor-status"></p>
+                <textarea class="editor-json" id="editor-json" rows="14" spellcheck="false"></textarea>
+
+                <div class="briefing-actions">
+                    <button type="button" class="primary-btn" id="editor-launch-btn">Test-fly scenario</button>
+                    <button type="button" class="chrome-btn" id="editor-template-btn">Load template</button>
+                    <button type="button" class="chrome-btn" id="editor-validate-btn">Validate JSON</button>
+                    <button type="button" class="chrome-btn" id="editor-close-btn">Cancel</button>
                 </div>
             </div>
         </section>
@@ -235,9 +350,16 @@
     <script src="js/core/eventLog.js"></script>
     <script src="js/data/aircraftTypes.js"></script>
     <script src="js/data/airports.js"></script>
+    <script src="js/data/airspace.js"></script>
     <script src="js/sim/aircraft.js"></script>
+    <script src="js/sim/groundTraffic.js"></script>
+    <script src="js/sim/conflictProbe.js"></script>
     <script src="js/sim/separation.js"></script>
+    <script src="js/sim/sequencing.js"></script>
+    <script src="js/sim/replay.js"></script>
+    <script src="js/sim/supervisor.js"></script>
     <script src="js/sim/world.js"></script>
+    <script src="js/audio/soundEngine.js"></script>
     <script src="js/commands/vocabulary.js"></script>
     <script src="js/commands/parser.js"></script>
     <script src="js/commands/pipeline.js"></script>
@@ -279,16 +401,34 @@
     <script src="js/scenarios/mmt_tower_mgr_1.js"></script>
     <script src="js/scenarios/mmt_tower_mgr_2.js"></script>
     <script src="js/scenarios/mmt_tower_mgr_3.js"></script>
+    <script src="js/scenarios/rdg_tracon_dev_1.js"></script>
+    <script src="js/scenarios/rdg_tracon_dev_2.js"></script>
+    <script src="js/scenarios/rdg_tracon_dev_3.js"></script>
+    <script src="js/scenarios/rdg_tracon_cpc_1.js"></script>
+    <script src="js/scenarios/rdg_tracon_cpc_2.js"></script>
+    <script src="js/scenarios/rdg_tracon_cpc_3.js"></script>
+    <script src="js/scenarios/rdg_tracon_cpc_4.js"></script>
+    <script src="js/scenarios/rdg_enroute_dev_1.js"></script>
+    <script src="js/scenarios/rdg_enroute_dev_2.js"></script>
+    <script src="js/scenarios/rdg_enroute_dev_3.js"></script>
+    <script src="js/scenarios/rdg_enroute_cpc_1.js"></script>
+    <script src="js/scenarios/rdg_enroute_cpc_2.js"></script>
+    <script src="js/scenarios/rdg_enroute_cpc_3.js"></script>
     <script src="js/scenarios/sandbox.js"></script>
     <script src="js/scoring/evaluation.js"></script>
     <script src="js/career/record.js"></script>
     <script src="js/career/shiftPlan.js"></script>
+    <script src="js/render/scopeBase.js"></script>
     <script src="js/render/towerView.js"></script>
+    <script src="js/render/radarView.js"></script>
     <script src="js/ui/hud.js"></script>
     <script src="js/ui/commandBar.js"></script>
     <script src="js/ui/debrief.js"></script>
     <script src="js/ui/incidentReview.js"></script>
     <script src="js/ui/jobBoard.js"></script>
+    <script src="js/ui/disciplineSelect.js"></script>
+    <script src="js/ui/opsDeck.js"></script>
+    <script src="js/ui/scenarioEditor.js"></script>
     <script src="js/input.js"></script>
     <script src="js/game.js"></script>
     <script src="js/tutorial/steps.js"></script>

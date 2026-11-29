@@ -47,6 +47,11 @@
     }
   }
 
+  function markConflict(a, b, severity) {
+    if (a.conflict !== 'incident') a.conflict = severity;
+    if (b.conflict !== 'incident') b.conflict = severity;
+  }
+
   // Scans every airborne pair once. Callers (world.js's step()) are expected to gate this behind
   // config.separation.checkIntervalSeconds rather than calling it every physics tick.
   function check(world) {
@@ -55,6 +60,12 @@
     const airborne = world.aircraft.filter(AtcSim.Aircraft.isAirborne);
 
     const seenThisPass = {};
+
+    // Cleared and re-stamped every pass, so a pair that separates loses the flag on the very next
+    // tick rather than staying flagged forever. Purely a rendering hint - the alert itself is
+    // still the event log entry below - but it is what lets either scope colour a conflicting
+    // pair rather than leaving the warning to the comms log alone (design doc S9).
+    world.aircraft.forEach(item => { item.conflict = null; });
 
     for (let i = 0; i < airborne.length; i += 1) {
       for (let j = i + 1; j < airborne.length; j += 1) {
@@ -68,11 +79,25 @@
 
         const episode = state[key] || { alerted: false, incidentLogged: false };
 
-        const inIncidentBox = lateralFt < config.incidentLateralFt && verticalFt < config.incidentVerticalFt;
-        const inAlertBox = lateralFt < config.alertLateralFt && verticalFt < config.alertVerticalFt;
+        // In radar disciplines (TRACON / En Route), enforce wake-turbulence horizontal minima
+        // when one aircraft is trailing another heavy/super on a similar track.
+        const effectiveIncidentLat = AtcSim.ConflictProbe
+          ? AtcSim.ConflictProbe.requiredLateralFt(a, b, world)
+          : config.incidentLateralFt;
+        const effectiveAlertLat = effectiveIncidentLat > config.incidentLateralFt
+          ? Math.max(config.alertLateralFt, effectiveIncidentLat + Geo.nmToFt(1))
+          : config.alertLateralFt;
+
+        const inIncidentBox = lateralFt < effectiveIncidentLat && verticalFt < config.incidentVerticalFt;
+        const inAlertBox = lateralFt < effectiveAlertLat && verticalFt < config.alertVerticalFt;
         // The episode clears once the pair separates back out past a margin on the alert box,
         // so a pair sitting right on the boundary cannot flap in and out and spam alerts.
-        const clearedOut = lateralFt > config.alertLateralFt * 1.2 || verticalFt > config.alertVerticalFt * 1.2;
+        const clearedOut = lateralFt > effectiveAlertLat * 1.2 || verticalFt > config.alertVerticalFt * 1.2;
+
+        // Worst severity wins: an aircraft in an incident with one target and merely in alert
+        // range of another stays flagged as an incident.
+        if (inIncidentBox) markConflict(a, b, 'incident');
+        else if (inAlertBox) markConflict(a, b, 'alert');
 
         if (inIncidentBox && !episode.incidentLogged) {
           logAlert(world, a, b, 'incident', lateralFt, verticalFt);

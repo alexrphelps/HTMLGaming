@@ -11,8 +11,28 @@
   // about what may be said belongs in commands/, anything about pixels belongs in render/. That
   // separation is what should let a later phase be picked up without reading this file.
 
+  // Which view a discipline gets. Resolved lazily inside createGame so a view's position in
+  // index.html's script list relative to this file doesn't matter.
+  function viewsByDiscipline() {
+    return { tower: AtcSim.TowerView, tracon: AtcSim.RadarView, enroute: AtcSim.RadarView };
+  }
+
+  // What the player's position is called, in the app bar and in the handover line at the top of
+  // every shift.
+  const POSITION_LABELS = { tower: 'Tower', tracon: 'Approach', enroute: 'Center' };
+  const POSITION_HANDOVER = { tower: 'the tower', tracon: 'the approach', enroute: 'the sector' };
+
+  function positionLabel(discipline) {
+    return POSITION_LABELS[discipline] || POSITION_LABELS.tower;
+  }
+
+  function positionHandover(discipline) {
+    return POSITION_HANDOVER[discipline] || POSITION_HANDOVER.tower;
+  }
+
   function createGame(doc, options) {
     const settings = options || {};
+    const VIEWS = viewsByDiscipline();
 
     // ---- Scenario ------------------------------------------------------------------------
 
@@ -46,7 +66,12 @@
     const pipeline = AtcSim.Pipeline.create(world, { careerTier: career.tier });
 
     const canvas = doc.getElementById('scope-canvas');
-    const view = canvas ? AtcSim.TowerView.create(canvas, world) : null;
+    // The scenario, not the career record, chooses the view: the sandbox and the tests both need
+    // to open a scope without a career, and a scenario always knows what discipline it is. Every
+    // view exposes the same interface (see render/scopeBase.js), so nothing downstream of this
+    // line - selection, zoom, resize, dispose - has to know which one it got.
+    const viewFactory = VIEWS[world.discipline] || AtcSim.TowerView;
+    const view = canvas && viewFactory ? viewFactory.create(canvas, world) : null;
 
     const game = {
       doc,
@@ -101,7 +126,15 @@
     game.debrief = AtcSim.Debrief.create(doc, game);
     game.incidentReview = AtcSim.IncidentReview.create(doc, game);
     game.jobBoard = AtcSim.JobBoard.create(doc, game);
-    onLogEntry = entry => game.hud.appendLogEntry(entry);
+    game.disciplineSelect = AtcSim.DisciplineSelect.create(doc, game);
+    game.supervisor = AtcSim.Supervisor ? AtcSim.Supervisor.create(world, pipeline) : null;
+    game.opsDeck = AtcSim.OpsDeck ? AtcSim.OpsDeck.create(doc, game) : null;
+    game.scenarioEditor = AtcSim.ScenarioEditor ? AtcSim.ScenarioEditor.create(doc, game) : null;
+    game.audio = AtcSim.Audio ? AtcSim.Audio.create(root) : null;
+    onLogEntry = entry => {
+      game.hud.appendLogEntry(entry);
+      if (game.audio) game.audio.onLogEntry(entry);
+    };
     if (view) game.hud.renderZoom(view.state.zoom);
 
     // ---- Selection ---------------------------------------------------------------------------
@@ -156,12 +189,34 @@
     };
 
     game.issueTyped = function issueTyped(text) {
+      const chain = AtcSim.Parser.parseChain
+        ? AtcSim.Parser.parseChain(text, world, game.selected())
+        : null;
+      if (chain && !chain.ok) {
+        game.hud.toast(chain.error, 'error');
+        return chain;
+      }
+      if (chain && chain.commands.length > 1) {
+        if (chain.aircraft.id !== game.selectedId) game.select(chain.aircraft);
+        let last = null;
+        for (let i = 0; i < chain.commands.length; i += 1) {
+          const item = chain.commands[i];
+          last = game.issue({
+            aircraft: item.aircraft,
+            instruction: item.instruction,
+            args: item.args,
+            source: 'typed'
+          });
+          if (!last.ok) return last;
+        }
+        return last;
+      }
+
       const parsed = AtcSim.Parser.parse(text, world, game.selected());
       if (!parsed.ok) {
         game.hud.toast(parsed.error, 'error');
         return parsed;
       }
-      // Typing a callsign is also a way of selecting that aircraft.
       if (parsed.aircraft.id !== game.selectedId) game.select(parsed.aircraft);
       return game.issue({
         aircraft: parsed.aircraft,
@@ -228,7 +283,8 @@
       // career's current posting so it stays correct even on screens other than the briefing.
       const facilityLabel = doc.getElementById('app-facility');
       if (facilityLabel) {
-        facilityLabel.textContent = AtcSim.Airports.get(game.career.airport).meta.displayName + ' · Tower';
+        facilityLabel.textContent = AtcSim.Airports.get(game.career.airport).meta.displayName
+          + ' · ' + positionLabel(game.career.discipline || world.discipline);
       }
 
       // Persistent state, distinct from careerNarrative's one-shot promoted/retraining/terminated
@@ -311,11 +367,16 @@
     function step(stepSeconds) {
       world.step(stepSeconds);
       pipeline.step();
+      if (game.supervisor) game.supervisor.step(stepSeconds);
 
       if (world.incidents.length > lastIncidentCount) {
         const incident = world.incidents[world.incidents.length - 1];
-        game.hud.toast('Loss of separation — ' + incident.pair.join(' / '), 'error');
+        const title = incident.kind === 'incursion' ? 'Runway incursion' : 'Loss of separation';
+        game.hud.toast(title + ' — ' + incident.pair.join(' / '), 'error');
         lastIncidentCount = world.incidents.length;
+      }
+      if (game.audio && world.predictedConflicts && world.predictedConflicts.length > 0) {
+        game.audio.playConflictAlert();
       }
 
       // An aircraft can be removed mid-shift (handed off, or done at the gate); do not leave the
@@ -344,6 +405,7 @@
         hudTimer = 0;
         game.hud.update();
         game.commandBar.render(false);
+        if (game.opsDeck) game.opsDeck.render();
       }
 
       frameHandle = root.requestAnimationFrame(frame);
@@ -366,16 +428,18 @@
       if (view) view.dispose();
       // Same reboot leak, for the HUD's pending toast setTimeout.
       if (game.hud) game.hud.dispose();
+      if (game.audio) game.audio.dispose();
     };
 
     game.beginShift = function beginShift() {
       game.showScreen('play');
       game.hud.clearLog();
-      eventLog.push(EventLog.KIND.SCENARIO, 'Position relieved — you have the tower.', {
+      eventLog.push(EventLog.KIND.SCENARIO, 'Position relieved — you have ' + positionHandover(world.discipline) + '.', {
         scenario: scenario ? scenario.id : null
       });
       game.hud.update();
       game.commandBar.render(true);
+      if (game.opsDeck) game.opsDeck.render();
       game.start();
       emit('beginShift');
     };
@@ -398,6 +462,20 @@
       return scale;
     };
 
+    game.cycleActiveRunway = function cycleActiveRunway() {
+      if (world.discipline === 'enroute') return null;
+      const ids = AtcSim.Airports.runwayEndIds(world.airport);
+      if (ids.length < 2) return null;
+      const idx = ids.indexOf(world.activeRunway);
+      const next = ids[(idx + 1) % ids.length];
+      const res = world.switchActiveRunway(next);
+      if (res.ok) {
+        game.hud.renderClock();
+        game.hud.toast('ATIS ' + res.atisCode + ' — Active runway ' + res.activeRunway, 'ok');
+      }
+      return res;
+    };
+
     // ---- Scope zoom -----------------------------------------------------------------------
 
     function renderZoom() {
@@ -416,6 +494,20 @@
       const zoom = view.zoomOut();
       renderZoom();
       return zoom;
+    };
+
+    game.toggleAudio = function toggleAudio() {
+      if (!game.audio) return false;
+      const on = game.audio.toggle();
+      game.hud.toast(on ? 'Control room audio ON' : 'Control room audio MUTED');
+      return on;
+    };
+
+    game.toggleVoice = function toggleVoice() {
+      if (!game.audio) return false;
+      const on = game.audio.toggleVoice();
+      game.hud.toast(on ? 'Pilot speech synthesis ON' : 'Pilot speech synthesis OFF');
+      return on;
     };
 
     game.resetZoom = function resetZoomAction() {

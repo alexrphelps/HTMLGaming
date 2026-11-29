@@ -26,11 +26,26 @@
     const input = AtcSim.Input.wireControls(doc, game, tutorial);
 
     game.renderBriefing();
-    game.showScreen('briefing');
+    // A career that has finished the Academy but not yet picked a position stops here (design
+    // doc S3) - currentScenarioId() has still resolved to a real shift behind this screen, it
+    // just never gets started until the choice is made.
+    if (AtcSim.ShiftPlan.needsDisciplineChoice(game.career)) {
+      game.disciplineSelect.render();
+      game.showScreen('discipline');
+    } else {
+      game.showScreen('briefing');
+    }
+
     // First-time players are walked through the interface before anything gets busy (design doc
     // S4 Stage A); returning players (or anyone re-entering via Sandbox) get a "Tutorial" button
     // instead of being nagged again.
-    if (!tutorial.hasCompleted()) tutorial.start();
+    //
+    // Gated to tower scenarios: Guided Tutorial Mode is written against the tower cab (it points
+    // at the strip board, the taxi commands, the runway) and would be actively misleading over a
+    // radar scope. Anyone working approach has already seen it during the Academy, which is a
+    // tower scenario.
+    const isTower = !game.scenario || game.scenario.discipline === 'tower';
+    if (isTower && !tutorial.hasCompleted()) tutorial.start();
 
     // Exposed for console poking, the way the other games in this hub do it - and so the next
     // boot() call can find and dispose them.

@@ -20,8 +20,15 @@
     ['readbacksMissed', 'Read-backs missed'],
     ['rejections', 'Rejected instructions'],
     ['goArounds', 'Go-arounds'],
-    ['handoffsCompleted', 'Handoffs completed'],
+    ['handoffsCompleted', 'Departure / Center handoffs'],
+    ['handoffsToTower', 'Approaches handed to tower', true],
+    ['missedTowerHandoffs', 'Missed tower handoffs', true],
+    ['tightSpacings', 'Tight in-trail merges', true],
+    ['looseSpacings', 'Loose in-trail gaps', true],
     ['arrivalsLanded', 'Arrivals landed'],
+    ['weatherPenetrations', 'Weather penetrations', true],
+    ['runwayIncursions', 'Runway incursions', true],
+    ['groundConflicts', 'Ground conflicts', true],
     ['nearMisses', 'Near-miss alerts'],
     ['lossesOfSeparation', 'Losses of separation']
   ];
@@ -71,12 +78,15 @@
       if (elements.metrics && game.hud) {
         elements.metrics.innerHTML = '';
         METRIC_LABELS.forEach(pair => {
-          elements.metrics.appendChild(game.hud.row(pair[1], String(report.metrics[pair[0]])));
+          const val = report.metrics[pair[0]];
+          if (pair[2] && !val) return;
+          elements.metrics.appendChild(game.hud.row(pair[1], String(val || 0)));
         });
       }
 
       if (elements.reviewIncidentBtn) {
-        elements.reviewIncidentBtn.hidden = !(report.metrics && report.metrics.lossesOfSeparation > 0);
+        const hasIncidents = !!(report.metrics && (report.metrics.lossesOfSeparation > 0 || report.metrics.runwayIncursions > 0));
+        elements.reviewIncidentBtn.hidden = !hasIncidents;
       }
 
       renderCareer();

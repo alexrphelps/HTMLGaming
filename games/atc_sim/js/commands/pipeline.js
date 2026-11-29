@@ -30,43 +30,98 @@
     REJECTED: 'rejected'            // instruction was not legal for the aircraft
   };
 
-  // Plausible mis-hearings. Dormant in Phase 1 (rate 0) but implemented and tested now so the
-  // Academy has something real to switch on. Each corruption is the kind of error a pilot
-  // actually makes - a transposed digit, the wrong thousand, the parallel runway - not noise.
+  // Plausible mis-hearings, one entry per argument type. Each corruption is the kind of error a
+  // pilot actually makes - a transposed digit, the wrong thousand, the parallel runway - not
+  // noise. Returning null (or a value equal to the original) means "nothing plausible to
+  // mis-hear here", and the cascade moves on to the next field.
+  //
+  // Ordered, deliberately, rather than iterating whatever key order an args object happens to
+  // have: for a multi-field instruction this decides which field the pilot gets wrong, and that
+  // should be a design decision, not an artefact. This is the second of the two tables that gate
+  // a new argument type (commands/parser.js's ARG_PARSERS is the first) - a type missing from
+  // here never produces a wrong read-back at all, quietly switching off the game's core mechanic
+  // for every instruction that uses it.
+  const CORRUPTORS = [
+    {
+      field: 'heading',
+      corrupt(value, rng) {
+        const deltas = [10, -10, 100, -100, 30];
+        return AtcSim.Geo.normalizeHeading(value + rng.pick(deltas));
+      }
+    },
+    {
+      field: 'altitude',
+      corrupt(value, rng) {
+        const deltas = [1000, -1000, 2000];
+        return Math.max(1000, value + rng.pick(deltas));
+      }
+    },
+    {
+      field: 'runway',
+      corrupt(value, rng, world) {
+        let ids = Airports.runwayEndIds(world.airport);
+        if (world.airspace && AtcSim.Airspace) {
+          const byId = AtcSim.Airspace.index(world.airspace).airportsById;
+          const all = [];
+          Object.keys(byId).forEach(airportId => {
+            byId[airportId].runways.forEach(runway => {
+              runway.ends.forEach(end => {
+                if (all.indexOf(end.id) === -1) all.push(end.id);
+              });
+            });
+          });
+          if (all.length > 0) ids = all;
+        }
+        const others = ids.filter(id => id !== value);
+        return others.length > 0 ? rng.pick(others) : null;
+      }
+    },
+    {
+      field: 'node',
+      corrupt(value, rng, world) {
+        const others = world.airport.nodes
+          .filter(node => node.kind === 'holdShort' && node.id !== value)
+          .map(node => node.id);
+        return others.length > 0 ? rng.pick(others) : null;
+      }
+    },
+    {
+      field: 'speed',
+      corrupt(value, rng) {
+        // The classic: "two four zero" heard as "two two zero". Twenty knots is enough to wreck
+        // a merge and small enough that the read-back still sounds plausible.
+        return Math.max(80, value + rng.pick([20, -20, 10, -10]));
+      }
+    },
+    {
+      field: 'fix',
+      corrupt(value, rng, world) {
+        if (!world.airspace) return null;
+        const others = AtcSim.Airspace.fixIds(world.airspace).filter(id => id !== value);
+        return others.length > 0 ? rng.pick(others) : null;
+      }
+    },
+    {
+      field: 'signal',
+      corrupt() {
+        // Light gun signals have no verbal read-back to mis-hear.
+        return null;
+      }
+    }
+  ];
+
   function corruptArgs(instruction, args, rng, world) {
     const corrupted = Object.assign({}, args);
 
-    if (corrupted.heading !== undefined) {
-      const deltas = [10, -10, 100, -100, 30];
-      corrupted.heading = AtcSim.Geo.normalizeHeading(
-        corrupted.heading + rng.pick(deltas)
-      );
-      return { args: corrupted, field: 'heading' };
-    }
+    for (let i = 0; i < CORRUPTORS.length; i += 1) {
+      const corruptor = CORRUPTORS[i];
+      const value = corrupted[corruptor.field];
+      if (value === undefined) continue;
 
-    if (corrupted.altitude !== undefined) {
-      const deltas = [1000, -1000, 2000];
-      corrupted.altitude = Math.max(1000, corrupted.altitude + rng.pick(deltas));
-      return { args: corrupted, field: 'altitude' };
-    }
-
-    if (corrupted.runway !== undefined) {
-      const others = Airports.runwayEndIds(world.airport)
-        .filter(id => id !== corrupted.runway);
-      if (others.length > 0) {
-        corrupted.runway = rng.pick(others);
-        return { args: corrupted, field: 'runway' };
-      }
-    }
-
-    if (corrupted.node !== undefined) {
-      const others = world.airport.nodes
-        .filter(node => node.kind === 'holdShort' && node.id !== corrupted.node)
-        .map(node => node.id);
-      if (others.length > 0) {
-        corrupted.node = rng.pick(others);
-        return { args: corrupted, field: 'node' };
-      }
+      const replacement = corruptor.corrupt(value, rng, world);
+      if (replacement === null || replacement === undefined) continue;
+      corrupted[corruptor.field] = replacement;
+      return { args: corrupted, field: corruptor.field };
     }
 
     // Nothing corruptible on this instruction (LUAW, CTO and friends carry no arguments).
@@ -77,6 +132,7 @@
     const settings = options || {};
     const transmissions = [];
     let nextId = 1;
+    let channelBusyUntil = 0;
     // The Developmental tier's soft safety net (design doc S7): a "trainer" flags a wrong
     // read-back before it takes effect, gradually removed as the player is promoted past
     // Developmental. Purely a heads-up NOTE - it never auto-corrects or blocks anything, the
@@ -123,6 +179,27 @@
         return { ok: false, error: 'Nothing to transmit.' };
       }
 
+      if (!Vocabulary.inDiscipline(instruction, world)) {
+        return {
+          ok: false,
+          error: '"' + instruction.label + '" is not used at this position.'
+        };
+      }
+
+      if (aircraft.nordo && config().strictNordo && instruction.id !== 'lightGun') {
+        world.log(EventLog.KIND.REJECTION,
+          aircraft.callsign + ' did not respond — NORDO (squawk 7600).', {
+            callsign: aircraft.callsign, instruction: instruction.id, reason: 'nordo'
+          });
+        return {
+          ok: false,
+          error: aircraft.callsign + ' is NORDO (squawk 7600) — no radio reception.',
+          hint: world.discipline === 'tower'
+            ? 'Use Light Gun signals (LG GREEN / FLASH / RED).'
+            : 'Vector surrounding traffic clear of its route.'
+        };
+      }
+
       const args = Vocabulary.resolveArgs(instruction, aircraft, world, request.args || {});
 
       // Legality is checked at issue time so the player gets an immediate "you cannot say that
@@ -146,6 +223,15 @@
       const congestionMultiplier = (congestion && world.simTime < congestion.until)
         ? congestion.multiplier : 1;
 
+      const delay = config().transmitDelaySeconds * congestionMultiplier;
+      const startAt = config().halfDuplex
+        ? Math.max(world.simTime, channelBusyUntil)
+        : world.simTime;
+      const readyAt = startAt + delay;
+      if (config().halfDuplex && !aircraft.nordo) {
+        channelBusyUntil = readyAt;
+      }
+
       const controllerText = instruction.format(aircraft, args, world);
       const transmission = {
         id: nextId,
@@ -161,7 +247,10 @@
         controllerText,
         stage: STAGE.TRANSMITTING,
         issuedAt: world.simTime,
-        readyAt: world.simTime + config().transmitDelaySeconds * congestionMultiplier,
+        transmitStartAt: startAt,
+        readyAt,
+        reviewStartedAt: null,
+        reviewDeadline: null,
         source: request.source || 'button'
       };
       nextId += 1;
@@ -218,6 +307,11 @@
       transmission.corruptedField = corruption ? corruption.field : null;
       transmission.readbackText = transmission.instruction.readback(aircraft, readbackArgs, world);
       transmission.stage = STAGE.AWAITING_REVIEW;
+      transmission.reviewStartedAt = world.simTime;
+      const reviewWindow = Number(config().reviewWindowSeconds) || 0;
+      transmission.reviewDeadline = (!config().autoAcknowledge && reviewWindow > 0)
+        ? world.simTime + reviewWindow
+        : null;
 
       world.log(EventLog.KIND.READBACK, transmission.readbackText, {
         callsign: transmission.callsign,
@@ -335,8 +429,18 @@
         const transmission = transmissions[i];
         if (transmission.stage === STAGE.TRANSMITTING && world.simTime >= transmission.readyAt) {
           produceReadback(transmission);
+        } else if (
+          transmission.stage === STAGE.AWAITING_REVIEW
+          && transmission.reviewDeadline !== null
+          && world.simTime >= transmission.reviewDeadline
+        ) {
+          accept(transmission.id);
         }
       }
+    }
+
+    function isChannelBusy() {
+      return !!config().halfDuplex && world.simTime < channelBusyUntil;
     }
 
     function pending() {
@@ -356,9 +460,12 @@
       pending,
       history,
       corruptArgs,
+      isChannelBusy,
+      get channelBusyUntil() { return channelBusyUntil; },
       get length() { return transmissions.length; }
     };
   }
 
-  AtcSim.Pipeline = { create: createPipeline, STAGE, corruptArgs };
+  // CORRUPTORS is exposed so a test can assert it covers every spec.type the vocabulary declares.
+  AtcSim.Pipeline = { create: createPipeline, STAGE, corruptArgs, CORRUPTORS };
 })(typeof window !== 'undefined' ? window : globalThis);

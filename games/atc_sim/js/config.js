@@ -25,9 +25,41 @@
     // machinery the Academy needs (Phase 2) is already in place and already under test.
     comms: {
       transmitDelaySeconds: 1.1,   // controller transmission -> pilot readback
-      readbackErrorRate: 0,        // Phase 2 raises this to introduce wrong read-backs
-      autoAcknowledge: true,       // Phase 2 sets false and hands review to the player
+      readbackErrorRate: 0,        // Academy baseline; career tiers override via tierCommsProfiles
+      autoAcknowledge: true,       // Academy baseline; career tiers use timed hear-back review
+      reviewWindowSeconds: 0,      // >0: auto-executes pending readback after window unless challenged
+      halfDuplex: false,           // true: single-channel radio queue (one transmission at a time)
       logLimit: 80
+    },
+
+    // Progressive comms realism by career tier (merged onto comms before scenario overrides).
+    // Academy stays immediate/error-free for onboarding & baseline tests; live career shifts
+    // progressively layer in read-back errors, timed hear-back windows, and half-duplex radio.
+    tierCommsProfiles: {
+      developmental: {
+        readbackErrorRate: 0.12,
+        autoAcknowledge: false,
+        reviewWindowSeconds: 7,
+        halfDuplex: true
+      },
+      cpc: {
+        readbackErrorRate: 0.18,
+        autoAcknowledge: false,
+        reviewWindowSeconds: 5.5,
+        halfDuplex: true
+      },
+      supervisor: {
+        readbackErrorRate: 0.22,
+        autoAcknowledge: false,
+        reviewWindowSeconds: 5,
+        halfDuplex: true
+      },
+      manager: {
+        readbackErrorRate: 0.22,
+        autoAcknowledge: false,
+        reviewWindowSeconds: 5,
+        halfDuplex: true
+      }
     },
 
     // ---- Ground movement --------------------------------------------------------------
@@ -74,7 +106,8 @@
       // Range at which the `handoff` instruction becomes available - comfortably inside
       // handoffRangeFt, so there is a real window to issue it before the outer bound retires
       // the aircraft anyway.
-      handoffCallRangeFt: 18000
+      handoffCallRangeFt: 18000,
+      windAloftEnabled: false
     },
 
     // ---- Weather (Phase 6: Section 8's "weather events" escalation step) --------------
@@ -126,6 +159,112 @@
       zoomStep: 1.25
     },
 
+    // ---- Per-discipline overrides ---------------------------------------------------------
+    //
+    // Merged onto everything above *before* a scenario's own `config` block (see sim/world.js),
+    // so a scenario can still tune anything on top. A discipline is a different job at a
+    // different scale - a 50nm scope, real terminal separation minima and an approach controller's
+    // handoff ranges are properties of the position, not of any one shift, so repeating them in
+    // every scenario file would be a drift bug waiting to happen.
+    //
+    // There is no `tower` entry on purpose: everything above *is* the tower profile.
+    disciplineProfiles: {
+      tracon: {
+        view: {
+          // ~53nm across, covering the sector boundary with room to spare (design doc S5.2's
+          // "roughly 30-50 miles across").
+          widthFt: 320000,
+          labelOffsetPx: 20,
+          minZoom: 0.5,
+          maxZoom: 8,
+          zoomStep: 1.3,
+          // Radar furniture: range rings around the primary field, and how far ahead of a target
+          // its velocity leader line projects. A one-minute leader is the standard readout - two
+          // targets whose leaders touch are one minute from being on top of each other.
+          rangeRingsNm: [5, 10, 15, 20],
+          leaderMinutes: 1,
+          scaleBarNm: 5
+        },
+        separation: {
+          checkIntervalSeconds: 1,
+          // Real terminal minima are 3nm laterally / 1000ft vertically, and that *is* the loss of
+          // separation - so it is the incident box here, not the alert box (the tower's numbers
+          // above have no equivalent standard behind them). The alert fires a mile earlier, which
+          // is roughly where a controller would actually start acting.
+          alertLateralFt: 24304,
+          alertVerticalFt: 1000,
+          incidentLateralFt: 18228,
+          incidentVerticalFt: 1000
+        },
+        air: {
+          // Effectively "anywhere in the sector" - an approach controller can switch an aircraft
+          // to the next facility whenever the handoff is genuinely complete, not only once it is
+          // near the boundary.
+          handoffCallRangeFt: 60761,
+          // The sector boundary retires aircraft (see data/airspace.js's contains()); this stays
+          // only as a backstop far outside it.
+          handoffRangeFt: 400000,
+          waypointCaptureFt: 3000,
+          windAloftEnabled: true
+        },
+        comms: {
+          strictNordo: true
+        },
+        tracon: {
+          // Where the tower takes over: 5nm from the threshold. A TRACON arrival is done at this
+          // point - it is never flown to touchdown, so nothing ever operates inside the 3nm
+          // incident box on short final.
+          approachGateFt: 30381,
+          // 2nm of grace past the gate before an aircraft nobody switched is retired anyway,
+          // logged as a missed handoff.
+          handoffOverrunFt: 12152,
+          // In-trail time at the approach gate, the measurement the whole discipline is scored
+          // on (see sim/sequencing.js). Under `tight` is a compression bust and reads as a safety
+          // problem; over `loose` is wasted runway capacity and reads as an efficiency one.
+          // First-pass numbers - expect to tune these by playtest.
+          trailTightSeconds: 70,
+          trailTargetSeconds: 110,
+          trailLooseSeconds: 180,
+          // Where and how steeply a `cleared approach` builds its localizer intercept. A badly
+          // positioned aircraft therefore flies a visibly bad intercept rather than snapping onto
+          // final, which is the feedback.
+          interceptFromThresholdFt: 60761,
+          interceptAngleDeg: 30
+        }
+      },
+      enroute: {
+        view: {
+          widthFt: 1300000,
+          labelOffsetPx: 20,
+          minZoom: 0.45,
+          maxZoom: 6,
+          zoomStep: 1.3,
+          rangeRingsNm: [25, 50, 75],
+          leaderMinutes: 3,
+          scaleBarNm: 25
+        },
+        separation: {
+          checkIntervalSeconds: 1,
+          // High-altitude Center RVSM minima: 5nm lateral / 1000ft vertical; alert at 7nm; 3-minute STCA.
+          alertLateralFt: 42533,
+          alertVerticalFt: 1000,
+          incidentLateralFt: 30381,
+          incidentVerticalFt: 1000,
+          stcaLookaheadSeconds: 180
+        },
+        air: {
+          handoffCallRangeFt: 243045,
+          handoffRangeFt: 1600000,
+          waypointCaptureFt: 12000,
+          windAloftEnabled: true,
+          enrouteSpeedFactor: 1.55
+        },
+        comms: {
+          strictNordo: true
+        }
+      }
+    },
+
     colors: {
       ground: '#0e151d',
       pavement: '#2b3543',
@@ -140,7 +279,27 @@
       aircraftSelected: '#ffc857',
       trail: 'rgba(143, 208, 255, 0.28)',
       label: '#d6e2f0',
-      labelSelected: '#ffc857'
+      labelSelected: '#ffc857',
+      // Stamped per aircraft by sim/separation.js so either view can colour a conflicting pair
+      // rather than leaving the alert to the comms log alone (design doc S9's "visual + audio").
+      aircraftConflict: '#ff6b6b',
+      aircraftEmergency: '#ff4d4f',
+      aircraftNordo: '#c084fc',
+      runwayOccupied: 'rgba(240, 180, 41, 0.28)',
+      runwayIncursion: 'rgba(255, 107, 107, 0.36)',
+      conflictVector: 'rgba(255, 107, 107, 0.85)',
+      routePreview: 'rgba(255, 200, 87, 0.45)',
+      rblLine: '#38bdf8',
+      // Radar scope furniture (render/radarView.js).
+      rangeRing: 'rgba(72, 86, 106, 0.55)',
+      sectorBoundary: '#4d6076',
+      videoMap: 'rgba(72, 86, 106, 0.7)',
+      fix: '#7d90a8',
+      fixGate: '#9ab0c8',
+      airportSymbol: '#8a97a8',
+      weatherLight: 'rgba(76, 175, 118, 0.20)',
+      weatherModerate: 'rgba(224, 178, 62, 0.24)',
+      weatherHeavy: 'rgba(214, 92, 82, 0.28)'
     },
 
     // ---- Career persistence -------------------------------------------------------------

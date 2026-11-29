@@ -36,6 +36,9 @@
       discipline: 'tower',
       tier: 'academy',
       airport: 'RDG',
+      // The radar sector this shift is worked in (data/airspace.js), for the disciplines that
+      // have one. Null for tower, where `airport` alone is the whole world.
+      airspace: null,
       activeRunway: '09',
       wind: { directionDeg: 90, speedKt: 8 },
       seed: 'atc_sim',
@@ -50,6 +53,9 @@
       },
       traffic: [],
       injects: [],
+      // Convective cells present from the start of the shift; more can arrive mid-shift through
+      // the `weatherCell` inject. See sim/world.js's weather handling.
+      weather: [],
       evaluation: null,
       config: null
     };
@@ -105,7 +111,14 @@
         nearMiss: 3,
         // A late-departing gate job - weighted similarly to `rejection`, a comparable process
         // slip rather than a safety-critical one.
-        lateDeparture: 8
+        lateDeparture: 8,
+        // TRACON & surface safety penalties.
+        missedTowerHandoff: 25,
+        tightSpacing: 8,
+        looseSpacing: 3,
+        weatherPenetration: 10,
+        runwayIncursion: 40,
+        groundConflict: 15
       },
       rewards: { caughtReadback: 5 },
       // How late (seconds past targetDepartureTime) is tolerated before it counts as late at
@@ -182,6 +195,17 @@
     if (!AtcSim.Airports.AIRPORTS[String(scenario.airport || '').toUpperCase()]) {
       problems.push('unknown airport "' + scenario.airport + '", defaulting to RDG');
       scenario.airport = 'RDG';
+    }
+
+    // Same reasoning as the airport check above: Airspace.get() returns null for an id it does
+    // not recognize, and a radar scenario that silently loses its sector would spawn nothing and
+    // draw an empty scope with no explanation.
+    if (scenario.airspace !== null && !AtcSim.Airspace.get(scenario.airspace)) {
+      problems.push('unknown airspace "' + scenario.airspace + '"');
+      scenario.airspace = null;
+    }
+    if (scenario.discipline !== 'tower' && !scenario.airspace) {
+      problems.push('discipline "' + scenario.discipline + '" needs an airspace');
     }
 
     const airport = AtcSim.Airports.get(scenario.airport);

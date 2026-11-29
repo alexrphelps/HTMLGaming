@@ -54,6 +54,11 @@
   }
 
   function computeMetrics(eventLog, scenario, graceSeconds) {
+    const flightEvents = eventLog.byKind(AtcSim.EventLog.KIND.FLIGHT);
+    const towerHandoffs = flightEvents.filter(entry => entry.detail && entry.detail.event === 'handoffToTower');
+    const tightSpacings = towerHandoffs.filter(entry => entry.detail.verdict === 'tight').length;
+    const looseSpacings = towerHandoffs.filter(entry => entry.detail.verdict === 'loose').length;
+
     return Object.assign({
       instructionsIssued: count(eventLog, AtcSim.EventLog.KIND.TRANSMISSION),
       readbacksCaught: count(eventLog, AtcSim.EventLog.KIND.CAUGHT),
@@ -63,16 +68,25 @@
       rejections: count(eventLog, AtcSim.EventLog.KIND.REJECTION),
       goArounds: countFlightEvent(eventLog, 'goAround'),
       handoffsCompleted: countFlightEvent(eventLog, 'handoff'),
+      handoffsToTower: towerHandoffs.length,
+      missedTowerHandoffs: countFlightEvent(eventLog, 'missedTowerHandoff'),
+      tightSpacings,
+      looseSpacings,
       arrivalsLanded: countFlightEvent(eventLog, 'gate'),
       nearMisses: countAlerts(eventLog, 'nearMiss'),
       lossesOfSeparation: countAlerts(eventLog, 'incident'),
+      runwayIncursions: countAlerts(eventLog, 'incursion'),
+      groundConflicts: countAlerts(eventLog, 'groundConflict'),
+      weatherPenetrations: countAlerts(eventLog, 'weather'),
+      requestsApproved: countFlightEvent(eventLog, 'requestApproved'),
+      requestsDenied: countFlightEvent(eventLog, 'requestDenied'),
       trafficTotal: (scenario && scenario.traffic && scenario.traffic.length) || 0
     }, computeDepartureTimeliness(eventLog, graceSeconds));
   }
 
   function computeScores(metrics, evaluation) {
-    const penalties = evaluation.penalties;
-    const rewards = evaluation.rewards;
+    const penalties = evaluation.penalties || {};
+    const rewards = evaluation.rewards || {};
 
     const safety = clampScore(100
       - metrics.readbacksMissed * (penalties.missedReadback || 0)
@@ -80,16 +94,23 @@
       - metrics.rejections * (penalties.rejection || 0)
       - metrics.lossesOfSeparation * (penalties.lossOfSeparation || 0)
       - metrics.nearMisses * (penalties.nearMiss || 0)
-      - metrics.lateDepartures * (penalties.lateDeparture || 0));
+      - metrics.lateDepartures * (penalties.lateDeparture || 0)
+      - metrics.missedTowerHandoffs * (penalties.missedTowerHandoff || 0)
+      - metrics.tightSpacings * (penalties.tightSpacing || 0)
+      - metrics.weatherPenetrations * (penalties.weatherPenetration || 0)
+      - metrics.runwayIncursions * (penalties.runwayIncursion || 0)
+      - metrics.groundConflicts * (penalties.groundConflict || 0));
 
-    const workedTraffic = metrics.arrivalsLanded + metrics.handoffsCompleted;
-    const efficiency = metrics.trafficTotal > 0
-      ? clampScore((workedTraffic / metrics.trafficTotal) * 100)
+    const workedTraffic = metrics.arrivalsLanded + metrics.handoffsCompleted + metrics.handoffsToTower;
+    const baseEfficiency = metrics.trafficTotal > 0
+      ? (workedTraffic / metrics.trafficTotal) * 100
       : 100;
+    const efficiency = clampScore(baseEfficiency - metrics.looseSpacings * (penalties.looseSpacing || 0));
 
     const professionalism = clampScore(100
-      + metrics.readbacksCaught * rewards.caughtReadback
-      - metrics.falseAlarms * penalties.falseAlarmChallenge);
+      + metrics.readbacksCaught * (rewards.caughtReadback || 0)
+      + metrics.requestsApproved * (rewards.approvedRequest || 0)
+      - metrics.falseAlarms * (penalties.falseAlarmChallenge || 0));
 
     const weights = evaluation.weights;
     const overall = clampScore(
@@ -115,7 +136,8 @@
     // A real loss of separation is an explicit fail, not just a bigger safety penalty - with the
     // default weights, efficiency and professionalism at 100 alone already equal the marginal
     // threshold, so no safety penalty could otherwise force 'fail' out of the weighted average.
-    const outcome = metrics.lossesOfSeparation > 0 ? 'fail' : outcomeFor(scores.overall, evaluation.thresholds);
+    const hardFail = metrics.lossesOfSeparation > 0 || metrics.runwayIncursions > 0;
+    const outcome = hardFail ? 'fail' : outcomeFor(scores.overall, evaluation.thresholds);
     return { scores, outcome, metrics };
   }
 

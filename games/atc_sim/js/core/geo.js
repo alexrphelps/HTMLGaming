@@ -137,6 +137,21 @@
     return Math.abs(windSpeedKt * Math.sin(turnDelta(runwayHeadingDeg, windDirectionDeg) * DEG));
   }
 
+  // Signed tailwind component in knots: positive = tailwind, negative = headwind.
+  // windDirectionDeg is where the wind is blowing FROM, so wind aligned with runwayHeadingDeg
+  // is a pure headwind (cos(0) = 1 -> -windSpeedKt).
+  function tailwindComponent(windDirectionDeg, windSpeedKt, runwayHeadingDeg) {
+    return -windSpeedKt * Math.cos(turnDelta(runwayHeadingDeg, windDirectionDeg) * DEG);
+  }
+
+  // Wind drift vector (direction the air mass is moving TOWARD, opposite windDirectionDeg) in ft/s.
+  function windDriftFps(windDirectionDeg, windSpeedKt) {
+    const toward = normalizeHeading(windDirectionDeg + 180);
+    const vec = headingVector(toward);
+    const fps = ktToFps(windSpeedKt);
+    return { x: vec.x * fps, y: vec.y * fps };
+  }
+
   AtcSim.Geo = {
     FT_PER_NM,
     FPS_PER_KT,
@@ -157,6 +172,8 @@
     fromTrackOffset,
     formatHeading,
     formatAltitude,
-    crosswindComponent
+    crosswindComponent,
+    tailwindComponent,
+    windDriftFps
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -43,6 +43,10 @@
     climbout: 'Climbing out',
     cruise: 'Airborne',
     approach: 'On approach',
+    // Radar equivalents of `approach`. Deliberately absent from GROUND_STATES, so `domain` stays
+    // 'air' for both without any further plumbing.
+    finalApproach: 'Established',
+    holding: 'Holding',
     goAround: 'Going around',
     rollout: 'Landing rollout',
     taxiIn: 'Taxiing to gate',
@@ -87,8 +91,10 @@
       routeIndex: 0,
       routeGoal: null,
 
-      // Air routing: a list of {x, y, name} the aircraft flies in order.
-      waypoints: null,
+      // Air routing: a list of {x, y, name} the aircraft flies in order. A tower aircraft is
+      // always given these at runtime (a go-around pattern, a touchdown aim point); a radar
+      // aircraft can also spawn with a feeder route already loaded.
+      waypoints: spec.waypoints || null,
       waypointIndex: 0,
 
       // Clearances the tower has issued. Kept as explicit flags rather than being folded into
@@ -97,6 +103,10 @@
       clearances: { lineUp: false, takeoff: false, land: false, approach: false },
 
       assignedRunway: spec.runway || null,
+      // Which field this aircraft's runway belongs to. Null (and unread) in a tower world, where
+      // there is only ever one; a radar sector contains several, and sim/world.js's
+      // runwayEndFor() uses this to know which frame to look the runway up in.
+      assignedAirport: spec.assignedAirport || null,
       assignedGate: spec.gate || null,
       holdShortOf: null,
 
@@ -110,6 +120,15 @@
       // control. Purely a log/metrics distinction - handoffRangeFt retires the aircraft either
       // way (see stepCruise).
       handedOff: false,
+
+      // Radar-only bookkeeping. `nominalGateSeconds` is how long a straight-in flight from the
+      // spawn point would have taken (sim/sequencing.js measures delay against it); `exitFix` and
+      // `holdFix` are display/behaviour targets set by the vocabulary.
+      nominalGateSeconds: spec.nominalGateSeconds == null ? null : spec.nominalGateSeconds,
+      exitFix: spec.exitFix || null,
+      holdFix: null,
+      // Set by sim/separation.js each pass, for the scope to colour a conflicting pair.
+      conflict: null,
 
       trail: [],
       trailTimer: 0,
@@ -134,7 +153,13 @@
       // (a 'nordo'/'emergency' tag on the traffic entry, mapped by world.js's spawn()) or
       // mid-shift by the matching inject type (scenarios/injects.js).
       nordo: false,
-      emergency: false
+      emergency: false,
+      emergencyProfile: null,
+      squawk: spec.squawk || '1200',
+      stca: false,
+      _yielding: false,
+      handoffState: spec.handoffState || 'accepted', // 'inbound' | 'accepted' | 'outbound'
+      pendingRequest: null
     };
 
     aircraft.domain = GROUND_STATES[aircraft.state] ? 'ground' : 'air';
@@ -149,7 +174,7 @@
   }
 
   function groundTargetSpeed(aircraft, airport) {
-    if (aircraft.holding) return 0;
+    if (aircraft.holding || aircraft._yielding) return 0;
     const node = currentRouteNode(aircraft, airport);
     if (!node) return 0;
     const config = aircraft._config;
@@ -239,15 +264,23 @@
     );
 
     const climbing = aircraft.targetAltitudeFt > aircraft.altitudeFt;
-    const ratePerMin = climbing
+    let ratePerMin = climbing
       ? (aircraft.type.climbRateFtPerMin || config.air.climbRateFtPerMin)
       : (aircraft.type.descentRateFtPerMin || config.air.descentRateFtPerMin);
+    if (climbing && aircraft.emergencyProfile && aircraft.emergencyProfile.kind === 'engine') {
+      ratePerMin *= 0.55;
+    }
     aircraft.altitudeFt = Geo.approach(
       aircraft.altitudeFt, aircraft.targetAltitudeFt, (ratePerMin / 60) * dt
     );
 
     const feet = Geo.ktToFps(aircraft.speedKt) * dt;
     const moved = Geo.advance(aircraft, aircraft.headingDeg, feet);
+    if (config.air.windAloftEnabled && world.wind && world.wind.speedKt > 0) {
+      const drift = Geo.windDriftFps(world.wind.directionDeg, world.wind.speedKt * 0.6);
+      moved.x += drift.x * dt;
+      moved.y += drift.y * dt;
+    }
     aircraft.x = moved.x;
     aircraft.y = moved.y;
 
@@ -288,14 +321,12 @@
   // ---- Per-state behaviour --------------------------------------------------------------
 
   function beginTakeoffRoll(aircraft, world) {
-    const end = Airports.getRunwayEnd(world.airport, aircraft.assignedRunway);
+    const end = world.runwayEndFor(aircraft.assignedRunway, aircraft.assignedAirport);
     aircraft.state = 'takeoffRoll';
-    // Chased smoothly by stepTakeoffRoll below, not snapped - by the time the roll actually
-    // starts the aircraft has usually already settled onto this heading anyway (see
-    // holdingShort/lineUpWait's own chase), so this is a safety net more than a correction.
     aircraft.targetHeading = end ? end.heading : aircraft.headingDeg;
     aircraft.route = null;
     aircraft.routeIndex = 0;
+    if (AtcSim.GroundTraffic) AtcSim.GroundTraffic.checkDepartureWake(world, aircraft);
     world.log(world.log.KIND.FLIGHT, aircraft.callsign + ' rolling runway ' + aircraft.assignedRunway, {
       callsign: aircraft.callsign, event: 'takeoffRoll', runway: aircraft.assignedRunway
     });
@@ -307,7 +338,7 @@
   // end (not just the aircraft's heading, which chases it smoothly rather than snapping) is what
   // determines the crosswind component.
   function crosswindPenaltyFactor(aircraft, world) {
-    const end = Airports.getRunwayEnd(world.airport, aircraft.assignedRunway);
+    const end = world.runwayEndFor(aircraft.assignedRunway, aircraft.assignedAirport);
     if (!end) return 1;
     const crosswindKt = Geo.crosswindComponent(world.wind.directionDeg, world.wind.speedKt, end.heading);
     return crosswindKt >= world.config.wind.crosswindPenaltyThresholdKt
@@ -334,6 +365,7 @@
     aircraft.clearances.takeoff = false;
     aircraft.targetAltitudeFt = config.air.initialClimbAltitudeFt;
     aircraft.targetSpeedKt = aircraft.type.climboutSpeedKt;
+    if (AtcSim.GroundTraffic) AtcSim.GroundTraffic.recordDepartureWake(world, aircraft);
     world.log(world.log.KIND.FLIGHT, aircraft.callsign + ' airborne', {
       callsign: aircraft.callsign, event: 'airborne', runway: aircraft.assignedRunway
     });
@@ -349,19 +381,14 @@
     stepAirMovement(aircraft, dt, world);
     recordTrail(aircraft, dt);
 
-    // There is still no neighbouring sector to hand off to (that is TRACON/En Route content,
-    // out of this build's scope), but from Phase 3 a departure is expected to be told to contact
-    // departure control (commands/vocabulary.js's `handoff` instruction) before it leaves - the
-    // 'handoff' FLIGHT event that instruction logs is what the debrief scores. handoffRangeFt
-    // stays a hard outer bound regardless, so an aircraft the player forgets about does not fly
-    // forever; its retirement is logged distinctly as 'departedArea' rather than 'handoff' so
-    // the two are never conflated.
-    const range = Geo.distance(0, 0, aircraft.x, aircraft.y);
-    if (range > world.config.air.handoffRangeFt) {
+    // Where "out of the area" is, and what it means, is the world's call - a tower's is a radius
+    // about the field, a TRACON's is its sector boundary. See sim/world.js's sectorExit().
+    const exit = world.sectorExit(aircraft);
+    if (exit) {
       aircraft.done = true;
-      aircraft.doneReason = 'departed';
-      world.log(world.log.KIND.FLIGHT, aircraft.callsign + ' clear of the area', {
-        callsign: aircraft.callsign, event: 'departedArea'
+      aircraft.doneReason = exit.reason;
+      world.log(world.log.KIND.FLIGHT, aircraft.callsign + exit.message, {
+        callsign: aircraft.callsign, event: exit.event
       });
     }
   }
@@ -373,8 +400,8 @@
   // aircraft back to the approach at or below the glideslope: deliver it high and it cannot
   // descend fast enough to land, goes around again, and loops forever. So the intercept point
   // is placed far enough out that the pattern altitude is already on profile.
-  function buildGoAroundPattern(world, runwayId) {
-    const end = Airports.getRunwayEnd(world.airport, runwayId);
+  function buildGoAroundPattern(world, runwayId, airportId) {
+    const end = world.runwayEndFor(runwayId, airportId);
     if (!end) return [];
 
     const config = world.config;
@@ -399,9 +426,138 @@
     });
   }
 
+  // ---- Radar approach ---------------------------------------------------------------------
+  //
+  // A TRACON arrival never lands. The approach controller's job ends when the aircraft is
+  // established, in sequence, and switched to the tower - so stepApproach below (the tower's
+  // landing code, and the most delicate function in this file) is never entered by a radar
+  // scenario at all.
+  //
+  // That is not only a blast-radius decision. Retiring arrivals at the 5nm approach gate is also
+  // what stops two correctly-spaced arrivals from stacking up inside three miles on short final
+  // and tripping the terminal separation box for a merge that was actually worked well.
+
+  // The path a `cleared approach` puts an aircraft on: join the localizer at an angle, some way
+  // out, then track inbound. Built as waypoints rather than snapping the aircraft onto final, so
+  // an aircraft cleared from a bad position flies a visibly bad intercept - which is the feedback.
+  function buildInterceptPath(world, end, aircraft) {
+    const config = world.config.tracon;
+    const defaultFromThreshold = config ? config.interceptFromThresholdFt : Geo.nmToFt(10);
+    const angleDeg = config ? config.interceptAngleDeg : 30;
+    const gateFt = config ? config.approachGateFt : Geo.nmToFt(5);
+
+    if (aircraft) {
+      const offset = Geo.trackOffset(end.threshold.x, end.threshold.y, end.heading, aircraft.x, aircraft.y);
+      const distOut = -offset.along;
+      const crossAbs = Math.abs(offset.cross);
+      const side = offset.cross >= 0 ? 1 : -1;
+      // Compute a realistic 30-degree intercept onto the extended centerline ahead of the aircraft,
+      // clamped outside the approach gate so the aircraft establishes smoothly instead of doubling back.
+      const advanceNeeded = crossAbs / Math.tan(Math.max(15, angleDeg) * Math.PI / 180);
+      const joinDist = Geo.clamp(
+        distOut > gateFt + Geo.nmToFt(1) ? Math.max(gateFt + Geo.nmToFt(1.5), distOut - advanceNeeded) : defaultFromThreshold,
+        gateFt + Geo.nmToFt(1.5),
+        Geo.nmToFt(18)
+      );
+      const leadCross = crossAbs > Geo.nmToFt(0.6) ? side * Math.min(crossAbs * 0.45, Geo.nmToFt(2)) : 0;
+      const entry = Geo.fromTrackOffset(end.threshold.x, end.threshold.y, end.heading, -(joinDist + Geo.nmToFt(1.5)), leadCross);
+      const gate = Geo.fromTrackOffset(end.threshold.x, end.threshold.y, end.heading, -joinDist, 0);
+      return [
+        { x: entry.x, y: entry.y, name: 'intercept' },
+        { x: gate.x, y: gate.y, name: 'final' },
+        { x: end.threshold.x, y: end.threshold.y, name: 'threshold' }
+      ];
+    }
+
+    const gate = Geo.fromTrackOffset(end.threshold.x, end.threshold.y, end.heading, -defaultFromThreshold, 0);
+    const legFt = defaultFromThreshold * Math.tan(angleDeg * Math.PI / 180);
+    const entry = Geo.fromTrackOffset(
+      end.threshold.x, end.threshold.y, end.heading, -defaultFromThreshold - legFt * 0.5, 0
+    );
+
+    return [
+      { x: entry.x, y: entry.y, name: 'intercept' },
+      { x: gate.x, y: gate.y, name: 'final' },
+      { x: end.threshold.x, y: end.threshold.y, name: 'threshold' }
+    ];
+  }
+
+  function stepFinalApproach(aircraft, dt, world) {
+    const config = world.config;
+    const end = world.runwayEndFor(aircraft.assignedRunway, aircraft.assignedAirport);
+    if (!end) { stepCruise(aircraft, dt, world); return; }
+
+    const offset = Geo.trackOffset(end.threshold.x, end.threshold.y, end.heading, aircraft.x, aircraft.y);
+    const distanceToThreshold = -offset.along;
+
+    // Descend on the glideslope, never climbing back onto it - an aircraft cleared from above
+    // profile stays high, which is exactly the mistake the player should be able to see.
+    const glideslopeAlt = Math.max(0, distanceToThreshold)
+      * Math.tan(config.air.glideslopeDegrees * Math.PI / 180);
+    aircraft.targetAltitudeFt = Math.min(aircraft.altitudeFt, glideslopeAlt);
+    aircraft.targetSpeedKt = Math.min(aircraft.targetSpeedKt, aircraft.type.approachSpeedKt + 20);
+
+    stepAirMovement(aircraft, dt, world);
+    recordTrail(aircraft, dt);
+
+    const gateFt = config.tracon ? config.tracon.approachGateFt : Geo.nmToFt(5);
+    if (distanceToThreshold > gateFt) return;
+
+    if (aircraft.handedOff) {
+      aircraft.done = true;
+      aircraft.doneReason = 'handedToTower';
+      if (AtcSim.Sequencing) AtcSim.Sequencing.recordGateCrossing(world, aircraft, end);
+      return;
+    }
+
+    // Past the gate and still on this frequency: the tower never got it. A visible, explainable
+    // consequence (design doc S9) rather than a silent despawn - and the single heaviest thing
+    // the debrief scores.
+    const overrunFt = config.tracon ? config.tracon.handoffOverrunFt : Geo.nmToFt(2);
+    if (distanceToThreshold <= gateFt - overrunFt) {
+      aircraft.done = true;
+      aircraft.doneReason = 'missedTowerHandoff';
+      world.log(world.log.KIND.FLIGHT,
+        aircraft.callsign + ' reached the field without ever being switched to the tower', {
+          callsign: aircraft.callsign, event: 'missedTowerHandoff', runway: end.id
+        });
+    }
+  }
+
+  // A standard right-hand racetrack about the hold fix: one-minute legs, standard rate turns.
+  // Built once and then flown forever by wrapping waypointIndex, so holding costs nothing per
+  // tick beyond the movement every other air state already does.
+  function stepHolding(aircraft, dt, world) {
+    if (!aircraft.holdFix) { stepCruise(aircraft, dt, world); return; }
+
+    if (!aircraft.waypoints || aircraft.waypoints.length !== 4) {
+      const inboundHeading = aircraft.headingDeg;
+      const legFt = Geo.ktToFps(aircraft.speedKt) * 60;
+      const widthFt = legFt * 0.35;
+      const fix = aircraft.holdFix;
+      // Outbound leg is offset to the right of the inbound course - standard turns.
+      const corners = [
+        Geo.fromTrackOffset(fix.x, fix.y, inboundHeading, 0, 0),
+        Geo.fromTrackOffset(fix.x, fix.y, inboundHeading, legFt, 0),
+        Geo.fromTrackOffset(fix.x, fix.y, inboundHeading, legFt, widthFt),
+        Geo.fromTrackOffset(fix.x, fix.y, inboundHeading, 0, widthFt)
+      ];
+      aircraft.waypoints = corners.map((point, index) => ({
+        x: point.x, y: point.y, name: 'hold' + index
+      }));
+      aircraft.waypointIndex = 0;
+    }
+
+    stepAirMovement(aircraft, dt, world);
+    recordTrail(aircraft, dt);
+
+    // Round and round: the pattern is a loop, not a route that runs out.
+    if (aircraft.waypointIndex >= aircraft.waypoints.length) aircraft.waypointIndex = 0;
+  }
+
   function stepApproach(aircraft, dt, world) {
     const config = world.config;
-    const end = Airports.getRunwayEnd(world.airport, aircraft.assignedRunway);
+    const end = world.runwayEndFor(aircraft.assignedRunway, aircraft.assignedAirport);
     if (!end) { stepCruise(aircraft, dt, world); return; }
 
     const threshold = end.threshold;
@@ -486,6 +642,9 @@
       world.log(world.log.KIND.FLIGHT, aircraft.callsign + ' on the ground runway ' + end.id, {
         callsign: aircraft.callsign, event: 'touchdown', runway: end.id
       });
+      if (aircraft.emergency && aircraft.emergencyProfile && aircraft.emergencyProfile.kind === 'hydraulic' && AtcSim.GroundTraffic) {
+        AtcSim.GroundTraffic.closeRunway(world, end.runway.id, 45, 'ARFF emergency runway inspection');
+      }
     }
   }
 
@@ -691,6 +850,12 @@
       case 'approach':
         stepApproach(aircraft, dt, world);
         break;
+      case 'finalApproach':
+        stepFinalApproach(aircraft, dt, world);
+        break;
+      case 'holding':
+        stepHolding(aircraft, dt, world);
+        break;
       case 'goAround':
         stepGoAround(aircraft, dt, world);
         break;
@@ -738,6 +903,7 @@
     currentRouteNode,
     currentWaypoint,
     buildGoAroundPattern,
+    buildInterceptPath,
     beginTakeoffRoll,
     isAirborne(aircraft) { return !GROUND_STATES[aircraft.state]; }
   };

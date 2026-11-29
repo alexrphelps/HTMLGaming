@@ -52,8 +52,60 @@
       approachSpeedKt: 95, climboutSpeedKt: 150, cruiseSpeedKt: 200,
       rotateSpeedKt: 85, climbRateFtPerMin: 1400, descentRateFtPerMin: 900,
       taxiSpeedKt: 14, turnRateDegPerSec: 4
+    },
+    B763: {
+      id: 'B763', label: 'Boeing 767-300ER', category: 'heavy', wake: 'heavy',
+      lengthFt: 180, wingspanFt: 156,
+      approachSpeedKt: 145, climboutSpeedKt: 235, cruiseSpeedKt: 300,
+      rotateSpeedKt: 152, climbRateFtPerMin: 2100, descentRateFtPerMin: 1600,
+      taxiSpeedKt: 16, turnRateDegPerSec: 2.6
+    },
+    B77W: {
+      id: 'B77W', label: 'Boeing 777-300ER', category: 'heavy', wake: 'heavy',
+      lengthFt: 242, wingspanFt: 212,
+      approachSpeedKt: 148, climboutSpeedKt: 240, cruiseSpeedKt: 310,
+      rotateSpeedKt: 158, climbRateFtPerMin: 2200, descentRateFtPerMin: 1600,
+      taxiSpeedKt: 15, turnRateDegPerSec: 2.5
+    },
+    A359: {
+      id: 'A359', label: 'Airbus A350-900', category: 'heavy', wake: 'heavy',
+      lengthFt: 219, wingspanFt: 212,
+      approachSpeedKt: 144, climboutSpeedKt: 235, cruiseSpeedKt: 305,
+      rotateSpeedKt: 152, climbRateFtPerMin: 2300, descentRateFtPerMin: 1600,
+      taxiSpeedKt: 16, turnRateDegPerSec: 2.5
+    },
+    A388: {
+      id: 'A388', label: 'Airbus A380-800', category: 'super', wake: 'super',
+      lengthFt: 239, wingspanFt: 262,
+      approachSpeedKt: 146, climboutSpeedKt: 235, cruiseSpeedKt: 305,
+      rotateSpeedKt: 156, climbRateFtPerMin: 1900, descentRateFtPerMin: 1500,
+      taxiSpeedKt: 14, turnRateDegPerSec: 2.2
     }
   };
+
+  // ICAO/RECAT-aligned in-trail wake turbulence separation minima in nautical miles:
+  // WAKE_MINIMA_NM[leadWake][trailWake].
+  const WAKE_MINIMA_NM = {
+    super: { super: 4, heavy: 6, medium: 7, light: 8 },
+    heavy: { super: 3, heavy: 4, medium: 5, light: 6 },
+    medium: { super: 3, heavy: 3, medium: 3, light: 5 },
+    light: { super: 3, heavy: 3, medium: 3, light: 3 }
+  };
+
+  function wakeMinimaNm(leadAircraft, trailAircraft, baseNm) {
+    const base = baseNm || 3;
+    const leadWake = (leadAircraft && leadAircraft.type && leadAircraft.type.wake) || 'medium';
+    const trailWake = (trailAircraft && trailAircraft.type && trailAircraft.type.wake) || 'medium';
+    const required = (WAKE_MINIMA_NM[leadWake] && WAKE_MINIMA_NM[leadWake][trailWake]) || base;
+    return Math.max(base, required);
+  }
+
+  function departureWakeHoldSeconds(leadAircraft) {
+    const wake = (leadAircraft && leadAircraft.type && leadAircraft.type.wake) || 'medium';
+    if (wake === 'super') return 180;
+    if (wake === 'heavy') return 120;
+    return 0;
+  }
 
   // Operators for the Ridgeport region. `spoken` is what the pilot says on the radio and what
   // read-backs are built from; `code` is the ICAO-style prefix used in callsigns and in typed
@@ -103,6 +155,9 @@
     getOperator,
     spellDigits,
     spokenCallsign,
+    WAKE_MINIMA_NM,
+    wakeMinimaNm,
+    departureWakeHoldSeconds,
     list() { return Object.keys(TYPES).map(id => TYPES[id]); }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

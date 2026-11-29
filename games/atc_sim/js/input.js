@@ -24,21 +24,141 @@
       return doc.activeElement === commandInput;
     }
 
-    // ---- Scope --------------------------------------------------------------------------
+    // ---- Scope (click-select, drag-pan, right/Shift-drag RBL, drag-vectoring) ------------
+
+    let dragState = null;
+
+    function canvasCoords(event) {
+      const bounds = game.canvas.getBoundingClientRect();
+      return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+    }
+
+    function findNearestFix(worldPoint) {
+      if (!game.world.airspace || !game.view) return null;
+      const snapRadius = game.view.pixelsToFeet(20);
+      const fixes = game.world.airspace.fixes.concat(AtcSim.Airspace.index(game.world.airspace).finals);
+      let best = null;
+      let bestDist = snapRadius;
+      fixes.forEach(fix => {
+        const d = AtcSim.Geo.distance(worldPoint.x, worldPoint.y, fix.x, fix.y);
+        if (d <= bestDist) { best = fix; bestDist = d; }
+      });
+      return best;
+    }
+
+    on(game.canvas, 'contextmenu', event => event.preventDefault());
 
     on(game.canvas, 'pointerdown', event => {
       event.preventDefault();
-      const bounds = game.canvas.getBoundingClientRect();
-      game.selectAtCanvasPoint(event.clientX - bounds.left, event.clientY - bounds.top);
-      game.commandBar.setFeedback('');
+      const pt = canvasCoords(event);
+      if (!game.view) return;
+      const worldPt = game.view.toWorld(pt.x, pt.y);
+
+      // Right-click or Shift+click starts a Range & Bearing Line (RBL) measurement ruler.
+      if (event.button === 2 || event.shiftKey) {
+        dragState = { mode: 'rbl', startX: pt.x, startY: pt.y, fromWorld: worldPt };
+        game.view.setRbl({ fromWorld: worldPt, toWorld: worldPt });
+        return;
+      }
+
+      // Middle-click always pans.
+      if (event.button === 1) {
+        dragState = { mode: 'pan', lastX: pt.x, lastY: pt.y, moved: false };
+        return;
+      }
+
+      const hit = game.world.findNear(worldPt.x, worldPt.y, game.view.pickRadiusFt());
+      if (hit && hit.id === game.selectedId && AtcSim.Aircraft.isAirborne(hit)) {
+        // Dragging from an already-selected airborne target previews a vector / DCT fix.
+        dragState = { mode: 'vector', aircraft: hit, startX: pt.x, startY: pt.y, moved: false };
+      } else if (hit) {
+        game.select(hit);
+        game.commandBar.setFeedback('');
+        dragState = null;
+      } else {
+        dragState = { mode: 'pan', startX: pt.x, startY: pt.y, lastX: pt.x, lastY: pt.y, moved: false };
+      }
     });
 
-    // Mouse wheel / trackpad scroll over the scope zooms the view - deltaY < 0 is scroll-up
-    // ("away from you"), the conventional zoom-in direction. Passive: false so preventDefault
-    // can stop the page itself from scrolling while the cursor is over the canvas.
+    on(root, 'pointermove', event => {
+      if (!dragState || !game.view || !game.canvas) return;
+      const pt = canvasCoords(event);
+      if (dragState.mode === 'pan') {
+        const dx = pt.x - dragState.lastX;
+        const dy = pt.y - dragState.lastY;
+        if (Math.hypot(pt.x - (dragState.startX || pt.x), pt.y - (dragState.startY || pt.y)) > 6) {
+          dragState.moved = true;
+        }
+        if (dragState.moved) game.view.panByPixels(dx, dy);
+        dragState.lastX = pt.x;
+        dragState.lastY = pt.y;
+      } else if (dragState.mode === 'rbl') {
+        game.view.setRbl({ fromWorld: dragState.fromWorld, toWorld: game.view.toWorld(pt.x, pt.y) });
+      } else if (dragState.mode === 'vector') {
+        const distPx = Math.hypot(pt.x - dragState.startX, pt.y - dragState.startY);
+        if (distPx > 14) {
+          dragState.moved = true;
+          const targetWorld = game.view.toWorld(pt.x, pt.y);
+          const headingDeg = AtcSim.Geo.bearing(dragState.aircraft.x, dragState.aircraft.y, targetWorld.x, targetWorld.y);
+          const snapFix = findNearestFix(targetWorld);
+          dragState.headingDeg = headingDeg;
+          dragState.snapFix = snapFix;
+          game.view.setVectorDrag({
+            aircraftId: dragState.aircraft.id,
+            toWorld: snapFix ? { x: snapFix.x, y: snapFix.y } : targetWorld,
+            headingDeg,
+            snapFix: snapFix ? snapFix.id : null
+          });
+        }
+      }
+    });
+
+    on(root, 'pointerup', () => {
+      if (!dragState || !game.view) return;
+      if (dragState.mode === 'rbl') {
+        game.view.setRbl(null);
+      } else if (dragState.mode === 'pan' && !dragState.moved) {
+        game.select(null);
+        game.commandBar.setFeedback('');
+      } else if (dragState.mode === 'vector') {
+        game.view.setVectorDrag(null);
+        if (dragState.moved) {
+          if (dragState.snapFix && game.world.airspace) {
+            game.issue({
+              aircraft: dragState.aircraft,
+              instruction: AtcSim.Vocabulary.get('directTo'),
+              args: { fix: dragState.snapFix.id },
+              source: 'drag'
+            });
+          } else {
+            const rounded = Math.round(dragState.headingDeg / 5) * 5;
+            game.issue({
+              aircraft: dragState.aircraft,
+              instruction: AtcSim.Vocabulary.get('flyHeading'),
+              args: { heading: AtcSim.Geo.normalizeHeading(rounded) },
+              source: 'drag'
+            });
+          }
+        }
+      }
+      dragState = null;
+    });
+
+    // Mouse wheel / trackpad scroll over the scope zooms toward cursor.
     on(game.canvas, 'wheel', event => {
       event.preventDefault();
-      if (event.deltaY < 0) game.zoomIn(); else if (event.deltaY > 0) game.zoomOut();
+      if (!game.view) return;
+      const pt = canvasCoords(event);
+      const step = (game.world.config.view && game.world.config.view.zoomStep) || 1.25;
+      const nextZoom = event.deltaY < 0 ? game.view.state.zoom * step : game.view.state.zoom / step;
+      if (game.view.setZoomAt) {
+        game.view.setZoomAt(nextZoom, pt.x, pt.y);
+        game.hud.renderZoom(game.view.state.zoom);
+      } else if (event.deltaY < 0) {
+        game.zoomIn();
+      } else if (event.deltaY > 0) {
+        game.zoomOut();
+      }
     }, { passive: false });
 
     on(doc.getElementById('zoom-in-btn'), 'click', () => game.zoomIn());
@@ -92,6 +212,24 @@
     on(doc.getElementById('start-shift-btn'), 'click', () => game.beginShift());
     on(doc.getElementById('pause-btn'), 'click', () => game.togglePause());
     on(doc.getElementById('speed-btn'), 'click', () => game.cycleSpeed());
+    on(doc.getElementById('atis-runway-btn'), 'click', () => game.cycleActiveRunway());
+    on(doc.getElementById('ops-deck-btn'), 'click', () => { if (game.opsDeck) game.opsDeck.toggle(); });
+    on(doc.getElementById('ops-deck-panel'), 'click', event => {
+      const btn = event.target.closest ? event.target.closest('[data-ops-action]') : null;
+      if (!btn || !game.opsDeck) return;
+      game.opsDeck.handleAction(btn.getAttribute('data-ops-action'), btn.getAttribute('data-pos'));
+    });
+
+    const audioBtn = doc.getElementById('audio-btn');
+    on(audioBtn, 'click', () => {
+      const onState = game.toggleAudio();
+      if (audioBtn) audioBtn.textContent = onState ? 'Audio: On' : 'Audio: Mute';
+    });
+    const voiceBtn = doc.getElementById('voice-btn');
+    on(voiceBtn, 'click', () => {
+      const onState = game.toggleVoice();
+      if (voiceBtn) voiceBtn.textContent = onState ? 'Voice: On' : 'Voice: Off';
+    });
     // Advances to whatever shift career/shiftPlan.js says is next, rather than re-showing the
     // scenario the player just flew - the debrief screen is a stop on the way to the next shift,
     // not a dead end that always led back to the same one.
@@ -107,6 +245,24 @@
       const resetRecord = AtcSim.Career.resetCareer(game.career);
       AtcSim.Career.save(root, resetRecord);
       AtcSim.boot(AtcSim.ShiftPlan.currentScenarioId(resetRecord));
+    });
+
+    // ---- Discipline selection -----------------------------------------------------------------
+
+    // Same delegation reasoning as the job board below - the cards are rebuilt on every render().
+    on(doc.getElementById('discipline-list'), 'click', event => {
+      const button = event.target.closest ? event.target.closest('[data-discipline]') : null;
+      if (!button || button.disabled) return;
+
+      const { record: next, error } = AtcSim.ShiftPlan.chooseDiscipline(
+        game.career, button.getAttribute('data-discipline')
+      );
+      if (error) {
+        game.hud.toast(error, 'error');
+        return;
+      }
+      AtcSim.Career.save(root, next);
+      AtcSim.boot(AtcSim.ShiftPlan.currentScenarioId(next));
     });
 
     // ---- Job board --------------------------------------------------------------------------
@@ -148,20 +304,53 @@
       const directionInput = doc.getElementById('sandbox-wind-direction');
       const speedInput = doc.getElementById('sandbox-wind-speed');
       const densitySelect = doc.getElementById('sandbox-density');
+      const disciplineSelect = doc.getElementById('sandbox-discipline');
+      const airportSelect = doc.getElementById('sandbox-airport');
+      const errorRateInput = doc.getElementById('sandbox-error-rate');
+      const stormsInput = doc.getElementById('sandbox-storms');
+      const emergInput = doc.getElementById('sandbox-emergencies');
+      const supInput = doc.getElementById('sandbox-supervisor');
 
-      AtcSim.Scenarios.register(AtcSim.Sandbox.build({
+      const opts = {
+        discipline: disciplineSelect ? disciplineSelect.value : 'tower',
+        airport: airportSelect ? airportSelect.value : 'RDG',
         wind: {
           directionDeg: Number(directionInput && directionInput.value),
           speedKt: Number(speedInput && speedInput.value)
         },
-        density: densitySelect && densitySelect.value
-      }));
+        density: densitySelect && densitySelect.value,
+        storms: !!(stormsInput && stormsInput.checked),
+        emergencies: !!(emergInput && emergInput.checked),
+        supervisorEnabled: !!(supInput && supInput.checked)
+      };
+      if (errorRateInput && errorRateInput.value !== '') {
+        opts.readbackErrorRate = Number(errorRateInput.value) / 100;
+      }
+
+      AtcSim.Scenarios.register(AtcSim.Sandbox.build(opts));
       AtcSim.boot('sandbox');
     });
 
     on(doc.getElementById('exit-sandbox-btn'), 'click', () => {
       AtcSim.boot(AtcSim.ShiftPlan.currentScenarioId(AtcSim.Career.load(root)));
     });
+
+    // ---- Scenario Editor -------------------------------------------------------------------
+
+    on(doc.getElementById('editor-btn'), 'click', () => {
+      if (game.running && game.clock && !game.clock.paused) game.togglePause();
+      if (game.scenarioEditor) game.scenarioEditor.open();
+    });
+    on(doc.getElementById('editor-template-btn'), 'click', () => {
+      if (game.scenarioEditor) game.scenarioEditor.loadTemplate();
+    });
+    on(doc.getElementById('editor-validate-btn'), 'click', () => {
+      if (game.scenarioEditor) game.scenarioEditor.validateAndParse();
+    });
+    on(doc.getElementById('editor-launch-btn'), 'click', () => {
+      if (game.scenarioEditor) game.scenarioEditor.launchFromEditor();
+    });
+    on(doc.getElementById('editor-close-btn'), 'click', () => game.showScreen('briefing'));
 
     const helpPanel = doc.getElementById('help-panel');
 
@@ -230,7 +419,33 @@
           event.preventDefault();
           game.resetZoom();
           break;
+        case 'x':
+        case 'X': {
+          const pending = game.pipeline && game.pipeline.pending();
+          if (pending && pending.length > 0) {
+            event.preventDefault();
+            game.reviewReadback(pending[0].id, 'challenge');
+          }
+          break;
+        }
+        case 'c':
+        case 'C': {
+          const pending = game.pipeline && game.pipeline.pending();
+          if (pending && pending.length > 0) {
+            event.preventDefault();
+            game.reviewReadback(pending[0].id, 'accept');
+          }
+          break;
+        }
         default:
+          if (/^[1-9]$/.test(event.key)) {
+            const strips = doc.querySelectorAll('#strip-board .strip');
+            const idx = Number(event.key) - 1;
+            if (strips && strips[idx]) {
+              event.preventDefault();
+              game.selectByCallsign(strips[idx].getAttribute('data-callsign'));
+            }
+          }
           break;
       }
     });
@@ -248,7 +463,7 @@
       const list = doc.getElementById('help-list');
       if (!list) return;
       list.innerHTML = '';
-      AtcSim.Parser.helpLines().forEach(line => {
+      AtcSim.Parser.helpLines(game.world).forEach(line => {
         const item = doc.createElement('li');
 
         const syntax = doc.createElement('code');

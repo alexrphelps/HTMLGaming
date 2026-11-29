@@ -1048,3 +1048,177 @@ code {
         flex: 0 0 86px;
     }
 }
+
+/* ---- Hear-back timer & Arrival Sequence Ladder (Phase A) ---------------------------- */
+
+.readback-timer {
+    height: 3px;
+    width: 100%;
+    background: rgba(96, 124, 154, 0.25);
+    border-radius: 2px;
+    overflow: hidden;
+    margin: 4px 0 6px;
+}
+
+.readback-timer-fill {
+    height: 100%;
+    background: var(--amber);
+    transition: width 0.18s linear;
+}
+
+.sequence-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px;
+    background: rgba(9, 14, 20, 0.55);
+    border: 1px solid var(--panel-edge);
+    border-radius: 6px;
+    max-height: 150px;
+    overflow-y: auto;
+}
+
+.sequence-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: "Consolas", "SF Mono", monospace;
+    font-size: 11px;
+    padding: 3px 6px;
+    border-radius: 4px;
+    border-left: 3px solid var(--panel-edge-strong);
+    background: rgba(16, 24, 33, 0.7);
+}
+
+.sequence-row.sequence-good,
+.sequence-row.sequence-lead {
+    border-left-color: var(--green);
+}
+
+.sequence-row.sequence-tight {
+    border-left-color: var(--danger);
+    color: var(--danger);
+}
+
+.sequence-row.sequence-loose {
+    border-left-color: var(--amber);
+}
+
+/* ---- Phase B & C: ATIS warning & Visual Incident Replay ----------------------------- */
+
+.atis-btn.atis-warn {
+    color: var(--amber);
+    border-color: var(--amber);
+    background: var(--amber-soft);
+}
+
+.replay-box {
+    margin-bottom: 14px;
+    padding: 10px;
+    background: rgba(8, 12, 18, 0.85);
+    border: 1px solid var(--panel-edge);
+    border-radius: 8px;
+}
+
+#incident-replay-canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 4px;
+    border: 1px solid var(--panel-edge);
+}
+
+.replay-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+.replay-controls input[type="range"] {
+    flex: 1 1 auto;
+    accent-color: var(--amber);
+}
+
+.replay-time {
+    font-family: "Consolas", monospace;
+    font-size: 11px;
+    color: var(--amber);
+    min-width: 90px;
+    text-align: right;
+}
+
+/* ---- Phase E: Watch Supervisor Ops Deck --------------------------------------------- */
+
+.ops-deck-panel {
+    margin-top: 8px;
+    padding: 8px;
+    background: rgba(11, 18, 26, 0.9);
+    border: 1px solid var(--amber);
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ops-pos-card {
+    padding: 6px 8px;
+    background: rgba(18, 28, 39, 0.85);
+    border: 1px solid var(--panel-edge);
+    border-radius: 5px;
+    margin-bottom: 6px;
+}
+
+.ops-pos-card.is-overload {
+    border-color: var(--danger);
+    background: rgba(255, 107, 107, 0.12);
+}
+
+.ops-pos-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.ops-pos-meta {
+    font-family: "Consolas", monospace;
+    font-size: 10px;
+    color: var(--ink-dim);
+    margin: 2px 0 6px;
+}
+
+.ops-pos-actions,
+.ops-tmi-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.ops-staff-row {
+    font-family: "Consolas", monospace;
+    font-size: 10px;
+    color: var(--ink-dim);
+    padding: 2px 0;
+}
+
+/* ---- Phase F: Expanded Sandbox & Scenario Editor ------------------------------------ */
+
+.sandbox-check {
+    flex-direction: row !important;
+    align-items: center;
+    gap: 8px;
+}
+
+.editor-json {
+    width: 100%;
+    font-family: "Consolas", "SF Mono", monospace;
+    font-size: 11px;
+    line-height: 1.45;
+    padding: 10px;
+    color: var(--ink);
+    background: rgba(8, 12, 18, 0.9);
+    border: 1px solid var(--panel-edge-strong);
+    border-radius: 6px;
+    margin: 8px 0 14px;
+    resize: vertical;
+}

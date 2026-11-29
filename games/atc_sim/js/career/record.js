@@ -90,6 +90,11 @@
       academyComplete: false,
       shiftIndexInTier: 0,
       careerAtCap: false,
+      // Which position the player works (scenarios/schema.js's DISCIPLINES). Null means "not
+      // chosen yet" - the Academy is shared across all three (design doc S3), so the choice is
+      // only made once it is finished, and career/shiftPlan.js's needsDisciplineChoice() is what
+      // routes boot.js to the selection screen.
+      discipline: null,
       // Which facility (js/data/airports.js id) the player currently works, and a capped history
       // of every facility they have been hired at - career/shiftPlan.js's jobBoard()/applyForJob()
       // read this to decide what postings are open and to measure "passes since hire" against the
@@ -136,6 +141,18 @@
     if (typeof parsed.airport === 'string' && knownAirports &&
       Object.prototype.hasOwnProperty.call(knownAirports, parsed.airport.toUpperCase())) {
       record.airport = parsed.airport.toUpperCase();
+    }
+
+    // Validated against the discipline registry for the same reason `airport` is above. The
+    // fallback is a migration, not a default: a save written before disciplines existed but with
+    // a career already under way *is* a Tower career, and sending it to the selection screen
+    // would throw away a roster position, tier and facility that all still mean what they meant.
+    // Only a save that never got past the Academy legitimately has no discipline yet.
+    const knownDisciplines = (AtcSim.ScenarioSchema && AtcSim.ScenarioSchema.DISCIPLINES) || [];
+    if (typeof parsed.discipline === 'string' && knownDisciplines.indexOf(parsed.discipline) !== -1) {
+      record.discipline = parsed.discipline;
+    } else if (record.academyComplete || (typeof parsed.shiftsFlown === 'number' && parsed.shiftsFlown > 0)) {
+      record.discipline = 'tower';
     }
 
     NUMERIC_FIELDS.forEach(field => {

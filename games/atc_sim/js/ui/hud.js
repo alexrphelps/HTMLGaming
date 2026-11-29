@@ -30,12 +30,15 @@
     const elements = {
       clock: doc.getElementById('sim-clock'),
       clockScale: doc.getElementById('clock-scale'),
+      atisBtn: doc.getElementById('atis-runway-btn'),
       stripBoard: doc.getElementById('strip-board'),
       selectedPanel: doc.getElementById('selected-panel'),
       commsLog: doc.getElementById('comms-log'),
       toast: doc.getElementById('toast'),
       objectives: doc.getElementById('objective-list'),
       readbackPanel: doc.getElementById('readback-panel'),
+      sequenceHeading: doc.getElementById('sequence-heading'),
+      sequencePanel: doc.getElementById('sequence-panel'),
       zoomValue: doc.getElementById('zoom-value')
     };
 
@@ -58,6 +61,19 @@
       if (elements.clockScale) {
         elements.clockScale.textContent = game.clock.paused ? 'PAUSED' : game.clock.scale + '×';
         elements.clockScale.classList.toggle('is-paused', game.clock.paused);
+      }
+      if (elements.atisBtn) {
+        const showAtis = game.world.discipline !== 'enroute';
+        elements.atisBtn.hidden = !showAtis;
+        if (showAtis) {
+          const end = AtcSim.Airports.getRunwayEnd(game.world.airport, game.world.activeRunway);
+          const tw = end ? AtcSim.Geo.tailwindComponent(game.world.wind.directionDeg, game.world.wind.speedKt, end.heading) : 0;
+          const xw = end ? AtcSim.Geo.crosswindComponent(game.world.wind.directionDeg, game.world.wind.speedKt, end.heading) : 0;
+          const warn = tw >= 8 || xw >= game.world.config.wind.crosswindPenaltyThresholdKt;
+          elements.atisBtn.textContent = 'ATIS ' + (game.world.atisCode || 'A') + ' · RWY ' + game.world.activeRunway
+            + (tw >= 8 ? ' (TW!)' : (xw >= game.world.config.wind.crosswindPenaltyThresholdKt ? ' (XW!)' : ''));
+          elements.atisBtn.classList.toggle('atis-warn', warn);
+        }
       }
     }
 
@@ -84,6 +100,8 @@
       const base = rank === undefined ? 99 : rank;
       if (aircraft.tags && aircraft.tags.indexOf('emergency') !== -1) return base - 200;
       if (aircraft.tags && aircraft.tags.indexOf('priority') !== -1) return base - 100;
+      if (aircraft.handoffState === 'inbound') return base - 60;
+      if (aircraft.pendingRequest) return base - 40;
       return base;
     }
 
@@ -258,6 +276,16 @@
       elements.selectedPanel.appendChild(
         row('Clearances', clearances.length > 0 ? clearances.join(', ') : 'none')
       );
+      if (aircraft.pendingRequest) {
+        const req = aircraft.pendingRequest;
+        const reqLabel = req.kind === 'altitude'
+          ? ('FL' + Math.round((req.altitudeFt || 36000) / 100) + ' (' + req.reason + ')')
+          : ('Direct ' + req.fix + ' (' + req.reason + ')');
+        elements.selectedPanel.appendChild(row('Pilot request', reqLabel));
+      }
+      if (aircraft.handoffState === 'inbound') {
+        elements.selectedPanel.appendChild(row('Handoff', 'Inbound — Accept (ACP)'));
+      }
     }
 
     // ---- Read-back review -----------------------------------------------------------------
@@ -273,6 +301,12 @@
       const text = doc.createElement('p');
       text.className = 'readback-text';
 
+      const timerBar = doc.createElement('div');
+      timerBar.className = 'readback-timer';
+      const timerFill = doc.createElement('div');
+      timerFill.className = 'readback-timer-fill';
+      timerBar.appendChild(timerFill);
+
       const actions = doc.createElement('div');
       actions.className = 'readback-actions';
 
@@ -281,21 +315,22 @@
       acceptBtn.className = 'chrome-btn readback-accept';
       acceptBtn.setAttribute('data-transmission-id', String(transmission.id));
       acceptBtn.setAttribute('data-action', 'accept');
-      acceptBtn.textContent = 'Accept';
+      acceptBtn.textContent = 'Accept [C]';
 
       const challengeBtn = doc.createElement('button');
       challengeBtn.type = 'button';
       challengeBtn.className = 'chrome-btn readback-challenge';
       challengeBtn.setAttribute('data-transmission-id', String(transmission.id));
       challengeBtn.setAttribute('data-action', 'challenge');
-      challengeBtn.textContent = 'Challenge';
+      challengeBtn.textContent = 'Challenge [X]';
 
       actions.appendChild(acceptBtn);
       actions.appendChild(challengeBtn);
       card.appendChild(text);
+      card.appendChild(timerBar);
       card.appendChild(actions);
 
-      return { el: card, text };
+      return { el: card, text, timerBar, timerFill };
     }
 
     function renderReadbacks() {
@@ -328,6 +363,18 @@
         }
         const label = transmission.callsign + ': "' + transmission.readbackText + '"';
         if (entry.text.textContent !== label) entry.text.textContent = label;
+
+        if (entry.timerBar && entry.timerFill) {
+          if (transmission.reviewDeadline !== null && transmission.reviewStartedAt !== null) {
+            const total = Math.max(0.1, transmission.reviewDeadline - transmission.reviewStartedAt);
+            const remaining = Math.max(0, transmission.reviewDeadline - game.world.simTime);
+            const pct = Math.max(0, Math.min(100, (remaining / total) * 100));
+            entry.timerBar.hidden = false;
+            entry.timerFill.style.width = pct.toFixed(1) + '%';
+          } else {
+            entry.timerBar.hidden = true;
+          }
+        }
 
         const expectedNext = previousEl ? previousEl.nextSibling : elements.readbackPanel.firstChild;
         if (expectedNext !== entry.el) elements.readbackPanel.insertBefore(entry.el, expectedNext);
@@ -399,9 +446,51 @@
       }, 2600);
     }
 
+    // ---- Arrival sequence ladder (TRACON) -------------------------------------------------
+
+    function renderSequence() {
+      if (!elements.sequencePanel) return;
+      const isTracon = game.world.discipline === 'tracon' && !!AtcSim.Sequencing;
+      if (elements.sequenceHeading) elements.sequenceHeading.hidden = !isTracon;
+      elements.sequencePanel.hidden = !isTracon;
+      if (!isTracon) return;
+
+      const list = AtcSim.Sequencing.sequenceList(game.world);
+      elements.sequencePanel.innerHTML = '';
+      if (list.length === 0) {
+        const hint = doc.createElement('p');
+        hint.className = 'panel-hint';
+        hint.textContent = 'No arrivals sequenced yet.';
+        elements.sequencePanel.appendChild(hint);
+        return;
+      }
+
+      list.forEach(item => {
+        const line = doc.createElement('div');
+        line.className = 'sequence-row sequence-' + item.verdict;
+
+        const left = doc.createElement('span');
+        left.className = 'sequence-callsign';
+        left.textContent = '#' + item.sequence + ' ' + item.callsign + ' (' + item.runway + ')';
+
+        const right = doc.createElement('span');
+        right.className = 'sequence-gap';
+        const eta = Clock.formatElapsed(item.etaSeconds);
+        const gap = item.inTrailSeconds === null
+          ? 'LEAD'
+          : '+' + Math.round(item.inTrailSeconds) + 's ' + item.verdict.toUpperCase();
+        right.textContent = eta + ' · ' + gap;
+
+        line.appendChild(left);
+        line.appendChild(right);
+        elements.sequencePanel.appendChild(line);
+      });
+    }
+
     function update() {
       renderClock();
       renderStrips();
+      renderSequence();
       renderSelected();
       renderReadbacks();
     }

@@ -49,6 +49,46 @@
     }
   };
 
+  // Approach control. Ridgeport Approach is the only TRACON in this build (design doc S11's
+  // "1 TRACON airspace covering that same airport plus 1-2 nearby smaller airports"), and it is
+  // worked from the Ridgeport posting: record.airport stays "which metro area you work",
+  // record.discipline is "which position you work there".
+  //
+  // It stops at CPC because RDG's own meta.maxTier is 'cpc' - a TRACON Supervisor/Manager ladder
+  // would need approach rosters at Harborview and Meridian, which this build does not have. Same
+  // kind of scope decision as design doc S13.2's, and stated in the briefing copy rather than
+  // left for the player to discover.
+  const TRACON_ROSTERS = {
+    RDG: {
+      developmental: ['rdg_tracon_dev_1', 'rdg_tracon_dev_2', 'rdg_tracon_dev_3'],
+      cpc: ['rdg_tracon_cpc_1', 'rdg_tracon_cpc_2', 'rdg_tracon_cpc_3', 'rdg_tracon_cpc_4']
+    }
+  };
+
+  const ENROUTE_ROSTERS = {
+    RDG: {
+      developmental: ['rdg_enroute_dev_1', 'rdg_enroute_dev_2', 'rdg_enroute_dev_3'],
+      cpc: ['rdg_enroute_cpc_1', 'rdg_enroute_cpc_2', 'rdg_enroute_cpc_3']
+    }
+  };
+
+  const DISCIPLINE_ROSTERS = { tower: ROSTERS, tracon: TRACON_ROSTERS, enroute: ENROUTE_ROSTERS };
+
+  const DEFAULT_DISCIPLINE = 'tower';
+
+  function rostersFor(discipline) {
+    return DISCIPLINE_ROSTERS[discipline || DEFAULT_DISCIPLINE] || ROSTERS;
+  }
+
+  // Which positions a facility is actually staffed for, in DISCIPLINES order. Drives both the
+  // discipline-selection screen and the job board's eligibility filter.
+  function disciplinesAt(airportId) {
+    return AtcSim.ScenarioSchema.DISCIPLINES.filter(discipline => {
+      const table = DISCIPLINE_ROSTERS[discipline];
+      return !!(table && table[airportId]);
+    });
+  }
+
   function tiers() {
     return AtcSim.ScenarioSchema.TIERS;
   }
@@ -65,9 +105,12 @@
   // current facility's ceiling - see the module comment. Never below the facility's *lowest*
   // available tier either (a facility whose roster only starts at 'cpc', like Harborview, has no
   // 'developmental' content to fall into).
-  function clampTierToFacility(airportId, tier) {
+  // `discipline` comes last, defaulted, so every pre-existing two-argument call site still means
+  // exactly what it meant.
+  function clampTierToFacility(airportId, tier, discipline) {
     const meta = facilityMeta(airportId);
-    const airportRosters = ROSTERS[airportId] || ROSTERS.RDG;
+    const rosters = rostersFor(discipline);
+    const airportRosters = rosters[airportId] || rosters.RDG || ROSTERS.RDG;
     const available = tiers().filter(candidate => airportRosters[candidate]);
     if (available.length === 0) return meta.maxTier;
 
@@ -81,9 +124,10 @@
 
   // Never returns undefined - every registered airport has at least one roster entry, and
   // rosterFor always resolves to one of them via clampTierToFacility.
-  function rosterFor(airportId, tier) {
-    const airportRosters = ROSTERS[airportId] || ROSTERS.RDG;
-    const clamped = clampTierToFacility(airportId, tier);
+  function rosterFor(airportId, tier, discipline) {
+    const rosters = rostersFor(discipline);
+    const airportRosters = rosters[airportId] || rosters.RDG || ROSTERS.RDG;
+    const clamped = clampTierToFacility(airportId, tier, discipline);
     return airportRosters[clamped] || ROSTERS.RDG.cpc;
   }
 
@@ -94,7 +138,10 @@
     if (!record.academyComplete) return 'tower_intro';
 
     const airportId = record.airport || 'RDG';
-    const roster = rosterFor(airportId, record.tier);
+    // A record that finished the Academy but has not picked a position yet still resolves to a
+    // real scenario - boot.js shows the selection screen instead of starting it, but nothing
+    // downstream ever has to cope with a null id.
+    const roster = rosterFor(airportId, record.tier, record.discipline);
     if (record.retraining) return roster[0];
 
     const index = Math.min(record.shiftIndexInTier || 0, roster.length - 1);
@@ -118,7 +165,7 @@
     // back to this facility's ceiling here rather than teaching record.js about content
     // availability, so a tier the current facility has no shifts for never actually gets played
     // (or shown to the player - game.js persists whatever this function returns as game.career).
-    next.tier = clampTierToFacility(airportId, next.tier);
+    next.tier = clampTierToFacility(airportId, next.tier, next.discipline);
 
     // A promotion happened this shift (record.js already advanced .tier, possibly then clamped
     // just above) - start the new tier's roster from the top rather than carrying over an index
@@ -135,7 +182,7 @@
 
     if (outcome !== 'pass') return next;
 
-    const roster = rosterFor(airportId, next.tier);
+    const roster = rosterFor(airportId, next.tier, next.discipline);
     const atLastShift = (record.shiftIndexInTier || 0) >= roster.length - 1;
     if (atLastShift) {
       const meta = facilityMeta(airportId);
@@ -148,6 +195,38 @@
 
     next.shiftIndexInTier = (record.shiftIndexInTier || 0) + 1;
     return next;
+  }
+
+  // ---- Discipline selection --------------------------------------------------------------------
+  //
+  // Design doc S3/S5: the Academy is shared, and the position the player picks after it defines
+  // the bulk of their moment-to-moment gameplay from then on.
+
+  function needsDisciplineChoice(record) {
+    return !!record.academyComplete && !record.discipline && !record.terminated;
+  }
+
+  // Pure - returns { record, error }. Certification carries across positions, but a position's
+  // own procedures do not, so the roster restarts from the top of the player's current rank the
+  // same way applyForJob() restarts it on a facility change.
+  function chooseDiscipline(record, discipline) {
+    if (record.terminated) return { record, error: 'Your career here is over.' };
+    if (AtcSim.ScenarioSchema.DISCIPLINES.indexOf(discipline) === -1) {
+      return { record, error: 'Unknown position "' + discipline + '".' };
+    }
+
+    const airportId = record.airport || 'RDG';
+    if (disciplinesAt(airportId).indexOf(discipline) === -1) {
+      return { record, error: 'No ' + discipline + ' position is staffed at this facility.' };
+    }
+
+    const next = Object.assign({}, record);
+    next.discipline = discipline;
+    next.shiftIndexInTier = 0;
+    next.careerAtCap = false;
+    next.retraining = false;
+    next.tier = clampTierToFacility(airportId, next.tier, discipline);
+    return { record: next, error: null };
   }
 
   // ---- Job board -----------------------------------------------------------------------------
@@ -200,9 +279,16 @@
     return Object.keys(AIRPORTS).map(airportId => {
       const meta = AIRPORTS[airportId].meta;
       const current = airportId === (record.airport || 'RDG');
-      const check = current
+      let check = current
         ? { eligible: false, reason: 'This is your current posting.' }
         : checkRequirement(record, meta.applyRequirement);
+      // A facility can meet every requirement and still not staff the position the player is
+      // certified for - Cedar Fork has no approach control. Applied after the requirement checks
+      // so a career that is short on passes is told that first, which is the actionable half.
+      const discipline = record.discipline || DEFAULT_DISCIPLINE;
+      if (check.eligible && disciplinesAt(airportId).indexOf(discipline) === -1) {
+        check = { eligible: false, reason: 'No ' + discipline + ' position at this facility.' };
+      }
       return { airport: airportId, meta, current, eligible: check.eligible, reason: check.reason };
     });
   }
@@ -231,7 +317,8 @@
   }
 
   AtcSim.ShiftPlan = {
-    ROSTERS, rosterFor, currentScenarioId, applyAfterShift,
+    ROSTERS, DISCIPLINE_ROSTERS, rosterFor, currentScenarioId, applyAfterShift,
+    disciplinesAt, needsDisciplineChoice, chooseDiscipline,
     jobBoard, applyForJob, passesSinceHire
   };
 })(typeof window !== 'undefined' ? window : globalThis);

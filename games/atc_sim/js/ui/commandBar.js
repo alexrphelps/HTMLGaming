@@ -201,7 +201,8 @@
       // Runway/node identifiers are strings the vocabulary already matches exactly (e.g. runway
       // "09" is not the number 9) - only heading/altitude chips carry an actual number.
       const spec = instruction.args.find(item => item.name === name);
-      const numeric = spec && (spec.type === 'heading' || spec.type === 'altitude');
+      const numeric = spec
+        && (spec.type === 'heading' || spec.type === 'altitude' || spec.type === 'speed');
       const value = numeric && /^-?\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw;
 
       const args = {};
