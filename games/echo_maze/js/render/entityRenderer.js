@@ -3,6 +3,13 @@
 
   const em = window.EchoMaze || {};
 
+  function drawHalo(ctx, radius, color, alpha) {
+    ctx.fillStyle = em.alphaColor(color, alpha || 0.22);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   function drawItems(ctx, state, minX, maxX, minY, maxY, camX, camY) {
     for (let y = minY; y <= maxY; y++) {
       for (let x = minX; x <= maxX; x++) {
@@ -23,8 +30,7 @@
     ctx.save();
     ctx.globalAlpha = lit ? 1 : 0.42;
     ctx.translate(cx, cy + wobble);
-    ctx.shadowColor = color;
-    ctx.shadowBlur = lit ? 16 : 4;
+    if (lit) drawHalo(ctx, 18, color, 0.18);
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
     ctx.lineWidth = 2;
@@ -108,8 +114,7 @@
     ctx.translate(cx, cy);
     ctx.scale(pulse, pulse);
     ctx.globalAlpha = lit ? 1 : 0.58;
-    ctx.shadowColor = '#ffe27a';
-    ctx.shadowBlur = lit ? 30 : 12;
+    drawHalo(ctx, lit ? 28 : 20, '#ffe27a', lit ? 0.22 : 0.12);
     ctx.strokeStyle = '#ffe27a';
     ctx.fillStyle = 'rgba(255, 226, 122, 0.16)';
     ctx.lineWidth = 3;
@@ -133,9 +138,8 @@
 
     ctx.save();
     ctx.translate(cx, cy);
+    drawHalo(ctx, 30, '#8ef7a2', 0.22);
     ctx.rotate(spin);
-    ctx.shadowColor = '#8ef7a2';
-    ctx.shadowBlur = 28;
     ctx.strokeStyle = '#8ef7a2';
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -155,7 +159,10 @@
 
     const wc = em.cellOfWorld(w.x, w.y);
     const revealed = state.revealed.has(em.keyOf(wc.x, wc.y));
-    const near = Math.hypot(w.x - state.player.x, w.y - state.player.y) < em.CONFIG.cell * 7;
+    const nearDist = em.CONFIG.cell * 7;
+    const dx = w.x - state.player.x;
+    const dy = w.y - state.player.y;
+    const near = dx * dx + dy * dy < nearDist * nearDist;
     if (!revealed && !near) return;
 
     const sx = w.x - camX;
@@ -167,9 +174,8 @@
     ctx.globalAlpha = wakeAlpha;
     ctx.translate(sx, sy);
     ctx.scale(pulse, pulse);
-    ctx.shadowColor = '#ff4e38';
-    ctx.shadowBlur = 26;
-    ctx.fillStyle = 'rgba(255, 78, 56, 0.82)';
+    drawHalo(ctx, 28, '#ff4e38', 0.26);
+    ctx.fillStyle = 'rgba(255, 78, 56, 0.85)';
     ctx.strokeStyle = '#ffd8c2';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -186,11 +192,15 @@
 
   function drawEnemies(ctx, state, camX, camY) {
     if (!state.enemies) return;
+    const nearDist = em.CONFIG.cell * (4 + state.player.compassDanger);
+    const nearDistSq = nearDist * nearDist;
 
     for (const enemy of state.enemies) {
       const ec = em.cellOfWorld(enemy.x, enemy.y);
       const revealed = state.revealed.has(em.keyOf(ec.x, ec.y));
-      const near = Math.hypot(enemy.x - state.player.x, enemy.y - state.player.y) < em.CONFIG.cell * (4 + state.player.compassDanger);
+      const dx = enemy.x - state.player.x;
+      const dy = enemy.y - state.player.y;
+      const near = dx * dx + dy * dy < nearDistSq;
       if (!revealed && !near) continue;
 
       if (enemy.type === 'mimic' && !enemy.awake) {
@@ -207,8 +217,7 @@
 
     ctx.save();
     ctx.translate(sx, sy);
-    ctx.shadowColor = enemy.color;
-    ctx.shadowBlur = 12;
+    drawHalo(ctx, 16, enemy.color, 0.18);
     ctx.fillStyle = enemy.color;
     drawStar(ctx, 0, 0, 5, 11, 5);
     ctx.restore();
@@ -222,8 +231,7 @@
     ctx.save();
     ctx.translate(sx, sy);
     ctx.scale(pulse, pulse);
-    ctx.shadowColor = enemy.color;
-    ctx.shadowBlur = enemy.alert > 0 ? 24 : 14;
+    drawHalo(ctx, enemy.alert > 0 ? 25 : 19, enemy.color, enemy.alert > 0 ? 0.24 : 0.18);
     ctx.strokeStyle = '#f7fbff';
     ctx.fillStyle = em.alphaColor(enemy.color, enemy.type === 'sentry' ? 0.76 : 0.82);
     ctx.lineWidth = 2;
@@ -267,12 +275,12 @@
   function drawPlayer(ctx, state, sx, sy) {
     const p = state.player;
     const phased = p.phaseTimer > 0;
+    const glowColor = phased ? '#bd8cff' : '#7df9ff';
 
     ctx.save();
     ctx.translate(sx, sy);
+    drawHalo(ctx, phased ? p.r + 14 : p.r + 10, glowColor, 0.24);
     ctx.rotate(p.angle);
-    ctx.shadowColor = phased ? '#bd8cff' : '#7df9ff';
-    ctx.shadowBlur = phased ? 24 : 16;
     ctx.fillStyle = phased ? 'rgba(189, 140, 255, 0.95)' : 'rgba(216, 243, 255, 0.95)';
     ctx.beginPath();
     ctx.arc(0, 0, p.r, 0, Math.PI * 2);
@@ -305,13 +313,11 @@
 
     const ox = x0 + (dx + range + 0.5) * cell;
     const oy = y0 + (dy + range + 0.5) * cell;
+    const r = Math.max(radius, cell * 0.9);
     ctx.fillStyle = color;
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 10;
     ctx.beginPath();
-    ctx.arc(ox, oy, Math.max(radius, cell * 0.9), 0, Math.PI * 2);
+    ctx.arc(ox, oy, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.shadowBlur = 0;
   }
 
   function drawStar(ctx, cx, cy, inner, outer, points) {

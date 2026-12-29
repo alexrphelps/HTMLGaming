@@ -12,10 +12,21 @@
   }
 
   function addSuppressionSources(state) {
-    for (const enemy of state.enemies) {
+    const families = state.weaponFamilies || {};
+    let activeCount = 0;
+    let onlyActive = null;
+    for (const family in families) {
+      if (acd.hasFamily(state, family)) {
+        activeCount++;
+        onlyActive = family;
+      }
+    }
+
+    const enemies = state.enemies;
+    for (let i = 0; i < enemies.length; i++) {
+      const enemy = enemies[i];
       if (enemy.type === 'nullMoth' && enemy.suppressedFamily) {
-        const activeFamilies = Object.keys(state.weaponFamilies || {}).filter(family => acd.hasFamily(state, family));
-        if (activeFamilies.length <= 1 && activeFamilies[0] === enemy.suppressedFamily) continue;
+        if (activeCount <= 1 && onlyActive === enemy.suppressedFamily) continue;
         state.suppressedFamilies.add(enemy.suppressedFamily);
       }
     }
@@ -47,14 +58,30 @@
     enemy.shotTimer = enemy.shotCooldown;
   }
 
+  const isSupportShield = hasType('warden', 'shieldbearer');
+  const isHealerType = hasType('healer');
+  const isHealerFlag = hasFlag('healer');
+  const isBlinker = hasType('phaser', 'blink');
+  const isLeecher = hasType('leecher');
+  const isRanged = hasFlag('ranged');
+  const isBossSpawner = hasType('boss', 'harbinger');
+
+  const SUPPORT_RANGE_SQ = 145 * 145;
+  const HEAL_RANGE_SQ = 150 * 150;
+
   const behaviors = {
     supportShield: {
-      applies: enemy => hasType('warden', 'shieldbearer')(enemy),
+      applies: isSupportShield,
       update(state, enemy, dt) {
         enemy.supportTimer -= dt;
         if (enemy.supportTimer > 0) return;
-        for (const ally of state.enemies) {
-          if (ally.id !== enemy.id && Math.hypot(ally.x - enemy.x, ally.y - enemy.y) < 145) {
+        const enemies = state.enemies;
+        for (let i = 0; i < enemies.length; i++) {
+          const ally = enemies[i];
+          if (ally.id === enemy.id) continue;
+          const dx = ally.x - enemy.x;
+          const dy = ally.y - enemy.y;
+          if (dx * dx + dy * dy < SUPPORT_RANGE_SQ) {
             ally.shield = Math.max(ally.shield || 0, ally.maxHp * 0.2);
           }
         }
@@ -62,16 +89,29 @@
       }
     },
     healer: {
-      applies: enemy => hasType('healer')(enemy) || hasFlag('healer')(enemy),
+      applies: enemy => isHealerType(enemy) || isHealerFlag(enemy),
       update(state, enemy, dt) {
-        const wounded = state.enemies
-          .filter(ally => ally.id !== enemy.id && ally.hp < ally.maxHp && Math.hypot(ally.x - enemy.x, ally.y - enemy.y) < 150)
-          .sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0];
+        const enemies = state.enemies;
+        let wounded = null;
+        let lowestRatio = 1;
+        for (let i = 0; i < enemies.length; i++) {
+          const ally = enemies[i];
+          if (ally.id === enemy.id || ally.hp >= ally.maxHp) continue;
+          const dx = ally.x - enemy.x;
+          const dy = ally.y - enemy.y;
+          if (dx * dx + dy * dy < HEAL_RANGE_SQ) {
+            const ratio = ally.hp / ally.maxHp;
+            if (ratio < lowestRatio) {
+              lowestRatio = ratio;
+              wounded = ally;
+            }
+          }
+        }
         if (wounded) wounded.hp = Math.min(wounded.maxHp, wounded.hp + (7 + state.threat) * dt);
       }
     },
     blink: {
-      applies: enemy => hasType('phaser', 'blink')(enemy),
+      applies: isBlinker,
       update(state, enemy, dt, context) {
         enemy.blinkTimer -= dt;
         if (enemy.blinkTimer > 0 || context.distance <= 120) return;
@@ -83,7 +123,7 @@
       }
     },
     leeching: {
-      applies: hasType('leecher'),
+      applies: isLeecher,
       update(state, enemy, dt, context) {
         if (context.distance >= 118 || state.tower.shield <= 0) return;
         const drained = Math.min(state.tower.shield, (4 + state.threat * 0.25) * dt);
@@ -92,7 +132,7 @@
       }
     },
     rangedVolley: {
-      applies: hasFlag('ranged'),
+      applies: isRanged,
       wantsMovement: (state, enemy, context) => context.distance >= enemy.shotRange,
       update(state, enemy, dt, context) {
         if (context.distance >= enemy.shotRange) return;
@@ -101,11 +141,12 @@
       }
     },
     bossSpawner: {
-      applies: hasType('boss', 'harbinger'),
+      applies: isBossSpawner,
       update(state, enemy, dt) {
         enemy.spawnTimer -= dt;
         if (enemy.spawnTimer > 0) return;
-        for (let s = 0; s < 2 + Math.floor(state.threat / 4); s++) {
+        const spawnCount = 2 + Math.floor(state.threat / 4);
+        for (let s = 0; s < spawnCount; s++) {
           acd.spawnEnemy(state, state.rng.random() < 0.6 ? 'swarm' : 'basic', {
             x: enemy.x + state.rng.range(26, -26),
             y: enemy.y + state.rng.range(26, -26)
@@ -116,16 +157,24 @@
     }
   };
 
+  const behaviorList = Object.values(behaviors);
+  const movementBehaviors = behaviorList.filter(behavior => typeof behavior.wantsMovement === 'function');
+
   function movementAllowed(state, enemy, context) {
-    return Object.values(behaviors)
-      .filter(behavior => behavior.applies(enemy) && behavior.wantsMovement)
-      .every(behavior => behavior.wantsMovement(state, enemy, context));
+    for (let i = 0; i < movementBehaviors.length; i++) {
+      const behavior = movementBehaviors[i];
+      if (behavior.applies(enemy) && !behavior.wantsMovement(state, enemy, context)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   function updateEnemyBehaviors(state, enemy, dt, context) {
-    Object.values(behaviors).forEach(behavior => {
+    for (let i = 0; i < behaviorList.length; i++) {
+      const behavior = behaviorList[i];
       if (behavior.applies(enemy)) behavior.update(state, enemy, dt, context);
-    });
+    }
   }
 
   acd.ENEMY_BEHAVIORS = behaviors;

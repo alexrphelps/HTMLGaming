@@ -78,6 +78,13 @@ class GameHubIframeGame {
     cleanup() {
         this.stop();
         if (this.iframe) {
+            this.iframe.onload = null;
+            this.iframe.onerror = null;
+            try {
+                this.iframe.src = 'about:blank';
+            } catch (error) {
+                // Ignore detached iframe navigation errors during teardown.
+            }
             this.iframe.remove();
             this.iframe = null;
         }

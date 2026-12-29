@@ -4,7 +4,19 @@
   const acd = global.NeonArcaneCoreDefense;
 
   function mutationLevel(state, id) {
-    return state.activeMutations.filter(mutation => mutation.id === id).length;
+    const list = state.activeMutations;
+    const len = list.length;
+    if (len === 0) return 0;
+    if (state._mutationCountsLen !== len || !state._mutationCounts) {
+      const counts = Object.create(null);
+      for (let i = 0; i < len; i++) {
+        const mutId = list[i].id;
+        counts[mutId] = (counts[mutId] || 0) + 1;
+      }
+      state._mutationCounts = counts;
+      state._mutationCountsLen = len;
+    }
+    return state._mutationCounts[id] || 0;
   }
 
   function syncDrones(state) {
@@ -207,18 +219,25 @@
   }
 
   function updateEnemyShots(state, dt) {
-    for (let i = state.enemyShots.length - 1; i >= 0; i--) {
-      const shot = state.enemyShots[i];
+    const shots = state.enemyShots;
+    const cx = state.center.x;
+    const cy = state.center.y;
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const shot = shots[i];
       shot.life -= dt;
       shot.x += shot.vx * dt;
       shot.y += shot.vy * dt;
 
-      if (Math.hypot(shot.x - state.center.x, shot.y - state.center.y) < 42) {
+      const dx = shot.x - cx;
+      const dy = shot.y - cy;
+      if (dx * dx + dy * dy < 1764) {
         damageTower(state, shot.damage);
-        acd.addFloatText(state, state.center.x, state.center.y - 44, `-${Math.round(shot.damage)}`, acd.PALETTE.enemy.orange, 12);
-        state.enemyShots.splice(i, 1);
+        acd.addFloatText(state, cx, cy - 44, `-${Math.round(shot.damage)}`, acd.PALETTE.enemy.orange, 12);
+        shots[i] = shots[shots.length - 1];
+        shots.pop();
       } else if (shot.life <= 0) {
-        state.enemyShots.splice(i, 1);
+        shots[i] = shots[shots.length - 1];
+        shots.pop();
       }
     }
   }

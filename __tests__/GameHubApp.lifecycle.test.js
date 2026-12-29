@@ -129,4 +129,30 @@ describe('GameHubApp lifecycle', () => {
         expect(cleanup).toHaveBeenCalled();
         expect(app.currentGame).toBeNull();
     });
+
+    test('leaving game-screen via Home, Escape, or navigateTo cleans up active game', async () => {
+        const app = createApp();
+        app.setupNavigation();
+
+        const stopA = jest.fn();
+        const cleanupA = jest.fn();
+        app.navigateTo('game-selector', false);
+        app.navigateTo('game-screen');
+        app.currentGame = { stop: stopA, cleanup: cleanupA };
+        document.getElementById('home-btn').click();
+        await Promise.resolve();
+        expect(stopA).toHaveBeenCalled();
+        expect(cleanupA).toHaveBeenCalled();
+        expect(app.currentGame).toBeNull();
+
+        const stopB = jest.fn();
+        const cleanupB = jest.fn();
+        app.navigateTo('game-screen');
+        app.currentGame = { stop: stopB, cleanup: cleanupB };
+        app.handleGlobalKeydown({ key: 'Escape', code: 'Escape', preventDefault: jest.fn() });
+        await Promise.resolve();
+        expect(stopB).toHaveBeenCalled();
+        expect(cleanupB).toHaveBeenCalled();
+        expect(app.currentGame).toBeNull();
+    });
 });

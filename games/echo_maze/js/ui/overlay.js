@@ -9,28 +9,45 @@
     const model = em.overlayModelForState(state);
 
     if (!model.visible) {
-      dom.overlay.classList.remove('visible');
+      if (app._overlaySignature !== 'hidden') {
+        app._overlaySignature = 'hidden';
+        dom.overlay.classList.remove('visible');
+      }
       return;
     }
 
+    let statsHtml = '';
+    if (model.statsKind === 'menu') {
+      statsHtml = menuMarkup();
+    } else if (model.statsKind === 'upgrade') {
+      statsHtml = upgradeMarkup(state, state.pendingUpgrades || []);
+    } else if (model.statsKind === 'tutorial') {
+      statsHtml = tutorialInfoMarkup(state.tutorialInfo);
+    } else if (model.statsKind === 'result') {
+      statsHtml = resultStatsMarkup(state.finalStats);
+    }
+
+    const signature = [
+      model.statsClass,
+      model.title,
+      model.text,
+      model.buttons.primary.visible ? model.buttons.primary.label : '',
+      model.buttons.secondary.visible ? model.buttons.secondary.label : '',
+      model.buttons.tertiary.visible ? model.buttons.tertiary.label : '',
+      statsHtml
+    ].join('\x00');
+
+    if (app._overlaySignature === signature) return;
+    app._overlaySignature = signature;
+
     dom.overlay.classList.add('visible');
-    dom.overlayStats.innerHTML = '';
     dom.overlayStats.className = model.statsClass;
     dom.overlayTitle.textContent = model.title;
     dom.overlayText.textContent = model.text;
     applyButtonModel(dom.primaryBtn, model.buttons.primary);
     applyButtonModel(dom.secondaryBtn, model.buttons.secondary);
     applyButtonModel(dom.tertiaryBtn, model.buttons.tertiary);
-
-    if (model.statsKind === 'menu') {
-      dom.overlayStats.innerHTML = menuMarkup();
-    } else if (model.statsKind === 'upgrade') {
-      dom.overlayStats.innerHTML = upgradeMarkup(state, state.pendingUpgrades || []);
-    } else if (model.statsKind === 'tutorial') {
-      dom.overlayStats.innerHTML = tutorialInfoMarkup(state.tutorialInfo);
-    } else if (model.statsKind === 'result') {
-      dom.overlayStats.innerHTML = resultStatsMarkup(state.finalStats);
-    }
+    dom.overlayStats.innerHTML = statsHtml;
   }
 
   function applyButtonModel(button, model) {

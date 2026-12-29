@@ -3,6 +3,14 @@
 
   const em = window.EchoMaze || {};
 
+  function setHtmlIfChanged(app, key, element, html) {
+    if (!element) return;
+    if (!app._hudCache) app._hudCache = {};
+    if (app._hudCache[key] === html) return;
+    app._hudCache[key] = html;
+    element.innerHTML = html;
+  }
+
   const BEGINNER_RUN_STAT_GROUPS = [
     {
       render(state) {
@@ -105,7 +113,7 @@
         div.textContent = msg.text;
       }
 
-      const opacity = String(Math.max(0.14, Math.min(1, msg.ttl / 1.2)));
+      const opacity = String(Math.round(Math.max(0.14, Math.min(1, msg.ttl / 1.2)) * 20) / 20);
       if (div.style.opacity !== opacity) {
         div.style.opacity = opacity;
       }
@@ -114,7 +122,7 @@
 
   function meter(label, value, max, color, detail) {
     const safeMax = Math.max(1, max);
-    const fill = Math.max(0, Math.min(1, value / safeMax)) * 100;
+    const fill = Math.round(Math.max(0, Math.min(1, value / safeMax)) * 200) / 2;
 
     return `
       <div class="meter" style="--meter-color: ${em.safeColor(color)}; --meter-fill: ${fill}%">
@@ -227,12 +235,12 @@
     if (!app.dom.vitalsDock) return;
 
     if (!shouldShowVitals(app.state)) {
-      app.dom.vitalsDock.innerHTML = '';
+      setHtmlIfChanged(app, 'vitalsDock', app.dom.vitalsDock, '');
       app.dom.vitalsDock.classList.add('hidden');
       return;
     }
 
-    app.dom.vitalsDock.innerHTML = vitalsMarkup(app.state);
+    setHtmlIfChanged(app, 'vitalsDock', app.dom.vitalsDock, vitalsMarkup(app.state));
     app.dom.vitalsDock.classList.remove('hidden');
   }
 
@@ -254,7 +262,7 @@
     const wardenText = !state.warden ? 'Dormant' : state.warden.wake > 0 ? 'Waking' : 'Hunting';
     const dangerText = state.danger < 0.25 ? 'Calm' : state.danger < 0.55 ? 'Rising' : state.danger < 0.82 ? 'High' : 'Critical';
 
-    app.dom.goalText.innerHTML = em.goalHtmlForState(state);
+    setHtmlIfChanged(app, 'goalText', app.dom.goalText, em.goalHtmlForState(state));
     updateVitals(app);
 
     if (state.gameMode === 'beginner') {
@@ -263,28 +271,28 @@
       return;
     }
 
-    app.dom.runStats.innerHTML = `
+    setHtmlIfChanged(app, 'runStats', app.dom.runStats, `
       ${statMarkup('Score', state.score)}
       ${statMarkup('Anchors', anchorStatText(state))}
       ${statMarkup('Tier', state.tier)}
       ${statMarkup('Warden', wardenText, 'warden ' + wardenText.toLowerCase())}
-    `;
+    `);
 
-    app.dom.itemMeters.innerHTML = `
+    setHtmlIfChanged(app, 'itemMeters', app.dom.itemMeters, `
       ${meter('Vision', p.vision - p.minVision, em.CONFIG.maxVision - p.minVision, em.ITEM_DATA.lantern.color, p.vision.toFixed(1))}
       ${meter('Danger', state.danger, 1, '#ff4e38', dangerText)}
       ${pips('Compass', p.compass, em.CONFIG.playerCaps.maxCompass, em.ITEM_DATA.compass.color, p.compass + '/' + em.CONFIG.playerCaps.maxCompass)}
       ${speedMeterMarkup(state)}
       ${pips('Battery', p.battery, em.CONFIG.playerCaps.maxBattery, em.ITEM_DATA.battery.color, p.battery + '/' + em.CONFIG.playerCaps.maxBattery)}
       ${itemTotalMarkup('Items', state.items, em.ITEM_DATA.relic.color)}
-    `;
+    `);
 
-    app.dom.secondaryStats.innerHTML = `
+    setHtmlIfChanged(app, 'secondaryStats', app.dom.secondaryStats, `
       <span>Depth ${em.escapeHtml(state.maxDepth)}</span>
       <span>Revealed ${em.escapeHtml(state.revealed.size)}</span>
       <span>${em.escapeHtml(upgradeSummary(state))}</span>
       <span>${em.escapeHtml(pc.x)}, ${em.escapeHtml(pc.y)}</span>
-    `;
+    `);
 
     renderMessages(app);
   }
@@ -293,13 +301,13 @@
     const state = app.state;
     const context = { pc };
     const runStats = renderBeginnerGroups(BEGINNER_RUN_STAT_GROUPS, state, context);
-    app.dom.runStats.innerHTML = runStats.join('');
+    setHtmlIfChanged(app, 'runStats', app.dom.runStats, runStats.join(''));
 
     const meters = renderBeginnerGroups(BEGINNER_METER_GROUPS, state, context);
-    app.dom.itemMeters.innerHTML = meters.length ? meters.join('') : '';
+    setHtmlIfChanged(app, 'itemMeters', app.dom.itemMeters, meters.length ? meters.join('') : '');
 
     const secondary = renderBeginnerGroups(BEGINNER_SECONDARY_GROUPS, state, context);
-    app.dom.secondaryStats.innerHTML = secondary.join('');
+    setHtmlIfChanged(app, 'secondaryStats', app.dom.secondaryStats, secondary.join(''));
   }
 
   function speedMeterMarkup(state) {

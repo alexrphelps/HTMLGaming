@@ -184,16 +184,15 @@ body {
     width: 100%;
     height: 100%;
     padding: 2rem;
+    display: none;
     opacity: 0;
-    transform: translateX(20px);
-    transition: all 0.3s ease;
     pointer-events: none;
     overflow-y: auto;
 }
 
 .screen.active {
+    display: block;
     opacity: 1;
-    transform: translateX(0);
     pointer-events: auto;
 }
 
@@ -591,6 +590,10 @@ body {
 /* Game Screen - Full window layout */
 #game-screen {
     padding: 0;
+    overflow: hidden;
+}
+
+#game-screen.active {
     display: flex;
     flex-direction: column;
 }

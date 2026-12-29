@@ -1,5 +1,5 @@
 :root {
-  --panel: rgba(7, 12, 18, 0.82);
+  --panel: rgba(7, 12, 18, 0.92);
   --panel-strong: rgba(7, 12, 18, 0.95);
   --text: #dff7ff;
   --muted: #8fb2bf;
@@ -45,7 +45,6 @@ canvas {
   border: 1px solid rgba(125, 249, 255, 0.18);
   border-radius: 8px;
   box-shadow: 0 18px 45px rgba(0, 0, 0, 0.36);
-  backdrop-filter: blur(10px);
   transition: opacity 160ms ease, transform 160ms ease;
 }
 
@@ -147,7 +146,7 @@ canvas {
   width: var(--meter-fill);
   height: 100%;
   background: var(--meter-color);
-  box-shadow: 0 0 12px var(--meter-color);
+  
 }
 
 .pip-row {
@@ -166,7 +165,7 @@ canvas {
 
 .pip-row .filled {
   background: var(--meter-color);
-  box-shadow: 0 0 10px var(--meter-color);
+  
 }
 
 .item-total {
@@ -198,11 +197,10 @@ canvas {
   gap: 7px;
   width: min(340px, calc(100vw - 28px));
   padding: 10px 12px;
-  background: rgba(7, 12, 18, 0.80);
+  background: rgba(7, 12, 18, 0.92);
   border: 1px solid rgba(216, 243, 255, 0.20);
   border-radius: 8px;
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.34);
-  backdrop-filter: blur(10px);
   transform: translateX(-50%);
   transition: opacity 150ms ease, transform 150ms ease;
   pointer-events: none;
@@ -348,11 +346,10 @@ canvas {
   bottom: 14px;
   width: min(360px, calc(100vw - 28px));
   padding: 10px 12px;
-  background: rgba(7, 12, 18, 0.76);
+  background: rgba(7, 12, 18, 0.90);
   border: 1px solid rgba(125, 249, 255, 0.16);
   border-radius: 8px;
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.30);
-  backdrop-filter: blur(10px);
   color: var(--muted);
   font-size: 12px;
   line-height: 1.6;
@@ -408,8 +405,7 @@ kbd {
   padding: 24px;
   background:
     radial-gradient(circle at 50% 45%, rgba(35, 86, 104, 0.18), transparent 38%),
-    rgba(0, 0, 0, 0.50);
-  backdrop-filter: blur(3px);
+    rgba(0, 0, 0, 0.68);
 }
 
 #overlay.visible { display: grid; }

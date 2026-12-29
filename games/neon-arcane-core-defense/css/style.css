@@ -50,15 +50,15 @@ canvas {
   gap: var(--hud-gap);
   pointer-events: none;
   z-index: 4;
+  contain: layout style;
 }
 
 .panel {
-  background: linear-gradient(180deg, rgba(14, 23, 50, .82), rgba(5, 8, 22, .62));
+  background: linear-gradient(180deg, rgba(10, 18, 42, .92), rgba(5, 8, 22, .86));
   border: 1px solid var(--line);
-  box-shadow: 0 0 24px rgba(104, 245, 255, .12), inset 0 0 20px rgba(179, 108, 255, .08);
+  box-shadow: 0 0 16px rgba(104, 245, 255, .10);
   border-radius: 14px;
   padding: 10px 12px;
-  backdrop-filter: blur(7px);
 }
 
 .statusPanel {
@@ -129,7 +129,6 @@ canvas {
   width: 50%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--cyan), var(--violet));
-  box-shadow: 0 0 14px rgba(104, 245, 255, .9);
 }
 
 .bar.hp > i {
@@ -138,7 +137,6 @@ canvas {
 
 .bar.shield > i {
   background: linear-gradient(90deg, #1d8dff, var(--cyan), #ffffff);
-  box-shadow: 0 0 14px rgba(104, 245, 255, .95);
 }
 
 .rightHud {
@@ -193,6 +191,7 @@ canvas {
   gap: 8px;
   pointer-events: none;
   z-index: 5;
+  contain: layout style;
 }
 
 .vitalRow {
@@ -232,6 +231,7 @@ canvas {
   overflow: hidden;
   pointer-events: none;
   z-index: 3;
+  contain: layout style;
 }
 
 .towerStatsList,

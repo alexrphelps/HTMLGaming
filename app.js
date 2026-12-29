@@ -356,6 +356,7 @@ class GameHubApp {
                 
                 setTimeout(() => {
                     this.appContainer.style.opacity = '1';
+                    setTimeout(() => { this.appContainer.style.transition = ''; }, 350);
                     resolve();
                 }, 50);
             }, 500);
@@ -434,14 +435,22 @@ class GameHubApp {
         // Setup navigation button event listeners
         if (navElements.homeBtn) {
             this.addManagedListener(navElements.homeBtn, 'click', () => {
-                this.navigateTo('game-selector');
+                if (this.navigationState.current === 'game-screen' && this.currentGame) {
+                    this.exitCurrentGame();
+                } else {
+                    this.navigateTo('game-selector');
+                }
             });
         }
         
         // Setup back button if it exists
         if (navElements.backBtn) {
             this.addManagedListener(navElements.backBtn, 'click', () => {
-                this.navigateBack();
+                if (this.navigationState.current === 'game-screen' && this.currentGame) {
+                    this.exitCurrentGame();
+                } else {
+                    this.navigateBack();
+                }
             });
         }
         
@@ -461,7 +470,11 @@ class GameHubApp {
         if (config && config.keyboardShortcut === e.key) {
             e.preventDefault();
             if (e.key === 'Escape') {
-                this.navigateBack();
+                if (this.navigationState.current === 'game-screen') {
+                    this.exitCurrentGame();
+                } else {
+                    this.navigateBack();
+                }
             } else {
                 this.navigateTo(config.id);
             }
@@ -472,7 +485,11 @@ class GameHubApp {
             this.exitCurrentGame();
         } else if (e.altKey && e.key === 'ArrowLeft' && this.navigationState.canGoBack) {
             e.preventDefault();
-            this.navigateBack();
+            if (this.navigationState.current === 'game-screen' && this.currentGame) {
+                this.exitCurrentGame();
+            } else {
+                this.navigateBack();
+            }
         }
     }
     
@@ -500,8 +517,13 @@ class GameHubApp {
             }
         }
         
+        // Clean up active game if navigating away from game-screen
+        const previousScreen = this.navigationState.current;
+        if (previousScreen === 'game-screen' && screenName !== 'game-screen' && this.currentGame) {
+            this.cleanupCurrentGame();
+        }
         // Update navigation state
-        this.navigationState.previous = this.navigationState.current;
+        this.navigationState.previous = previousScreen;
         this.navigationState.current = screenName;
         this.navigationState.canGoBack = this.navigationHistory.length > 0;
         
@@ -526,6 +548,9 @@ class GameHubApp {
         
         const previousEntry = this.navigationHistory.pop();
         const previousScreen = previousEntry.screen;
+        if (this.navigationState.current === 'game-screen' && previousScreen !== 'game-screen' && this.currentGame) {
+            this.cleanupCurrentGame();
+        }
         
         // Update navigation state
         this.navigationState.previous = this.navigationState.current;

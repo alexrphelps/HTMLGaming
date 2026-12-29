@@ -169,12 +169,23 @@
     update(state, dt) {
       const tower = state.tower;
       const ringRadius = 96 + tower.flameRing * 2.6;
-      for (const enemy of state.enemies) {
-        const distance = Math.hypot(enemy.x - state.center.x, enemy.y - state.center.y);
-        if (distance < ringRadius + enemy.radius) {
-          acd.damageEnemy(state, enemy, (tower.flameRing + tower.damage * 0.06) * dt, { noText: true, source: 'flame', family: 'aura' });
-          if (tower.turretModes.aura === 'cryoAura') enemy.slowTimer = Math.max(enemy.slowTimer || 0, 0.5);
-          if (state.rng.random() < 0.12) acd.sparkle(state, enemy.x, enemy.y, tower.turretModes.aura === 'cryoAura' ? acd.PALETTE.player.blue : acd.PALETTE.player.purple);
+      const cx = state.center.x;
+      const cy = state.center.y;
+      const dps = (tower.flameRing + tower.damage * 0.06) * dt;
+      const isCryo = tower.turretModes.aura === 'cryoAura';
+      const sparkColor = isCryo ? acd.PALETTE.player.blue : acd.PALETTE.player.purple;
+      const enemies = state.enemies;
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const enemy = enemies[i];
+        if (!enemy) continue;
+        const dx = enemy.x - cx;
+        const dy = enemy.y - cy;
+        const hitR = ringRadius + enemy.radius;
+        if (dx * dx + dy * dy < hitR * hitR) {
+          acd.damageEnemy(state, enemy, dps, { noText: true, source: 'flame', family: 'aura' });
+          if (enemy.hp <= 0) continue;
+          if (isCryo) enemy.slowTimer = Math.max(enemy.slowTimer || 0, 0.5);
+          if (state.rng.random() < 0.12) acd.sparkle(state, enemy.x, enemy.y, sparkColor);
         }
       }
     },
@@ -383,11 +394,20 @@
       const hitRadius = acd.bladeHitRadius(state);
       const damage = acd.bladeDamage(state) * dt;
       const positions = orbitBladePositions(state);
+      const enemies = state.enemies;
+      const hasInferno = tower.bladeBurn > 0 || acd.hasEvolution(state, 'blades', 'infernoHoning');
+      const sparkColor = tower.bladeBurn > 0 ? acd.PALETTE.enemy.orange : acd.PALETTE.player.violet;
 
-      for (const enemy of [...state.enemies]) {
-        for (const blade of positions) {
-          const distance = Math.hypot(enemy.x - blade.x, enemy.y - blade.y);
-          if (distance > enemy.radius + hitRadius) continue;
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const enemy = enemies[i];
+        if (!enemy || enemy.hp <= 0) continue;
+        const reach = enemy.radius + hitRadius;
+        const reachSq = reach * reach;
+        for (let b = 0; b < positions.length; b++) {
+          const blade = positions[b];
+          const dx = enemy.x - blade.x;
+          const dy = enemy.y - blade.y;
+          if (dx * dx + dy * dy > reachSq) continue;
 
           acd.damageEnemy(state, enemy, damage, { noText: true, source: 'blades', family: 'blades' });
           if (enemy.hp <= 0) break;
@@ -395,12 +415,12 @@
             enemy.slowTimer = Math.max(enemy.slowTimer || 0, 0.42 + tower.bladeSlow * 0.8);
             enemy.bladeSlowStrength = Math.max(enemy.bladeSlowStrength || 0, tower.bladeSlow);
           }
-          if (tower.bladeBurn > 0 || acd.hasEvolution(state, 'blades', 'infernoHoning')) {
+          if (hasInferno) {
             enemy.burnTimer = Math.max(enemy.burnTimer || 0, 2.4);
             enemy.burnDps = Math.max(enemy.burnDps || 0, tower.bladeBurn || tower.damage * 0.18);
           }
           if (runtime.sparkTimer <= 0) {
-            acd.sparkle(state, blade.x, blade.y, tower.bladeBurn > 0 ? acd.PALETTE.enemy.orange : acd.PALETTE.player.violet, 0.9);
+            acd.sparkle(state, blade.x, blade.y, sparkColor, 0.9);
             runtime.sparkTimer = 0.04;
           }
           break;

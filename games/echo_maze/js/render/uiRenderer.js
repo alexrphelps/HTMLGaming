@@ -13,7 +13,6 @@
     const camX = state.camera.x - w / 2 + shakeX;
     const camY = state.camera.y - h / 2 + shakeY;
 
-    ctx.clearRect(0, 0, w, h);
     em.drawVoid(ctx, w, h);
 
     const minCellX = Math.floor(camX / em.CONFIG.cell) - 2;
@@ -33,10 +32,14 @@
     em.drawObjective(ctx, state, camX, camY);
     em.drawExitPortal(ctx, state, camX, camY);
 
-    for (let y = minCellY; y <= maxCellY; y++) {
-      for (let x = minCellX; x <= maxCellX; x++) {
-        if (!state.revealed.has(em.keyOf(x, y))) continue;
-        em.drawCellWalls(ctx, state, x, y, camX, camY);
+    if (em.drawVisibleWalls) {
+      em.drawVisibleWalls(ctx, state, minCellX, maxCellX, minCellY, maxCellY, camX, camY);
+    } else {
+      for (let y = minCellY; y <= maxCellY; y++) {
+        for (let x = minCellX; x <= maxCellX; x++) {
+          if (!state.revealed.has(em.keyOf(x, y))) continue;
+          em.drawCellWalls(ctx, state, x, y, camX, camY);
+        }
       }
     }
 

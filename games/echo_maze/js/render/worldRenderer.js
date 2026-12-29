@@ -3,12 +3,28 @@
 
   const em = window.EchoMaze || {};
 
+  let cachedVoidCtx = null;
+  let cachedVoidW = 0;
+  let cachedVoidH = 0;
+  let cachedVoidGrad = null;
+
+  let cachedFogCtx = null;
+  let cachedFogW = 0;
+  let cachedFogH = 0;
+  let cachedFogGrad = null;
+
   function drawVoid(ctx, w, h) {
-    const grd = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, Math.max(w, h) * 0.78);
-    grd.addColorStop(0, '#07121b');
-    grd.addColorStop(0.72, '#02050a');
-    grd.addColorStop(1, '#000000');
-    ctx.fillStyle = grd;
+    if (cachedVoidCtx !== ctx || cachedVoidW !== w || cachedVoidH !== h || !cachedVoidGrad) {
+      const grd = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, Math.max(w, h) * 0.78);
+      grd.addColorStop(0, '#07121b');
+      grd.addColorStop(0.72, '#02050a');
+      grd.addColorStop(1, '#000000');
+      cachedVoidCtx = ctx;
+      cachedVoidW = w;
+      cachedVoidH = h;
+      cachedVoidGrad = grd;
+    }
+    ctx.fillStyle = cachedVoidGrad;
     ctx.fillRect(0, 0, w, h);
   }
 
@@ -19,32 +35,40 @@
     const sx = v.x - camX;
     const sy = v.y - camY;
     const pulse = 1 + Math.sin(state.time * 4.2) * 0.018;
+    const r = v.radius * pulse;
 
     ctx.save();
     ctx.globalCompositeOperation = 'source-over';
-    ctx.shadowColor = '#ff4e38';
-    ctx.shadowBlur = 28;
+    // Soft outer halo instead of heavy shadowBlur = 28
+    ctx.strokeStyle = 'rgba(255, 78, 56, 0.20)';
+    ctx.lineWidth = 18;
+    ctx.beginPath();
+    ctx.arc(sx, sy, r + 4, 0, Math.PI * 2);
+    ctx.stroke();
+
     ctx.fillStyle = 'rgba(0, 0, 0, 0.94)';
     ctx.beginPath();
-    ctx.arc(sx, sy, v.radius * pulse, 0, Math.PI * 2);
+    ctx.arc(sx, sy, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.shadowBlur = 0;
+
     ctx.lineWidth = 5;
     ctx.strokeStyle = 'rgba(255, 78, 56, 0.86)';
     ctx.beginPath();
-    ctx.arc(sx, sy, v.radius * pulse, 0, Math.PI * 2);
+    ctx.arc(sx, sy, r, 0, Math.PI * 2);
     ctx.stroke();
+
     ctx.lineWidth = 2;
     ctx.strokeStyle = 'rgba(255, 159, 28, 0.64)';
     ctx.beginPath();
-    ctx.arc(sx, sy, v.radius * pulse + 8, 0, Math.PI * 2);
+    ctx.arc(sx, sy, r + 8, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
 
   function drawCellFloor(ctx, state, x, y, camX, camY) {
-    const sx = x * em.CONFIG.cell - camX;
-    const sy = y * em.CONFIG.cell - camY;
+    const cell = em.CONFIG.cell;
+    const sx = x * cell - camX;
+    const sy = y * cell - camY;
     const lit = em.isLitCell(state, x, y);
     const d = em.distanceToPlayerCell(state, x, y);
     const lightFade = Math.max(0, 1 - d / (state.player.vision + 1.5));
@@ -55,71 +79,133 @@
     ctx.fillStyle = lit
       ? em.rgbaFrom(litFloor, 0.50 + lightFade * 0.38)
       : em.rgbaFrom(darkFloor, 0.72);
-    ctx.fillRect(sx, sy, em.CONFIG.cell, em.CONFIG.cell);
+    ctx.fillRect(sx, sy, cell, cell);
 
     ctx.strokeStyle = lit ? 'rgba(125, 249, 255, 0.045)' : 'rgba(125, 249, 255, 0.018)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(sx + 0.5, sy + 0.5, em.CONFIG.cell - 1, em.CONFIG.cell - 1);
+    ctx.strokeRect(sx + 0.5, sy + 0.5, cell - 1, cell - 1);
 
     if (lit && em.rand01(state, x, y, 9090) < (biome ? biome.moteRate : 0.12)) {
       ctx.fillStyle = em.alphaColor(biome ? biome.accent : '#7df9ff', 0.05 + em.rand01(state, x, y, 9093) * 0.12);
-      ctx.beginPath();
-      ctx.arc(
-        sx + em.CONFIG.cell * em.rand01(state, x, y, 9091),
-        sy + em.CONFIG.cell * em.rand01(state, x, y, 9092),
-        1.1,
-        0,
-        Math.PI * 2
+      ctx.fillRect(
+        sx + cell * em.rand01(state, x, y, 9091) - 1,
+        sy + cell * em.rand01(state, x, y, 9092) - 1,
+        2.2,
+        2.2
       );
-      ctx.fill();
     }
   }
 
   function drawCellWalls(ctx, state, x, y, camX, camY) {
-    const sx = x * em.CONFIG.cell - camX;
-    const sy = y * em.CONFIG.cell - camY;
+    const cell = em.CONFIG.cell;
+    const sx = x * cell - camX;
+    const sy = y * cell - camY;
     const lit = em.isLitCell(state, x, y);
     const alpha = lit ? 0.94 : 0.35;
     const biome = em.biomeForCell ? em.biomeForCell(state, x, y) : null;
     const wall = biome ? biome.wall : [140, 210, 230];
 
-    ctx.lineWidth = lit ? 5 : 4;
     ctx.lineCap = 'square';
-    ctx.strokeStyle = em.rgbaFrom(wall, alpha);
-    ctx.shadowColor = lit ? em.alphaColor(biome ? biome.accent : '#7df9ff', 0.18) : 'transparent';
-    ctx.shadowBlur = lit ? 6 : 0;
     ctx.beginPath();
 
     if (em.isBlockedBetween(state, x, y, x, y - 1)) {
       ctx.moveTo(sx, sy);
-      ctx.lineTo(sx + em.CONFIG.cell, sy);
+      ctx.lineTo(sx + cell, sy);
     }
 
     if (em.isBlockedBetween(state, x, y, x, y + 1)) {
-      ctx.moveTo(sx, sy + em.CONFIG.cell);
-      ctx.lineTo(sx + em.CONFIG.cell, sy + em.CONFIG.cell);
+      ctx.moveTo(sx, sy + cell);
+      ctx.lineTo(sx + cell, sy + cell);
     }
 
     if (em.isBlockedBetween(state, x, y, x - 1, y)) {
       ctx.moveTo(sx, sy);
-      ctx.lineTo(sx, sy + em.CONFIG.cell);
+      ctx.lineTo(sx, sy + cell);
     }
 
     if (em.isBlockedBetween(state, x, y, x + 1, y)) {
-      ctx.moveTo(sx + em.CONFIG.cell, sy);
-      ctx.lineTo(sx + em.CONFIG.cell, sy + em.CONFIG.cell);
+      ctx.moveTo(sx + cell, sy);
+      ctx.lineTo(sx + cell, sy + cell);
     }
 
+    if (lit) {
+      ctx.lineWidth = 9;
+      ctx.strokeStyle = em.alphaColor(biome ? biome.accent : '#7df9ff', 0.12);
+      ctx.stroke();
+    }
+
+    ctx.lineWidth = lit ? 5 : 4;
+    ctx.strokeStyle = em.rgbaFrom(wall, alpha);
     ctx.stroke();
-    ctx.shadowBlur = 0;
+  }
+
+  function drawVisibleWalls(ctx, state, minX, maxX, minY, maxY, camX, camY) {
+    const cell = em.CONFIG.cell;
+    const groups = new Map();
+
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        if (!state.revealed.has(em.keyOf(x, y))) continue;
+        const lit = em.isLitCell(state, x, y);
+        const biome = em.biomeForCell ? em.biomeForCell(state, x, y) : null;
+        const wall = biome ? biome.wall : [140, 210, 230];
+        const accent = biome ? biome.accent : '#7df9ff';
+        const key = `${lit ? 1 : 0}|${wall[0]},${wall[1]},${wall[2]}|${accent}`;
+
+        let group = groups.get(key);
+        if (!group) {
+          group = {
+            lit,
+            stroke: em.rgbaFrom(wall, lit ? 0.94 : 0.35),
+            glow: lit ? em.alphaColor(accent, 0.12) : null,
+            segs: []
+          };
+          groups.set(key, group);
+        }
+
+        const sx = x * cell - camX;
+        const sy = y * cell - camY;
+        const segs = group.segs;
+
+        if (em.isBlockedBetween(state, x, y, x, y - 1)) segs.push(sx, sy, sx + cell, sy);
+        if (em.isBlockedBetween(state, x, y, x, y + 1)) segs.push(sx, sy + cell, sx + cell, sy + cell);
+        if (em.isBlockedBetween(state, x, y, x - 1, y)) segs.push(sx, sy, sx, sy + cell);
+        if (em.isBlockedBetween(state, x, y, x + 1, y)) segs.push(sx + cell, sy, sx + cell, sy + cell);
+      }
+    }
+
+    ctx.lineCap = 'square';
+    groups.forEach(group => {
+      const segs = group.segs;
+      if (!segs.length) return;
+      ctx.beginPath();
+      for (let i = 0; i < segs.length; i += 4) {
+        ctx.moveTo(segs[i], segs[i + 1]);
+        ctx.lineTo(segs[i + 2], segs[i + 3]);
+      }
+      if (group.glow) {
+        ctx.lineWidth = 9;
+        ctx.strokeStyle = group.glow;
+        ctx.stroke();
+      }
+      ctx.lineWidth = group.lit ? 5 : 4;
+      ctx.strokeStyle = group.stroke;
+      ctx.stroke();
+    });
   }
 
   function drawFogVignette(ctx, w, h) {
-    const grd = ctx.createRadialGradient(w / 2, h / 2, 70, w / 2, h / 2, Math.max(w, h) * 0.58);
-    grd.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    grd.addColorStop(0.56, 'rgba(0, 0, 0, 0.13)');
-    grd.addColorStop(1, 'rgba(0, 0, 0, 0.76)');
-    ctx.fillStyle = grd;
+    if (cachedFogCtx !== ctx || cachedFogW !== w || cachedFogH !== h || !cachedFogGrad) {
+      const grd = ctx.createRadialGradient(w / 2, h / 2, 70, w / 2, h / 2, Math.max(w, h) * 0.58);
+      grd.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      grd.addColorStop(0.56, 'rgba(0, 0, 0, 0.13)');
+      grd.addColorStop(1, 'rgba(0, 0, 0, 0.76)');
+      cachedFogCtx = ctx;
+      cachedFogW = w;
+      cachedFogH = h;
+      cachedFogGrad = grd;
+    }
+    ctx.fillStyle = cachedFogGrad;
     ctx.fillRect(0, 0, w, h);
   }
 
@@ -144,16 +230,18 @@
 
     ctx.save();
     ctx.translate(x, y);
-    ctx.fillStyle = 'rgba(4, 8, 13, 0.72)';
+    ctx.fillStyle = 'rgba(4, 8, 13, 0.78)';
     ctx.strokeStyle = em.alphaColor(color, 0.3 + clarity * 0.08);
     ctx.lineWidth = 1;
     em.roundedRect(ctx, -138, -23, 276, 46, 8);
     ctx.fill();
     ctx.stroke();
     ctx.rotate(angle);
+    ctx.fillStyle = em.alphaColor(color, 0.25);
+    ctx.beginPath();
+    ctx.arc(2, 0, 16, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = color;
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 12 + state.player.compass * 2 + clarity * 4;
     ctx.beginPath();
     ctx.moveTo(22, 0);
     ctx.lineTo(-9, -10);
@@ -179,6 +267,7 @@
     const y0 = pad;
     const range = (compact ? 28 : em.CONFIG.minimapRange) + state.player.minimapBonus * 7;
     const cell = size / (range * 2 + 1);
+    const cellCeil = Math.ceil(cell);
     const pc = em.cellOfWorld(state.player.x, state.player.y);
     const alpha = compact ? 0.58 : 0.80;
 
@@ -191,21 +280,46 @@
     ctx.stroke();
     ctx.clip();
 
+    const litCells = [];
+    const darkCells = [];
+    const itemsToDraw = [];
+
     for (let y = pc.y - range; y <= pc.y + range; y++) {
       for (let x = pc.x - range; x <= pc.x + range; x++) {
         if (!state.revealed.has(em.keyOf(x, y))) continue;
 
         const mx = x0 + (x - pc.x + range) * cell;
         const my = y0 + (y - pc.y + range) * cell;
-        ctx.fillStyle = em.isLitCell(state, x, y) ? 'rgba(125, 249, 255, 0.44)' : 'rgba(90, 120, 140, 0.25)';
-        ctx.fillRect(mx, my, Math.ceil(cell), Math.ceil(cell));
+        const lit = em.isLitCell(state, x, y);
+        if (lit) litCells.push(mx, my);
+        else darkCells.push(mx, my);
 
         const item = em.itemForCell(state, x, y);
-        if (item && (em.isLitCell(state, x, y) || itemPingVisible(state, pc, x, y))) {
-          ctx.fillStyle = item.data.color;
-          ctx.fillRect(mx + cell * 0.25, my + cell * 0.25, Math.max(2, cell * 0.5), Math.max(2, cell * 0.5));
+        if (item && (lit || itemPingVisible(state, pc, x, y))) {
+          itemsToDraw.push(mx, my, item.data.color);
         }
       }
+    }
+
+    if (darkCells.length) {
+      ctx.fillStyle = 'rgba(90, 120, 140, 0.25)';
+      for (let i = 0; i < darkCells.length; i += 2) {
+        ctx.fillRect(darkCells[i], darkCells[i + 1], cellCeil, cellCeil);
+      }
+    }
+
+    if (litCells.length) {
+      ctx.fillStyle = 'rgba(125, 249, 255, 0.44)';
+      for (let i = 0; i < litCells.length; i += 2) {
+        ctx.fillRect(litCells[i], litCells[i + 1], cellCeil, cellCeil);
+      }
+    }
+
+    const itemSize = Math.max(2, cell * 0.5);
+    const itemOffset = cell * 0.25;
+    for (let i = 0; i < itemsToDraw.length; i += 3) {
+      ctx.fillStyle = itemsToDraw[i + 2];
+      ctx.fillRect(itemsToDraw[i] + itemOffset, itemsToDraw[i + 1] + itemOffset, itemSize, itemSize);
     }
 
     drawMinimapWalls(ctx, state, pc, x0, y0, range, cell);
@@ -240,12 +354,18 @@
 
   function itemPingVisible(state, pc, x, y) {
     if (state.player.compassItems <= 0) return false;
-    return Math.hypot(x - pc.x, y - pc.y) <= 7 + state.player.compassItems * 7;
+    const r = 7 + state.player.compassItems * 7;
+    const dx = x - pc.x;
+    const dy = y - pc.y;
+    return dx * dx + dy * dy <= r * r;
   }
 
   function dangerPingVisible(state, pc, x, y) {
     if (state.player.compassDanger <= 0) return false;
-    return Math.hypot(x - pc.x, y - pc.y) <= 8 + state.player.compassDanger * 8;
+    const r = 8 + state.player.compassDanger * 8;
+    const dx = x - pc.x;
+    const dy = y - pc.y;
+    return dx * dx + dy * dy <= r * r;
   }
 
   function drawMinimapWalls(ctx, state, pc, x0, y0, range, cell) {
@@ -295,6 +415,7 @@
     drawNoExitVoid,
     drawCellFloor,
     drawCellWalls,
+    drawVisibleWalls,
     drawFogVignette,
     drawCompass,
     itemPingVisible,

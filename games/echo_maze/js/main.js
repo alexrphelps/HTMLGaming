@@ -117,7 +117,7 @@
     };
 
     em.resizeCanvas(app);
-    app.addListener(win, 'resize', () => em.resizeCanvas(app));
+    app.addListener(win, 'resize', () => { em.resizeCanvas(app); app._needsDraw = true; });
     em.bindInput(app);
     app.addListener(app.dom.primaryBtn, 'click', () => em.handlePrimaryAction(app));
     app.addListener(app.dom.secondaryBtn, 'click', () => em.handleSecondaryAction(app));
@@ -130,10 +130,30 @@
         return;
       }
 
-      const dt = Math.min(em.CONFIG.frame.maxDt, (now - app.lastTime) / 1000);
+      if (doc && doc.hidden) {
+        app.lastTime = now;
+        app.rafId = win.requestAnimationFrame(gameLoop);
+        return;
+      }
+
+      const dt = Math.min(em.CONFIG.frame.maxDt, Math.max(0, (now - app.lastTime) / 1000));
       app.lastTime = now;
-      em.update(app.state, dt, em.readInput(app.state, app.input));
-      em.draw(app);
+      const state = app.state;
+      const modeBefore = state ? state.mode : null;
+      em.update(state, dt, em.readInput(state, app.input));
+      const isActive = !state || state.mode === 'playing' || state.mode !== modeBefore || app._needsDraw ||
+        (state.particles && state.particles.length > 0) ||
+        (state.pulses && state.pulses.length > 0) ||
+        (state.floating && state.floating.length > 0) ||
+        (state.screenShake || 0) > 0 || (state.screenPulse || 0) > 0;
+      if (isActive || app._lastDrawnMode !== (state && state.mode)) {
+        em.draw(app);
+        app._needsDraw = false;
+        app._lastDrawnMode = state ? state.mode : null;
+      } else {
+        em.updateHud(app);
+        em.renderOverlay(app);
+      }
       app.rafId = win.requestAnimationFrame(gameLoop);
     }
 

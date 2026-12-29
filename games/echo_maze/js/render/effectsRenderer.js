@@ -4,16 +4,18 @@
   const em = window.EchoMaze || {};
 
   function drawCrumbs(ctx, state, camX, camY) {
-    for (const c of state.crumbs) {
-      const alpha = Math.max(0, c.ttl / c.maxTtl) * 0.34;
+    const crumbs = state.crumbs;
+    if (!crumbs.length) return;
+    for (let i = 0; i < crumbs.length; i++) {
+      const c = crumbs[i];
+      const alpha = Math.max(0, c.ttl / c.maxTtl) * 0.38;
+      if (alpha <= 0.01) continue;
       const sx = c.x - camX;
       const sy = c.y - camY;
       ctx.fillStyle = `rgba(125, 249, 255, ${alpha})`;
       ctx.save();
       ctx.translate(sx, sy);
       ctx.rotate(c.angle || 0);
-      ctx.shadowColor = '#7df9ff';
-      ctx.shadowBlur = 7;
       ctx.beginPath();
       ctx.ellipse(-2.5, 0, 2.2, 5.2, 0, 0, Math.PI * 2);
       ctx.ellipse(3.5, 0, 2.2, 5.2, 0, 0, Math.PI * 2);
@@ -23,24 +25,35 @@
   }
 
   function drawPulses(ctx, state, camX, camY) {
-    for (const pulse of state.pulses) {
+    const pulses = state.pulses;
+    if (!pulses.length) return;
+    const prevAlpha = ctx.globalAlpha;
+    for (let i = 0; i < pulses.length; i++) {
+      const pulse = pulses[i];
       const alpha = Math.max(0, pulse.ttl / pulse.maxTtl);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.strokeStyle = pulse.color;
-      ctx.lineWidth = 3;
-      ctx.shadowColor = pulse.color;
-      ctx.shadowBlur = 18;
+      if (alpha <= 0.01) continue;
+      const sx = pulse.x - camX;
+      const sy = pulse.y - camY;
       ctx.beginPath();
-      ctx.arc(pulse.x - camX, pulse.y - camY, pulse.radius, 0, Math.PI * 2);
+      ctx.arc(sx, sy, pulse.radius, 0, Math.PI * 2);
+      ctx.strokeStyle = pulse.color;
+      ctx.globalAlpha = alpha * 0.24;
+      ctx.lineWidth = 8;
       ctx.stroke();
-      ctx.restore();
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = 3;
+      ctx.stroke();
     }
+    ctx.globalAlpha = prevAlpha;
   }
 
   function drawParticles(ctx, state, camX, camY) {
-    for (const p of state.particles) {
+    const particles = state.particles;
+    if (!particles.length) return;
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
       const alpha = Math.max(0, p.ttl / p.maxTtl);
+      if (alpha <= 0.01) continue;
       ctx.fillStyle = em.alphaColor(p.color, p.kind === 'smoke' ? alpha * 0.28 : alpha);
       ctx.beginPath();
       ctx.arc(p.x - camX, p.y - camY, p.kind === 'smoke' ? p.size * (1.2 - alpha * 0.4) : p.size * alpha, 0, Math.PI * 2);
@@ -49,16 +62,18 @@
   }
 
   function drawFloatingText(ctx, state, camX, camY) {
+    const floating = state.floating;
+    if (!floating.length) return;
     ctx.save();
     ctx.textAlign = 'center';
     ctx.font = '700 14px ui-sans-serif, system-ui';
 
-    for (const f of state.floating) {
+    for (let i = 0; i < floating.length; i++) {
+      const f = floating[i];
       const alpha = Math.max(0, f.ttl / f.maxTtl);
+      if (alpha <= 0.01) continue;
       ctx.globalAlpha = alpha;
       ctx.fillStyle = f.color;
-      ctx.shadowColor = f.color;
-      ctx.shadowBlur = 12;
       ctx.fillText(f.text, f.x - camX, f.y - camY);
     }
 

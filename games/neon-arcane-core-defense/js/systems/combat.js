@@ -2,12 +2,41 @@
   'use strict';
 
   const acd = global.NeonArcaneCoreDefense;
+  const MAX_PARTICLES = 280;
+  const MAX_TRAIL_THRESHOLD = 210;
+  const MAX_FLOAT_TEXTS = 44;
+  const MAX_BEAMS = 64;
+  const MAX_XP_ORBS = 110;
+  const MAX_SHARD_ORBS = 60;
 
   function addFloatText(state, x, y, text, color, size) {
-    state.floatTexts.push({ x, y, text, color, size: size || 12, life: 1.1, maxLife: 1.1 });
+    const fontSize = size || 12;
+    const list = state.floatTexts;
+    if (list.length >= MAX_FLOAT_TEXTS) {
+      if (fontSize < 14) return;
+      let replaceIdx = 0;
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].size < 14) {
+          replaceIdx = i;
+          break;
+        }
+      }
+      list[replaceIdx] = { x, y, text, color, size: fontSize, life: 1.1, maxLife: 1.1 };
+      return;
+    }
+    list.push({ x, y, text, color, size: fontSize, life: 1.1, maxLife: 1.1 });
+  }
+
+  function pushBeam(state, beam) {
+    if (state.beams.length >= MAX_BEAMS) {
+      state.beams[0] = beam;
+      return;
+    }
+    state.beams.push(beam);
   }
 
   function sparkle(state, x, y, color, scale) {
+    if (state.particles.length >= MAX_PARTICLES) return;
     const particleScale = scale || 1;
     state.particles.push({
       type: 'spark',
@@ -23,6 +52,7 @@
   }
 
   function muzzleSpark(state, x, y, angle, color) {
+    if (state.particles.length >= MAX_PARTICLES) return;
     state.particles.push({
       type: 'spark',
       x,
@@ -37,6 +67,7 @@
   }
 
   function bulletTrail(state, bullet) {
+    if (state.particles.length >= MAX_TRAIL_THRESHOLD) return;
     state.particles.push({
       type: 'trail',
       x: bullet.x,
@@ -49,8 +80,11 @@
   }
 
   function burst(state, x, y, count, color, scale) {
+    const remaining = MAX_PARTICLES - state.particles.length;
+    if (remaining <= 0) return;
+    const actualCount = Math.min(count, remaining);
     const burstScale = scale || 1;
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < actualCount; i++) {
       const angle = state.rng.range(acd.TAU);
       const speed = state.rng.range(150, 25) * burstScale;
       state.particles.push({
@@ -82,13 +116,19 @@
     const point = origin || state.center;
     const targetRange = effectiveRange(state, range);
     let best = null;
-    let bestDistance = Infinity;
+    let bestDistSq = targetRange * targetRange;
+    const px = point.x;
+    const py = point.y;
+    const enemies = state.enemies;
 
-    for (const enemy of state.enemies) {
-      const distance = Math.hypot(enemy.x - point.x, enemy.y - point.y);
-      if (distance < targetRange && distance < bestDistance) {
+    for (let i = 0; i < enemies.length; i++) {
+      const enemy = enemies[i];
+      const dx = enemy.x - px;
+      const dy = enemy.y - py;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < bestDistSq) {
         best = enemy;
-        bestDistance = distance;
+        bestDistSq = distSq;
       }
     }
 
@@ -98,8 +138,10 @@
   function strongestEnemy(state) {
     let best = null;
     let hp = -1;
+    const enemies = state.enemies;
 
-    for (const enemy of state.enemies) {
+    for (let i = 0; i < enemies.length; i++) {
+      const enemy = enemies[i];
       const effectiveHp = enemy.hp + enemy.shield;
       if (effectiveHp > hp) {
         best = enemy;
@@ -111,16 +153,22 @@
   }
 
   function nearestEnemy(state, from, range, excludeSet) {
-    const excluded = excludeSet || new Set();
+    const excluded = excludeSet || null;
     let best = null;
-    let bestDistance = Infinity;
+    let bestDistSq = range * range;
+    const fx = from.x;
+    const fy = from.y;
+    const enemies = state.enemies;
 
-    for (const enemy of state.enemies) {
-      if (excluded.has(enemy.id)) continue;
-      const distance = Math.hypot(enemy.x - from.x, enemy.y - from.y);
-      if (distance < range && distance < bestDistance) {
+    for (let i = 0; i < enemies.length; i++) {
+      const enemy = enemies[i];
+      if (excluded && excluded.has(enemy.id)) continue;
+      const dx = enemy.x - fx;
+      const dy = enemy.y - fy;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < bestDistSq) {
         best = enemy;
-        bestDistance = distance;
+        bestDistSq = distSq;
       }
     }
 
@@ -130,12 +178,13 @@
   function fireBullet(state, x, y, target, damage, opts) {
     const options = opts || {};
     const angle = Math.atan2(target.y - y, target.x - x);
+    const speed = options.speed || state.tower.bulletSpeed;
 
     state.bullets.push({
       x,
       y,
-      vx: Math.cos(angle) * (options.speed || state.tower.bulletSpeed),
-      vy: Math.sin(angle) * (options.speed || state.tower.bulletSpeed),
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
       radius: options.radius || 4,
       damage,
       color: options.color || acd.PALETTE.player.blue,
@@ -157,12 +206,14 @@
   }
 
   function muzzleFlash(state, angle) {
-    const x = state.center.x + Math.cos(angle) * 18;
-    const y = state.center.y + Math.sin(angle) * 18;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const x = state.center.x + cos * 18;
+    const y = state.center.y + sin * 18;
     muzzleSpark(state, x, y, angle, acd.PALETTE.player.blue);
-    state.beams.push({
-      x1: state.center.x + Math.cos(angle) * 8,
-      y1: state.center.y + Math.sin(angle) * 8,
+    pushBeam(state, {
+      x1: state.center.x + cos * 8,
+      y1: state.center.y + sin * 8,
       x2: x,
       y2: y,
       life: 0.08,
@@ -184,32 +235,45 @@
       tower.shield = Math.min(Math.max(tower.maxShield || 0, tower.shield), tower.shield + 2.2 * dt);
     }
 
-    Object.keys(acd.WEAPON_HANDLERS || {}).forEach(familyId => {
-      const handler = acd.WEAPON_HANDLERS[familyId];
+    const weaponHandlers = acd.WEAPON_HANDLERS || {};
+    for (const familyId in weaponHandlers) {
+      const handler = weaponHandlers[familyId];
       if (handler.timerField && Number.isFinite(tower[handler.timerField])) {
         tower[handler.timerField] -= dt;
       }
       if (acd.isFamilyActive(state, familyId) && (!handler.canFire || handler.canFire(state))) {
         handler.update(state, dt);
       }
-    });
+    }
   }
 
   function triggerSafetyPulse(state, label) {
-    for (const enemy of [...state.enemies]) {
-      const dx = enemy.x - state.center.x;
-      const dy = enemy.y - state.center.y;
-      const distance = Math.hypot(dx, dy) || 1;
-      if (distance < acd.OPENING.safetyPulseRadius + enemy.radius) {
-        damageEnemy(state, enemy, acd.OPENING.safetyPulseDamage + state.tower.damage * 1.15, { noText: true, source: 'aegis', family: 'aegis' });
-        enemy.x += (dx / distance) * 34;
-        enemy.y += (dy / distance) * 34;
+    const enemies = state.enemies;
+    const cx = state.center.x;
+    const cy = state.center.y;
+    const baseRadius = acd.OPENING.safetyPulseRadius;
+    const pulseDmg = acd.OPENING.safetyPulseDamage + state.tower.damage * 1.15;
+
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const enemy = enemies[i];
+      if (!enemy) continue;
+      const dx = enemy.x - cx;
+      const dy = enemy.y - cy;
+      const reach = baseRadius + enemy.radius;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < reach * reach) {
+        const distance = Math.sqrt(distSq) || 1;
+        damageEnemy(state, enemy, pulseDmg, { noText: true, source: 'aegis', family: 'aegis' });
+        if (enemy.hp > 0) {
+          enemy.x += (dx / distance) * 34;
+          enemy.y += (dy / distance) * 34;
+        }
       }
     }
 
-    addFloatText(state, state.center.x, state.center.y - 112, label || 'AEGIS PULSE', '#68f5ff', 16);
-    state.beams.push({ x1: state.center.x - 85, y1: state.center.y, x2: state.center.x + 85, y2: state.center.y, life: 0.22, maxLife: 0.22, color: '#68f5ff', width: 5 });
-    burst(state, state.center.x, state.center.y, 32, '#68f5ff', 1.2);
+    addFloatText(state, cx, cy - 112, label || 'AEGIS PULSE', '#68f5ff', 16);
+    pushBeam(state, { x1: cx - 85, y1: cy, x2: cx + 85, y2: cy, life: 0.22, maxLife: 0.22, color: '#68f5ff', width: 5 });
+    burst(state, cx, cy, 32, '#68f5ff', 1.2);
     acd.playSound(state, 'pulse', 1.7);
     state.safetyPulseTimer = acd.OPENING.safetyPulseCooldown;
   }
@@ -226,21 +290,32 @@
 
   function updateBullets(state, dt) {
     const bounds = acd.visibleWorldBounds(state, 120);
-    for (let i = state.bullets.length - 1; i >= 0; i--) {
-      const bullet = state.bullets[i];
+    const bullets = state.bullets;
+    const enemies = state.enemies;
+
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const bullet = bullets[i];
       bullet.life -= dt;
       bullet.x += bullet.vx * dt;
       bullet.y += bullet.vy * dt;
       if (state.rng.random() < 0.25) bulletTrail(state, bullet);
 
       if (bullet.effect === 'nebulaCloud' && bullet.auraRadius > 0) {
-        for (const enemy of state.enemies) {
-          const distance = Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y);
-          if (distance < bullet.auraRadius + enemy.radius) {
-            damageEnemy(state, enemy, (bullet.dps || bullet.damage) * dt, { noText: true, source: 'nebulaCloud', family: 'nebulaCloud' });
+        const auraR = bullet.auraRadius;
+        const cloudDmg = (bullet.dps || bullet.damage) * dt;
+        const slowStr = bullet.slowStrength || 0.38;
+        for (let j = enemies.length - 1; j >= 0; j--) {
+          const enemy = enemies[j];
+          if (!enemy) continue;
+          const dx = bullet.x - enemy.x;
+          const dy = bullet.y - enemy.y;
+          const reach = auraR + enemy.radius;
+          if (dx * dx + dy * dy < reach * reach) {
+            damageEnemy(state, enemy, cloudDmg, { noText: true, source: 'nebulaCloud', family: 'nebulaCloud' });
+            if (enemy.hp <= 0) continue;
             if (!enemy.slowImmune) {
               enemy.slowTimer = Math.max(enemy.slowTimer || 0, 0.45);
-              enemy.bladeSlowStrength = Math.max(enemy.bladeSlowStrength || 0, bullet.slowStrength || 0.38);
+              enemy.bladeSlowStrength = Math.max(enemy.bladeSlowStrength || 0, slowStr);
             }
             if (state.rng.random() < 0.08) sparkle(state, enemy.x, enemy.y, acd.PALETTE.player.purple, 0.8);
           }
@@ -249,14 +324,20 @@
 
       let remove = bullet.life <= 0 || bullet.x < bounds.left || bullet.x > bounds.right || bullet.y < bounds.top || bullet.y > bounds.bottom;
       if (bullet.noCollision) {
-        if (remove) state.bullets.splice(i, 1);
+        if (remove) {
+          bullets[i] = bullets[bullets.length - 1];
+          bullets.pop();
+        }
         continue;
       }
 
-      for (const enemy of state.enemies) {
+      for (let j = 0; j < enemies.length; j++) {
+        const enemy = enemies[j];
         if (bullet.hit.has(enemy.id)) continue;
-        const distance = Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y);
-        if (distance < bullet.radius + enemy.radius) {
+        const dx = bullet.x - enemy.x;
+        const dy = bullet.y - enemy.y;
+        const reach = bullet.radius + enemy.radius;
+        if (dx * dx + dy * dy < reach * reach) {
           bullet.hit.add(enemy.id);
           let damage = bullet.damage;
           const crit = state.rng.random() < state.tower.critChance;
@@ -293,22 +374,34 @@
         }
       }
 
-      if (remove) state.bullets.splice(i, 1);
+      if (remove) {
+        bullets[i] = bullets[bullets.length - 1];
+        bullets.pop();
+      }
     }
   }
 
   function dominantDamageFamily(state) {
-    const totals = state.familyDamageDealt || {};
+    const totals = state.familyDamageDealt;
+    if (!totals) return null;
+    if (state._dominantRef === totals && state._dominantTotal === state.totalDamageDealt && state._dominantFamily !== undefined) {
+      return state._dominantFamily;
+    }
+
     let bestFamily = null;
     let bestAmount = 0;
 
-    Object.keys(totals).forEach(family => {
+    for (const family in totals) {
       if (totals[family] > bestAmount) {
         bestFamily = family;
         bestAmount = totals[family];
       }
-    });
+    }
 
+    state._dominantRef = totals;
+    state._dominantTotal = state.totalDamageDealt;
+    state._dominantFamily = bestFamily;
+    state._dominantAmount = bestAmount;
     return bestFamily;
   }
 
@@ -328,8 +421,16 @@
 
   function recordFamilyDamage(state, family, amount) {
     if (!family || amount <= 0) return;
-    state.familyDamageDealt = state.familyDamageDealt || {};
-    state.familyDamageDealt[family] = (state.familyDamageDealt[family] || 0) + amount;
+    if (!state.familyDamageDealt) state.familyDamageDealt = {};
+    const nextVal = (state.familyDamageDealt[family] || 0) + amount;
+    state.familyDamageDealt[family] = nextVal;
+    if (state._dominantRef === state.familyDamageDealt && nextVal > (state._dominantAmount || 0)) {
+      state._dominantFamily = family;
+      state._dominantAmount = nextVal;
+      state._dominantTotal = state.totalDamageDealt;
+    } else {
+      state._dominantRef = null;
+    }
   }
 
   function damageEnemy(state, enemy, amount, opts) {
@@ -381,34 +482,44 @@
   function chainLightning(state, source, jumps) {
     let current = source;
     const used = new Set([source.id]);
+    const jumpRange = 170 + acd.familyLevel(state, 'storm') * 8;
+    const jumpDmg = state.tower.damage * 0.42;
 
     for (let i = 0; i < jumps; i++) {
-      const next = nearestEnemy(state, current, 170 + acd.familyLevel(state, 'storm') * 8, used);
+      const next = nearestEnemy(state, current, jumpRange, used);
       if (!next) break;
       used.add(next.id);
-      state.beams.push({ x1: current.x, y1: current.y, x2: next.x, y2: next.y, life: 0.14, maxLife: 0.14, color: '#68f5ff', width: 2 });
+      pushBeam(state, { x1: current.x, y1: current.y, x2: next.x, y2: next.y, life: 0.14, maxLife: 0.14, color: '#68f5ff', width: 2 });
       acd.playSound(state, 'beam', 0.75);
-      damageEnemy(state, next, state.tower.damage * 0.42, { noText: true, source: 'chain', family: 'storm' });
+      damageEnemy(state, next, jumpDmg, { noText: true, source: 'chain', family: 'storm' });
       current = next;
     }
   }
 
   function explode(state, x, y, radius, damage, color, harmsTower, ignoreId, family) {
     state.particles.push({ type: 'ring', x, y, r: 2, max: radius, life: 0.35, maxLife: 0.35, color });
-    burst(state, x, y, 18, color, 1.8);
+    burst(state, x, y, 16, color, 1.7);
     acd.playSound(state, 'blast', radius > 58 ? 1.45 : 1);
 
-    for (const enemy of [...state.enemies]) {
-      if (enemy.id === ignoreId) continue;
-      const distance = Math.hypot(enemy.x - x, enemy.y - y);
-      if (distance < radius + enemy.radius) {
-        damageEnemy(state, enemy, damage * (1 - distance / (radius + enemy.radius)) + damage * 0.25, { noText: true, source: 'explosion', family: family || 'mortar' });
+    const enemies = state.enemies;
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const enemy = enemies[i];
+      if (!enemy || enemy.id === ignoreId || enemy.hp <= 0) continue;
+      const dx = enemy.x - x;
+      const dy = enemy.y - y;
+      const reach = radius + enemy.radius;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < reach * reach) {
+        const distance = Math.sqrt(distSq);
+        damageEnemy(state, enemy, damage * (1 - distance / reach) + damage * 0.25, { noText: true, source: 'explosion', family: family || 'mortar' });
       }
     }
 
     if (harmsTower) {
-      const distance = Math.hypot(state.center.x - x, state.center.y - y);
-      if (distance < radius + 52) acd.damageTower(state, damage * 0.9);
+      const dx = state.center.x - x;
+      const dy = state.center.y - y;
+      const towerReach = radius + 52;
+      if (dx * dx + dy * dy < towerReach * towerReach) acd.damageTower(state, damage * 0.9);
     }
   }
 
@@ -432,8 +543,12 @@
   }
 
   function updateMines(state, dt) {
-    for (let i = state.mines.length - 1; i >= 0; i--) {
-      const mine = state.mines[i];
+    const mines = state.mines;
+    const enemies = state.enemies;
+    const PULL_RANGE_SQ = 110 * 110;
+
+    for (let i = mines.length - 1; i >= 0; i--) {
+      const mine = mines[i];
       mine.life -= dt;
       mine.arm -= dt;
       if (mine.activeProjectile) {
@@ -441,11 +556,13 @@
       }
 
       if (mine.pull && mine.arm <= 0) {
-        for (const enemy of state.enemies) {
+        for (let j = 0; j < enemies.length; j++) {
+          const enemy = enemies[j];
           const dx = mine.x - enemy.x;
           const dy = mine.y - enemy.y;
-          const distance = Math.hypot(dx, dy) || 1;
-          if (distance < 110) {
+          const distSq = dx * dx + dy * dy;
+          if (distSq < PULL_RANGE_SQ) {
+            const distance = Math.sqrt(distSq) || 1;
             enemy.x += (dx / distance) * 44 * dt;
             enemy.y += (dy / distance) * 44 * dt;
           }
@@ -453,15 +570,22 @@
       }
 
       if (mine.life <= 0) {
-        state.mines.splice(i, 1);
+        mines[i] = mines[mines.length - 1];
+        mines.pop();
         continue;
       }
 
       if (mine.arm <= 0) {
-        for (const enemy of state.enemies) {
-          if (Math.hypot(enemy.x - mine.x, enemy.y - mine.y) < enemy.radius + (mine.activeProjectile ? mine.radius + 4 : 18)) {
+        const triggerExtra = mine.activeProjectile ? mine.radius + 4 : 18;
+        for (let j = 0; j < enemies.length; j++) {
+          const enemy = enemies[j];
+          const dx = enemy.x - mine.x;
+          const dy = enemy.y - mine.y;
+          const reach = enemy.radius + triggerExtra;
+          if (dx * dx + dy * dy < reach * reach) {
             explode(state, mine.x, mine.y, mine.blastRadius || 70, mine.power, mine.color || '#b36cff', false, undefined, mine.family);
-            state.mines.splice(i, 1);
+            mines[i] = mines[mines.length - 1];
+            mines.pop();
             break;
           }
         }
@@ -486,13 +610,14 @@
       }
     }
 
+    const isBoss = Boolean(acd.ENEMY_TYPES[enemy.type] && acd.ENEMY_TYPES[enemy.type].boss);
     if (enemy.explodeOnDeath && shouldReward) explode(state, enemy.x, enemy.y, 42, enemy.damage * 1.1, '#ff4d7d', true, enemy.id);
-    burst(state, enemy.x, enemy.y, acd.ENEMY_TYPES[enemy.type] && acd.ENEMY_TYPES[enemy.type].boss ? 70 : 18, enemy.color, acd.ENEMY_TYPES[enemy.type] && acd.ENEMY_TYPES[enemy.type].boss ? 2.6 : 1.3);
+    burst(state, enemy.x, enemy.y, isBoss ? 48 : 14, enemy.color, isBoss ? 2.4 : 1.2);
 
     if (shouldReward) {
       state.kills++;
-      if (acd.ENEMY_TYPES[enemy.type] && acd.ENEMY_TYPES[enemy.type].boss) state.bossesDefeated = (state.bossesDefeated || 0) + 1;
-      acd.playSound(state, 'enemyDestroyed', acd.ENEMY_TYPES[enemy.type] && acd.ENEMY_TYPES[enemy.type].boss ? 2.2 : 1);
+      if (isBoss) state.bossesDefeated = (state.bossesDefeated || 0) + 1;
+      acd.playSound(state, 'enemyDestroyed', isBoss ? 2.2 : 1);
       if (acd.maybeDropArcaneShards) acd.maybeDropArcaneShards(state, enemy);
       dropXp(state, enemy.x, enemy.y, enemy.xp * state.tower.xpGain);
     }
@@ -500,7 +625,16 @@
 
   function dropXp(state, x, y, value) {
     const xpValue = acd.mutationLevel(state, 'unstableXp') ? value * 1.3 : value;
+    const orbs = state.xpOrbs;
+    if (orbs.length >= MAX_XP_ORBS) {
+      orbs[orbs.length - 1].value += xpValue;
+      return;
+    }
+
     const chunks = Math.min(6, Math.max(1, Math.round(xpValue / 6)));
+    const perChunk = xpValue / chunks;
+    const life = acd.mutationLevel(state, 'unstableXp') ? 8 : 12;
+
     for (let i = 0; i < chunks; i++) {
       const orbX = x + state.rng.range(14, -14);
       const orbY = y + state.rng.range(14, -14);
@@ -510,19 +644,26 @@
       const tangent = state.rng.range(22, -22);
       const inwardSpeed = state.rng.range(125, 85);
 
-      state.xpOrbs.push({
+      orbs.push({
         x: orbX,
         y: orbY,
-        value: xpValue / chunks,
+        value: perChunk,
         vx: (dx / distance) * inwardSpeed + (-dy / distance) * tangent,
         vy: (dy / distance) * inwardSpeed + (dx / distance) * tangent,
-        life: acd.mutationLevel(state, 'unstableXp') ? 8 : 12
+        life
       });
     }
   }
 
   function dropShardOrbs(state, x, y, amount) {
+    const orbs = state.shardOrbs;
+    if (orbs.length >= MAX_SHARD_ORBS) {
+      orbs[orbs.length - 1].value += amount;
+      return;
+    }
+
     const count = Math.min(5, Math.max(1, Math.round(amount / 4)));
+    const perOrb = amount / count;
     for (let i = 0; i < count; i++) {
       const orbX = x + state.rng.range(16, -16);
       const orbY = y + state.rng.range(16, -16);
@@ -532,10 +673,10 @@
       const tangent = state.rng.range(28, -28);
       const inwardSpeed = state.rng.range(118, 78);
 
-      state.shardOrbs.push({
+      orbs.push({
         x: orbX,
         y: orbY,
-        value: amount / count,
+        value: perOrb,
         vx: (dx / distance) * inwardSpeed + (-dy / distance) * tangent,
         vy: (dy / distance) * inwardSpeed + (dx / distance) * tangent,
         life: 13
@@ -558,12 +699,17 @@
   }
 
   function updateXp(state, dt) {
-    for (let i = state.xpOrbs.length - 1; i >= 0; i--) {
-      const orb = state.xpOrbs[i];
+    const orbs = state.xpOrbs;
+    const cx = state.center.x;
+    const cy = state.center.y;
+
+    for (let i = orbs.length - 1; i >= 0; i--) {
+      const orb = orbs[i];
       orb.life -= dt;
-      const dx = state.center.x - orb.x;
-      const dy = state.center.y - orb.y;
-      const distance = Math.hypot(dx, dy) || 1;
+      const dx = cx - orb.x;
+      const dy = cy - orb.y;
+      const distSq = dx * dx + dy * dy;
+      const distance = Math.sqrt(distSq) || 1;
 
       const pull = distance < 70 || orb.life < 3 ? 300 : 190;
       orb.vx += (dx / distance) * pull * dt;
@@ -577,19 +723,25 @@
       if (distance < 34 || orb.life <= 0) {
         collectXP(state, orb.value);
         acd.playSound(state, 'xp', Math.min(1.4, 0.75 + orb.value / 14));
-        sparkle(state, state.center.x + state.rng.range(28, -28), state.center.y + state.rng.range(28, -28), '#5dff9f', 1.1);
-        state.xpOrbs.splice(i, 1);
+        sparkle(state, cx + state.rng.range(28, -28), cy + state.rng.range(28, -28), '#5dff9f', 1.1);
+        orbs[i] = orbs[orbs.length - 1];
+        orbs.pop();
       }
     }
   }
 
   function updateShardOrbs(state, dt) {
-    for (let i = state.shardOrbs.length - 1; i >= 0; i--) {
-      const orb = state.shardOrbs[i];
+    const orbs = state.shardOrbs;
+    const cx = state.center.x;
+    const cy = state.center.y;
+
+    for (let i = orbs.length - 1; i >= 0; i--) {
+      const orb = orbs[i];
       orb.life -= dt;
-      const dx = state.center.x - orb.x;
-      const dy = state.center.y - orb.y;
-      const distance = Math.hypot(dx, dy) || 1;
+      const dx = cx - orb.x;
+      const dy = cy - orb.y;
+      const distSq = dx * dx + dy * dy;
+      const distance = Math.sqrt(distSq) || 1;
 
       const pull = distance < 76 || orb.life < 3 ? 330 : 205;
       orb.vx += (dx / distance) * pull * dt;
@@ -603,41 +755,56 @@
       if (distance < 34 || orb.life <= 0) {
         state.tower.arcaneShards = (state.tower.arcaneShards || 0) + orb.value;
         acd.playSound(state, 'xp', Math.min(1.35, 0.85 + orb.value / 10));
-        sparkle(state, state.center.x + state.rng.range(28, -28), state.center.y + state.rng.range(28, -28), acd.PALETTE.player.teal, 1);
-        state.shardOrbs.splice(i, 1);
+        sparkle(state, cx + state.rng.range(28, -28), cy + state.rng.range(28, -28), acd.PALETTE.player.teal, 1);
+        orbs[i] = orbs[orbs.length - 1];
+        orbs.pop();
       }
     }
   }
 
   function updateParticles(state, dt) {
-    for (let i = state.particles.length - 1; i >= 0; i--) {
-      const particle = state.particles[i];
+    const particles = state.particles;
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const particle = particles[i];
       particle.life -= dt;
+      if (particle.life <= 0) {
+        particles[i] = particles[particles.length - 1];
+        particles.pop();
+        continue;
+      }
       if (particle.type === 'spark') {
         particle.x += particle.vx * dt;
         particle.y += particle.vy * dt;
         particle.vx *= 0.95;
         particle.vy *= 0.95;
-      }
-      if (particle.type === 'trail') {
+      } else if (particle.type === 'trail') {
         particle.size *= 0.94;
+      } else if (particle.type === 'ring') {
+        particle.r += (particle.max - particle.r) * 7 * dt;
       }
-      if (particle.type === 'ring') particle.r += (particle.max - particle.r) * 7 * dt;
-      if (particle.life <= 0) state.particles.splice(i, 1);
     }
 
-    for (let i = state.beams.length - 1; i >= 0; i--) {
-      state.beams[i].life -= dt;
-      if (state.beams[i].life <= 0) state.beams.splice(i, 1);
+    const beams = state.beams;
+    for (let i = beams.length - 1; i >= 0; i--) {
+      beams[i].life -= dt;
+      if (beams[i].life <= 0) {
+        beams[i] = beams[beams.length - 1];
+        beams.pop();
+      }
     }
   }
 
   function updateFloatTexts(state, dt) {
-    for (let i = state.floatTexts.length - 1; i >= 0; i--) {
-      const floatText = state.floatTexts[i];
+    const texts = state.floatTexts;
+    for (let i = texts.length - 1; i >= 0; i--) {
+      const floatText = texts[i];
       floatText.life -= dt;
+      if (floatText.life <= 0) {
+        texts[i] = texts[texts.length - 1];
+        texts.pop();
+        continue;
+      }
       floatText.y -= 28 * dt;
-      if (floatText.life <= 0) state.floatTexts.splice(i, 1);
     }
   }
 
@@ -701,6 +868,8 @@
     if (state.tower.hp <= 0) state.mode = 'gameOver';
   }
 
+  acd.MAX_PARTICLES = MAX_PARTICLES;
+  acd.MAX_FLOAT_TEXTS = MAX_FLOAT_TEXTS;
   acd.addFloatText = addFloatText;
   acd.sparkle = sparkle;
   acd.bulletTrail = bulletTrail;
